@@ -6,7 +6,9 @@
 // step that always passes, and nothing about the build would look different.
 
 import assert from 'node:assert/strict';
-import { evaluateReport } from './audit-dependencies.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { evaluateReport, SHIPPED_TREES } from './audit-dependencies.mjs';
 
 const advisory = (severity, name) => ({
   [name]: {
@@ -54,5 +56,15 @@ const empty = evaluateReport(undefined);
 assert.equal(empty.ok, true);
 assert.equal(empty.remaining, '');
 console.log('  ok  an empty report claims nothing');
+
+// app/ has its own lock file and is what an installer carries. While only the
+// root was audited, a vulnerable package in app/ went unseen.
+const audited = SHIPPED_TREES.map(tree => path.basename(tree.directory));
+assert.equal(SHIPPED_TREES.length, 2);
+assert.ok(audited.includes('app'), 'the packages copied into the installer must be audited');
+for (const tree of SHIPPED_TREES) {
+  assert.ok(fs.existsSync(path.join(tree.directory, 'package-lock.json')), `${tree.name} needs a lock file to audit`);
+}
+console.log('  ok  both the root packages and the packages in app/ are audited');
 
 console.log('audit gate: it fires on high and critical, and stays quiet below them.');

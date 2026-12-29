@@ -31,11 +31,12 @@ release is only built from a commit that passed it.
 | `test:migrations` | The migration chain applies cleanly to an empty database and to a legacy schema |
 | `test:result-webhook-main` | The first save of result forwarding marks only the results already stored as not queued |
 | `test:settings-crypto` | Encrypted exports are actually encrypted, and tampering is detected |
-| `test:packaged-paths` | Modules the main process imports from outside `app/` are packaged |
+| `test:mysql-login` | The tool can log in to a MySQL 8 server without TLS |
+| `test:packaged-paths` | Modules the main process imports from outside `app/` are packaged, and libraries have the same version in both package files |
 | `test:safety-guard` | The renderer safety check still fires on the shapes it exists to catch |
 | `test:upgrade-identity` | An installed machine keeps its data and is upgraded, not duplicated |
 | `test:tracked-files` | No file that `.gitignore` excludes is tracked |
-| `test:audit-gate` | The dependency audit gate fails on the advisories it exists to catch |
+| `test:audit-gate` | The dependency audit gate fails on the advisories it exists to catch, and covers the packages in `app/` |
 | `test:install-script` | `scripts/install.sh` neither removes the application it replaces nor reports an upgrade complete while the old version keeps running |
 
 The pre-commit hook runs `check:safety` at commit time. Install it once per clone:
