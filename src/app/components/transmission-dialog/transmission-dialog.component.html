@@ -11,7 +11,13 @@
 
   <section>
     <h3>This result's records</h3>
-    <pre class="records">{{ visible(result.raw_text) || 'No records were kept with this result.' }}</pre>
+    @if (rawTextFailed) {
+      <p class="notice warning">The records of this result could not be read.</p>
+    } @else if (rawText === undefined) {
+      <p class="notice">Reading the records of this result…</p>
+    } @else {
+      <pre class="records">{{ visible(rawText) || 'No records were kept with this result.' }}</pre>
+    }
   </section>
 
   <section>

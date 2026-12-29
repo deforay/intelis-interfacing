@@ -2050,7 +2050,10 @@ export class DatabaseService {
     const subject = new Subject<any[]>();
     const trimmedSearchParam = (searchParam || '').trim();
 
-    let recentResultsQuery = 'SELECT * FROM orders';
+    // Without raw_text. It can be tens of kilobytes on every row, and only the
+    // original data window shows it (findResultRawText).
+    const shownColumns = DatabaseService.SQLITE_ORDER_COLUMNS.filter(column => column !== 'raw_text');
+    let recentResultsQuery = `SELECT id, ${shownColumns.join(', ')} FROM orders`;
     let queryParams = [];
 
     if (trimmedSearchParam !== '') {
@@ -2083,6 +2086,12 @@ export class DatabaseService {
       });
 
     return subject.asObservable();
+  }
+
+  /** The records of the transmission that one result was read from. */
+  public async findResultRawText(id: number): Promise<string | null> {
+    const [row] = await this.execSqlite('SELECT raw_text FROM orders WHERE id = ?', [id]);
+    return row?.raw_text ?? null;
   }
 
   reSyncRecord(orderId: string): Observable<any> {

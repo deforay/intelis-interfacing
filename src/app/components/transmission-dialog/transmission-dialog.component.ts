@@ -17,6 +17,9 @@ import { transmissionSha256 } from '../../services/transmission-fingerprint';
 })
 export class TransmissionDialogComponent implements OnInit {
   public transmission: StoredTransmission | null = null;
+  /** The records this result was read from. Undefined while they load. */
+  public rawText: string | null | undefined;
+  public rawTextFailed = false;
   public loading = false;
   public lookupFailed = false;
   /** 'match', 'mismatch', or 'none' when no fingerprint was stored */
@@ -30,6 +33,21 @@ export class TransmissionDialogComponent implements OnInit {
   ) { }
 
   async ngOnInit(): Promise<void> {
+    await Promise.all([this.loadRawText(), this.loadTransmission()]);
+  }
+
+  private async loadRawText(): Promise<void> {
+    try {
+      this.rawText = await this.databaseService.findResultRawText(this.result.id);
+    } catch (error) {
+      console.error('Could not read the records of the result:', error);
+      this.rawTextFailed = true;
+    } finally {
+      this.cdRef.detectChanges();
+    }
+  }
+
+  private async loadTransmission(): Promise<void> {
     if (!this.result?.transmission_id) {
       return;
     }
