@@ -39,11 +39,16 @@
   "private": true,
   "dependencies": {
     "@fortawesome/fontawesome-free": "7.3.1",
-    "@vscode/sqlite3": "5.1.14-vscode",
-    "electron-log": "5.4.4",
+    "@vscode/sqlite3": "5.1.15-vscode",
+    "electron-log": "5.5.0",
     "electron-store": "^8.2.0",
     "hl7parser": "^1.0.1",
     "moment": "2.31.0",
-    "mysql2": "3.24.6"
+    "mysql2": "3.27.0"
+  },
+  "overrides": {
+    "@vscode/sqlite3": {
+      "tar": "8.2.3"
+    }
   }
 }
