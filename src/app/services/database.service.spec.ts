@@ -2,6 +2,9 @@ import { firstValueFrom } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseService } from './database.service';
 
+// Loaded when the tests run: the test bundler cannot bundle node:sqlite.
+const nodeRequire = (name: string) => require(name);
+
 describe('DatabaseService result durability', () => {
   const createService = () => {
     // The constructor starts configuration subscriptions. These focused tests
@@ -409,6 +412,153 @@ describe('DatabaseService result durability', () => {
       expect.stringContaining('SET mysql_status_synced = 1'),
       [7, 1, '2026-07-20 16:30:00']
     );
+  });
+});
+
+describe('DatabaseService status written by the LIS in MySQL', () => {
+  const NEW_1 = '11111111-1111-4111-8111-111111111111';
+  const NEW_2 = '22222222-2222-4222-8222-222222222222';
+
+  interface LocalRow { value: string; id: string; copied?: number; status?: number }
+  interface MysqlRow { value: string; id: string | null; sample?: string; status?: number }
+
+  /** Two real databases, so the queries themselves are tested. A MySQL row has status 1 unless a test sets another. */
+  const createPull = (localRows: LocalRow[], mysqlRows: MysqlRow[]) => {
+    const { DatabaseSync } = nodeRequire('node:sqlite');
+    const createOrders = () => {
+      const database = new DatabaseSync(':memory:');
+      database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, order_id TEXT, results TEXT, ingestion_id TEXT,
+        mysql_inserted INTEGER, lims_sync_status INTEGER DEFAULT 0, lims_sync_date_time datetime)`);
+      return database;
+    };
+    const local = createOrders();
+    for (const row of localRows) {
+      local.prepare('INSERT INTO orders (order_id, results, ingestion_id, mysql_inserted, lims_sync_status) VALUES (?, ?, ?, ?, ?)')
+        .run('SAMPLE-001', row.value, row.id, row.copied ?? 1, row.status ?? 0);
+    }
+    const mysql = createOrders();
+    for (const row of mysqlRows) {
+      mysql.prepare("INSERT INTO orders (order_id, results, ingestion_id, lims_sync_status, lims_sync_date_time) VALUES (?, ?, ?, ?, '2026-07-14 12:00:00')")
+        .run(row.sample ?? 'SAMPLE-001', row.value, row.id, row.status ?? 1);
+    }
+
+    const service = Object.create(DatabaseService.prototype) as any;
+    service.limsStatusWrites = 0;
+    service.execSqlite = vi.fn(async (query: string, values: any[]) => /^\s*SELECT/.test(query)
+      ? local.prepare(query).all(...values)
+      : local.prepare(query).run(...values));
+    service.checkMysqlConnection = vi.fn((_params, success) => success());
+    // MySQL 8 refuses to compare with a date of zeros
+    service.execQuery = vi.fn((query, values, success, failure) => values[0].startsWith('0000')
+      ? failure(new Error(`Incorrect DATETIME value: '${values[0]}'`))
+      : success(mysql.prepare(query).all(...values)));
+
+    return {
+      service,
+      pull: () => new Promise<any>((resolve, reject) => service.syncLimsStatusToSQLite(resolve, reject)),
+      statuses: () => local.prepare('SELECT lims_sync_status AS status FROM orders ORDER BY id').all().map((row: any) => row.status),
+      updates: () => service.execSqlite.mock.calls.filter(([query]) => query.startsWith('UPDATE')).length
+    };
+  };
+  const pullStatuses = async (localRows: LocalRow[], mysqlRows: MysqlRow[]) => {
+    const { pull, statuses } = createPull(localRows, mysqlRows);
+    await pull();
+    return statuses();
+  };
+
+  it('copies the first status, before any has been copied, and reports the change once', async () => {
+    const { pull, statuses, updates } = createPull([{ value: '1250', id: NEW_1 }], [{ value: '1250', id: NEW_1 }]);
+
+    expect((await pull()).updatedCount).toBe(1);
+    expect(statuses()).toEqual([1]);
+
+    expect((await pull()).updatedCount).toBe(0);
+    expect(updates()).toBe(1);
+  });
+
+  // The LIS only takes results that are not marked as sent. A repeat that got
+  // the status of the earlier run would never reach it.
+  it('leaves a repeat of the same sample waiting when the LIS took the earlier run', async () => {
+    for (const value of ['1200', 'TND']) {
+      expect(await pullStatuses(
+        [{ value: 'TND', id: NEW_1 }, { value, id: NEW_2, copied: 0 }],
+        [{ value: 'TND', id: NEW_1 }]
+      )).toEqual([1, 0]);
+      expect(await pullStatuses(
+        [{ value: 'TND', id: NEW_1 }, { value, id: NEW_2 }],
+        [{ value: 'TND', id: NEW_1 }]
+      )).toEqual([1, 0]);
+    }
+  });
+
+  it('copies the status as the LIS wrote it', async () => {
+    for (const [before, status] of [[0, 2], [1, 2], [1, 0]]) {
+      expect(await pullStatuses(
+        [{ value: 'TND', id: NEW_1, status: before }],
+        [{ value: 'TND', id: NEW_1, status }]
+      )).toEqual([status]);
+    }
+  });
+
+  // Nothing in such a row says which run of the sample it belongs to
+  it('marks nothing for a MySQL row from before results had an ID', async () => {
+    const { pull, statuses, updates } = createPull([{ value: 'TND', id: NEW_1 }], [{ value: 'TND', id: null }]);
+    await pull();
+
+    expect(statuses()).toEqual([0]);
+    expect(updates()).toBe(0);
+  });
+
+  // On a new computer MySQL can hold years of results that are not in the local
+  // database. Each pull reads them again until one of its own has a status.
+  it('counts only results that changed, and does not apply the same statuses twice at once', async () => {
+    const { pull, updates } = createPull([{ value: '1250', id: NEW_1 }], [{ value: '820', id: NEW_2, sample: 'SAMPLE-002' }]);
+
+    const results = await Promise.all([pull(), pull()]);
+    expect(results.map(result => result.updatedCount)).toEqual([0, 0]);
+    expect(updates()).toBe(1);
+
+    await pull();
+    expect(updates()).toBe(2);
+  });
+
+  it('does not start to apply statuses while an earlier pull still does', async () => {
+    const { service, pull, updates } = createPull([{ value: 'TND', id: NEW_1 }], [{ value: 'TND', id: NEW_1 }]);
+    const run = service.execSqlite.getMockImplementation();
+    let finishUpdate: () => void;
+    const held = new Promise<void>(resolve => finishUpdate = resolve);
+    service.execSqlite.mockImplementation(async (query: string, values: any[]) => {
+      if (query.startsWith('UPDATE')) await held;
+      return run(query, values);
+    });
+
+    const first = pull();
+    await vi.waitFor(() => expect(updates()).toBe(1));
+    const second = pull();
+    await vi.waitFor(() => expect(service.execQuery).toHaveBeenCalledTimes(2));
+    finishUpdate();
+
+    expect((await second).updatedCount).toBe(0);
+    expect((await first).updatedCount).toBe(1);
+    expect(updates()).toBe(1);
+  });
+
+  it('ignores an answer from MySQL that was asked for before newer statuses were applied', async () => {
+    const { service, pull, statuses } = createPull([{ value: 'TND', id: NEW_1 }], []);
+    const answers: ((rows: any[]) => void)[] = [];
+    service.execQuery = vi.fn((_query, _values, success) => answers.push(success));
+    const answer = (status: number) => [{
+      order_id: 'SAMPLE-001', ingestion_id: NEW_1, lims_sync_status: status, lims_sync_date_time: '2026-07-14 12:00:00'
+    }];
+
+    const pulls = [pull(), pull()];
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1](answer(2));
+    await pulls[1];
+    answers[0](answer(1));
+    await pulls[0];
+
+    expect(statuses()).toEqual([2]);
   });
 });
 

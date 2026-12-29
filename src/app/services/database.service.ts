@@ -160,6 +160,11 @@ export class DatabaseService {
   public static readonly MINIMUM_LOG_RETENTION_ACTIVE_DAYS = 7;
   private static readonly LOCAL_LOG_MAX_ROWS = 50000;
   private static readonly LOCAL_LOG_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+  /** True while statuses read from MySQL are being written to SQLite. */
+  private applyingLimsStatuses = false;
+  /** How many times statuses read from MySQL were written to SQLite. */
+  private limsStatusWrites = 0;
+
   private static readonly MYSQL_ORDER_COLUMNS = [
     'instrument_id',
     'order_id',
@@ -2103,19 +2108,21 @@ export class DatabaseService {
   }
 
   syncLimsStatusToSQLite(success: (result: { updatedCount: number; message: string }) => void, errorf: any) {
+    const writesBefore = this.limsStatusWrites;
 
     // Step 1: Get the maximum `lims_sync_date_time` from SQLite
     const sqliteMaxQuery = 'SELECT MAX(lims_sync_date_time) as maxSyncDate FROM orders';
 
     this.execSqlite(sqliteMaxQuery, [])
       .then((sqliteResult: any) => {
-        const maxSyncDate = sqliteResult[0]?.maxSyncDate || '0000-00-00 00:00:00';
+        // The start of the date range MySQL supports. MySQL 8 refuses 0000-00-00.
+        const maxSyncDate = sqliteResult[0]?.maxSyncDate || '1000-01-01 00:00:00';
 
         // Step 2: Query MySQL for records with `lims_sync_date_time` greater than `maxSyncDate`
         const mysqlQuery = `
-          SELECT order_id, lims_sync_status, lims_sync_date_time
+          SELECT order_id, ingestion_id, lims_sync_status, lims_sync_date_time
           FROM orders
-          WHERE lims_sync_date_time > ?
+          WHERE lims_sync_date_time > ? AND ingestion_id IS NOT NULL
           ORDER BY lims_sync_date_time ASC
         `;
 
@@ -2126,28 +2133,38 @@ export class DatabaseService {
                 success({ updatedCount: 0, message: 'No updates to sync.' });
                 return;
               }
+              // Two pulls can overlap when the history is long or MySQL is slow.
+              // The later answer can hold older statuses, so skip it. The next
+              // pull reads what is still missing.
+              if (this.applyingLimsStatuses || this.limsStatusWrites !== writesBefore) {
+                success({ updatedCount: 0, message: 'Another sync has read these updates.' });
+                return;
+              }
+              this.applyingLimsStatuses = true;
+              this.limsStatusWrites++;
 
               // Step 3: Update SQLite sequentially. Previously this fanned out
               // N parallel UPDATEs through IPC; sequencing keeps the renderer
               // responsive when a large batch arrives at once.
-              const sqliteUpdateQuery = `
-                UPDATE orders
-                SET lims_sync_status = ?, lims_sync_date_time = ?
-                WHERE order_id = ?
-              `;
+              //
+              // The status belongs to one result, not to every result of the
+              // sample. A repeat marked as sent along with the earlier run
+              // would never reach the LIS. MySQL rows from before version
+              // 4.1.9 have no ingestion ID. Nothing in them says which result
+              // they belong to, so the query leaves them out.
               let updated = 0;
               for (const record of mysqlResults) {
                 try {
-                  await this.execSqlite(sqliteUpdateQuery, [
-                    record.lims_sync_status,
-                    record.lims_sync_date_time,
-                    record.order_id
-                  ]);
-                  updated++;
+                  const result: any = await this.execSqlite(
+                    'UPDATE orders SET lims_sync_status = ?, lims_sync_date_time = ? WHERE ingestion_id = ?',
+                    [record.lims_sync_status, record.lims_sync_date_time, record.ingestion_id]
+                  );
+                  updated += Number(result?.changes ?? 0);
                 } catch (error) {
                   console.error('Error updating SQLite for order', record.order_id, error);
                 }
               }
+              this.applyingLimsStatuses = false;
               success({ updatedCount: updated, message: 'Sync completed.' });
             },
             (mysqlError) => {
