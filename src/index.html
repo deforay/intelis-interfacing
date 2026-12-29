@@ -4,6 +4,9 @@
 <head>
   <meta charset="utf-8">
   <title>Interfacing by InteLIS</title>
+  <!-- No scripts written into the page or from another server. connect-src allows other
+       servers because the laboratory chooses the address of its LIS. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' http: https: ws:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'">
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="assets/icons/favicon.ico">

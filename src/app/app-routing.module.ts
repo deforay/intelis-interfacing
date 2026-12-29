@@ -38,7 +38,9 @@ const routes: Routes = [
 
 @NgModule({
   imports: [
-    RouterModule.forRoot(routes, {}),
+    // With the screen after a #, the address stays that of a file that exists,
+    // so the window can reload after a settings import.
+    RouterModule.forRoot(routes, { useHash: true }),
     HomeRoutingModule
   ],
   exports: [RouterModule]

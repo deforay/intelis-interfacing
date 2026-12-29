@@ -11,6 +11,7 @@ import { appVersion } from './app-version.main';
 import { registerIntelisConnectionIpc } from './intelis-connection.main';
 import { registerResultWebhookIpc } from './result-webhook.main';
 import { registerUpdateCheckIpc } from './update-check.main';
+import { blockOtherPages } from './window-guard.main';
 import {
   registerSettingsBackupIpc,
   startScheduledSettingsBackups,
@@ -585,19 +586,8 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-function openModal() {
-  const modal = new BrowserWindow({ parent: win, modal: true, show: false });
-  modal.loadURL('');
-  modal.once('ready-to-show', () => {
-    modal.show();
-  });
-}
-
-ipcMain.on('openModal', (event, arg) => {
-  openModal();
-});
-
 registerProcessErrorLogging();
+blockOtherPages();
 
 
 try {

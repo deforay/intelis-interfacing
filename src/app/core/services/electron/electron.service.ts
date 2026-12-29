@@ -29,8 +29,6 @@ export class ElectronService {
   private static readonly SQLITE_QUERY_TIMEOUT_MS = 120_000;
 
   ipcRenderer: any;
-  webFrame: any;
-  childProcess: any;
   fs: any;
   mysql: MySQLClient;
   net: any;
@@ -39,8 +37,6 @@ export class ElectronService {
 
     if (this.isElectron) {
       this.ipcRenderer = window.require('electron').ipcRenderer;
-      this.webFrame = window.require('electron').webFrame;
-      this.childProcess = window.require('child_process');
       this.fs = window.require('fs');
       this.net = window.require('net');
 
