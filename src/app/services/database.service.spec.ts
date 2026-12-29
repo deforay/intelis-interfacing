@@ -890,3 +890,41 @@ describe('DatabaseService log display', () => {
     });
   });
 });
+
+describe('DatabaseService recent results', () => {
+  const createService = () => {
+    const { DatabaseSync } = nodeRequire('node:sqlite');
+    const database = new DatabaseSync(':memory:');
+    const columns = (DatabaseService as any).SQLITE_ORDER_COLUMNS.map((column: string) => `${column} TEXT`).join(', ');
+    database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, ${columns})`);
+    const insert = database.prepare('INSERT INTO orders (order_id, results, raw_text) VALUES (?, ?, ?)');
+    insert.run('SAMPLE-001', '1250', 'R|1|^^^HIV1RNA|1250');
+    insert.run('SAMPLE-002', '820', 'R|1|^^^HBVDNA|820');
+
+    const service = Object.create(DatabaseService.prototype) as any;
+    service.execSqlite = vi.fn(async (query: string, values: any[]) => database.prepare(query).all(...values));
+    return service;
+  };
+
+  // A row can keep tens of kilobytes of raw text. A thousand such rows, loaded
+  // again after every result, filled the memory of small computers.
+  it('leaves out the raw text, which the table does not show', async () => {
+    const rows = await firstValueFrom<any[]>(createService().fetchRecentResults(''));
+
+    expect(rows).toMatchObject([{ id: 2, order_id: 'SAMPLE-002', results: '820' }, { id: 1, order_id: 'SAMPLE-001', results: '1250' }]);
+    expect(rows.some(row => 'raw_text' in row)).toBe(false);
+  });
+
+  it('still finds a result by its raw text', async () => {
+    const rows = await firstValueFrom<any[]>(createService().fetchRecentResults('HIV1RNA'));
+
+    expect(rows.map(row => row.order_id)).toEqual(['SAMPLE-001']);
+  });
+
+  it('reads the raw text of one result', async () => {
+    const service = createService();
+
+    expect(await service.findResultRawText(1)).toBe('R|1|^^^HIV1RNA|1250');
+    expect(await service.findResultRawText(3)).toBeNull();
+  });
+});
