@@ -71,7 +71,15 @@ That is safe today for exactly two reasons, and only those two:
 2. The window only ever loads the bundled `file://` build. No remote content
    arrives in a privileged context.
 
-Both are invisible in the code that depends on them. A single `[innerHTML]`
+Two barriers back this up:
+
+- `app/window-guard.main.ts` blocks other pages, new windows and web views. A
+  reload of the same page stays possible, because a settings import needs it.
+- The Content-Security-Policy in `src/index.html` refuses a script written into
+  the page and a script from another server. It does not refuse a script file
+  that is already on the computer, because the page itself is a local file.
+
+The two reasons are invisible in the code that depends on them. A single `[innerHTML]`
 added to render a formatted result, or one remote URL opened in the window,
 converts a rendering convenience into remote code execution. Whoever writes
 that line has no reason to connect it to a `webPreferences` setting written
@@ -79,7 +87,9 @@ years earlier.
 
 `scripts/check-electron-safety.mjs` makes that connection at the moment it
 matters, failing the build on unescaped HTML sinks, remote window loads, second
-web contexts, weakened `webPreferences`, and runtime code evaluation. A finding
+web contexts, weakened `webPreferences`, and runtime code evaluation. It also fails
+if the call to the first barrier or the policy is removed. The e2e tests check
+that both barriers work. A finding
 that is genuinely safe is waived on the line, with a reason:
 
 ```ts

@@ -8,7 +8,8 @@
 // the build still goes green.
 
 import assert from 'node:assert/strict';
-import { scan } from './check-electron-safety.mjs';
+import { readFileSync } from 'node:fs';
+import { REQUIRED, scan } from './check-electron-safety.mjs';
 
 const cases = [
   {
@@ -74,4 +75,23 @@ for (const { file, source } of waivedCases) {
 const bareMarker = scan('src/app/notice.component.ts', `element.innerHTML = LEGAL; // electron-safety-ok:`);
 assert.equal(bareMarker.findings.length, 1, 'a waiver without a reason must not silence a finding');
 
-console.log(`electron safety guard: ${cases.length + waivedCases.length + 1} cases passed.`);
+// Protection that was taken away. Each change is made to the real file.
+const removals = [
+  ['other-pages-blocked', source => source.replace('\nblockOtherPages();', '')],
+  ['other-pages-blocked', source => source.replace('\nblockOtherPages();', '\n// blockOtherPages();')],
+  ['other-pages-blocked', source => source.replace('\nblockOtherPages();', '\n/*\nblockOtherPages();\n*/')],
+  ['content-security-policy', source => source.replace(/<meta http-equiv[^>]*>/, '')],
+  ['content-security-policy', source => source.replace(/<meta http-equiv[^>]*>/, '<!-- $& -->')],
+  ['content-security-policy', source => source.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")],
+  ['content-security-policy', source => source.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")],
+  ['content-security-policy', source => source.replace("script-src 'self'", 'script-src *')]
+];
+for (const [id, remove] of removals) {
+  const rule = REQUIRED.find(required => required.id === id);
+  const source = readFileSync(rule.file, 'utf8');
+  assert.ok(rule.present(source), `${id} is in place`);
+  assert.notEqual(remove(source), source, `${id}: the change was made`);
+  assert.ok(!rule.present(remove(source)), `${id}: ${remove} must be reported`);
+}
+
+console.log(`electron safety guard: ${cases.length + waivedCases.length + removals.length + 1} cases passed.`);

@@ -9,7 +9,7 @@
     "start": "concurrently \"npm:electron:serve\" \"npm:ng:serve\"",
     "ng:serve": "ng serve -c dev",
     "ng:web": "ng serve -c web -o",
-    "build": "npm run electron:serve-tsc && ng build --base-href ./",
+    "build": "npm run electron:serve-tsc && ng build --base-href index.html",
     "build:dev": "npm run build -- -c dev",
     "build:prod": "npm run build -- -c production",
     "web:build": "npm run build -- -c web-production",

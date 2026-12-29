@@ -685,10 +685,6 @@ export class ConsoleComponent implements OnInit, AfterViewInit, OnDestroy {
     this.searchResults('');
   }
 
-  openModal() {
-    this.ipc.send("openModal");
-  }
-
   goToDashboard() {
     this.router.navigate(['/dashboard']);
   }

@@ -80,6 +80,28 @@ const RULES = [
   },
 ];
 
+// Protection that must stay in place. The rules above find something unsafe that
+// was added. These find something safe that was taken away.
+const withoutComments = source => source.replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g, '');
+
+export const REQUIRED = [
+  {
+    id: 'other-pages-blocked',
+    file: 'app/main.ts',
+    present: source => /^blockOtherPages\(\);/m.test(withoutComments(source)),
+    why: 'Without it, a link or a script can open another page in the window, and that page has full Node.',
+    instead: 'Call blockOtherPages() (app/window-guard.main.ts) before the first window opens.',
+  },
+  {
+    id: 'content-security-policy',
+    file: 'src/index.html',
+    present: source => /http-equiv="Content-Security-Policy"[^>]*\sscript-src 'self';/.test(withoutComments(source))
+      && !/unsafe-eval|script-src[^;"]*unsafe-inline/.test(source),
+    why: 'The policy stops a script that was written into the page from running.',
+    instead: "Keep script-src 'self' in the policy, without 'unsafe-inline' or 'unsafe-eval'.",
+  },
+];
+
 const SCANNABLE = /\.(ts|js|mjs|cjs|html)$/;
 // Tests drive the app deliberately, including the unsafe shapes above.
 const EXCLUDED = /(^|\/)(node_modules|dist|release)\/|\.spec\.ts$|^e2e\//;
@@ -157,7 +179,9 @@ function checkRepository() {
     console.log(`  waived  ${w.file}:${w.line}  ${w.rule.id}`);
   }
 
-  if (findings.length === 0) {
+  const missing = REQUIRED.filter(rule => !rule.present(readFileSync(rule.file, 'utf8')));
+
+  if (findings.length === 0 && missing.length === 0) {
     const waivedNote = waived.length ? ` (${waived.length} waived)` : '';
     console.log(`electron safety: ${files.length} files scanned, nothing to report${waivedNote}.`);
     process.exit(0);
@@ -165,6 +189,10 @@ function checkRepository() {
 
   console.error('\nelectron safety: this change would weaken what keeps the privileged'
     + ' renderer safe.\n');
+
+  for (const rule of missing) {
+    console.error(`${rule.id}\n  ${rule.file}\n  why:     ${rule.why}\n  instead: ${rule.instead}\n`);
+  }
 
   for (const rule of RULES) {
     const hits = findings.filter(f => f.rule.id === rule.id);
@@ -174,6 +202,8 @@ function checkRepository() {
     console.error(`  why:     ${rule.why}`);
     console.error(`  instead: ${rule.instead}\n`);
   }
+
+  if (findings.length === 0) process.exit(1);
 
   console.error('If one of these is genuinely safe, say why on the line (or the one above):');
   console.error('  // electron-safety-ok: <reason>\n');
