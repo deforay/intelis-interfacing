@@ -2,6 +2,7 @@ import { app, BrowserWindow, screen, ipcMain, dialog, Tray, Menu, nativeImage, s
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as mysql from 'mysql2';
+import { createUniversalMySQLPoolConfig } from './mysql-config.main';
 import * as sqlite3 from '@vscode/sqlite3';
 
 import * as log from 'electron-log/main';
@@ -284,48 +285,6 @@ async function runSqliteMigrations(db, migrationsPath, forceReplay = false): Pro
 
   console.log(`SQLite migrations: ${successCount} processed`);
   return failedCount;
-}
-
-
-function createUniversalMySQLConfig(baseConfig: any) {
-  return {
-    ...baseConfig,
-    // Connection settings (valid for both pools and connections)
-    ssl: false,                    // Disable SSL to avoid cert issues
-    insecureAuth: true,           // Allow insecure auth for older versions
-    supportBigNumbers: true,      // Handle large numbers properly
-    bigNumberStrings: true,       // Return big numbers as strings
-
-    // Connection-specific timeout (valid for connections)
-    connectTimeout: 10000,        // 10 seconds to connect
-
-    // Date handling (consistent across versions)
-    dateStrings: ['DATE', 'DATETIME', 'TIMESTAMP'],
-
-    // Character set (important for MySQL 5.x compatibility)
-    charset: 'utf8mb4',
-
-    // SQL mode handling (MySQL 5.x vs 8.x differences)
-    typeCast: function (field: any, next: any) {
-      // Handle different data types consistently
-      if (field.type === 'BIT' && field.length === 1) {
-        return field.buffer()[0] === 1;
-      }
-      return next();
-    }
-  };
-}
-
-function createUniversalMySQLPoolConfig(baseConfig: any) {
-  return {
-    ...createUniversalMySQLConfig(baseConfig),
-    // Pool-specific settings
-    // acquireTimeout: 10000,        // 10 seconds to get connection from pool
-    // timeout: 600,                 // Query timeout (pool-specific)
-    connectionLimit: 10,
-    waitForConnections: true,
-    queueLimit: 0
-  };
 }
 
 

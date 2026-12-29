@@ -20,12 +20,13 @@
     "electron:serve": "wait-on tcp:4200 && npm run electron:serve-tsc && concurrently \"npm:electron:serve-tsc:watch\" \"npm:electron:start\"",
     "electron:local": "npm run build:prod && electron .",
     "electron:build": "npm run build:prod && electron-builder build --publish=never",
-    "test": "npm run test:unit && npm run test:migrations && npm run test:result-webhook-main && npm run test:settings-crypto && npm run test:packaged-paths && npm run test:safety-guard && npm run test:upgrade-identity && npm run test:tracked-files && npm run test:audit-gate && npm run test:install-script",
+    "test": "npm run test:unit && npm run test:migrations && npm run test:result-webhook-main && npm run test:settings-crypto && npm run test:mysql-login && npm run test:packaged-paths && npm run test:safety-guard && npm run test:upgrade-identity && npm run test:tracked-files && npm run test:audit-gate && npm run test:install-script",
     "test:unit": "ng test --watch=false",
     "test:coverage": "ng test --watch=false --coverage",
     "test:migrations": "node --experimental-sqlite scripts/test-sqlite-migrations.cjs",
     "test:result-webhook-main": "node --experimental-sqlite scripts/test-result-webhook-main.mjs",
     "test:settings-crypto": "node scripts/test-settings-crypto.mjs",
+    "test:mysql-login": "node scripts/test-mysql-login.mjs",
     "test:packaged-paths": "node scripts/test-packaged-paths.mjs",
     "test:safety-guard": "node scripts/test-electron-safety.mjs",
     "test:upgrade-identity": "node scripts/test-upgrade-identity.mjs",
@@ -56,12 +57,12 @@
     "@angular/platform-browser-dynamic": "22.2.3",
     "@angular/router": "22.2.3",
     "@fortawesome/fontawesome-free": "7.3.1",
-    "@vscode/sqlite3": "5.1.14-vscode",
-    "electron-log": "5.4.4",
+    "@vscode/sqlite3": "5.1.15-vscode",
+    "electron-log": "5.5.0",
     "electron-store": "^8.2.0",
     "hl7parser": "^1.0.1",
     "moment": "2.31.0",
-    "mysql2": "3.24.6",
+    "mysql2": "3.27.0",
     "ngx-pagination": "^6.0.3",
     "rxjs": "7.8.2",
     "tslib": "2.8.1",
@@ -88,7 +89,7 @@
     "bootstrap": "5.3.8",
     "concurrently": "10.0.6",
     "conventional-changelog-cli": "5.0.0",
-    "electron": "44.4.5",
+    "electron": "44.13.3",
     "electron-builder": "26.15.3",
     "electron-debug": "4.1.0",
     "electron-reloader": "1.2.3",
@@ -107,5 +108,10 @@
   },
   "browserslist": [
     "chrome 136"
-  ]
+  ],
+  "overrides": {
+    "@vscode/sqlite3": {
+      "tar": "8.2.3"
+    }
+  }
 }
