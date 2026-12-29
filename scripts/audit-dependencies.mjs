@@ -15,7 +15,18 @@
 // reported as clean.
 
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// The two dependency trees behind an installer. The root one is bundled into
+// the page. The one in app/ is copied into the installer as it is, and it has
+// its own lock file, so its versions can differ from the root ones.
+export const SHIPPED_TREES = [
+  { name: 'root', directory: repoRoot },
+  { name: 'app', directory: path.join(repoRoot, 'app') }
+];
 
 const ATTEMPTS = 3;
 const BACKOFF_MS = 5_000;
@@ -23,8 +34,9 @@ const BACKOFF_MS = 5_000;
 const AUDIT_ARGUMENTS = ['audit', '--omit=dev', '--json'];
 const FAILING_SEVERITIES = new Set(['high', 'critical']);
 
-function runAudit() {
+function runAudit(directory) {
   const result = spawnSync('npm', AUDIT_ARGUMENTS, {
+    cwd: directory,
     encoding: 'utf8',
     shell: process.platform === 'win32'
   });
@@ -78,11 +90,11 @@ function unperformedReason(outcome) {
     || 'no reason given').trim();
 }
 
-function auditWithRetries() {
+function auditWithRetries(directory) {
   let lastReason = 'no reason reported';
 
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    const outcome = runAudit();
+    const outcome = runAudit(directory);
 
     if (outcome.ran && !outcome.report?.error) {
       return { report: outcome.report, lastReason };
@@ -98,8 +110,8 @@ function auditWithRetries() {
   return { report: null, lastReason };
 }
 
-function printVulnerabilities(failing) {
-  console.error('\nProduction dependencies carry known vulnerabilities:\n');
+function printVulnerabilities(name, failing) {
+  console.error(`\nProduction dependencies (${name}) carry known vulnerabilities:\n`);
   for (const entry of failing) {
     console.error(`  ${entry.severity.padEnd(8)} ${entry.name}`);
     for (const via of entry.via ?? []) {
@@ -111,28 +123,34 @@ function printVulnerabilities(failing) {
   console.error('\nUpgrade the dependency rather than lowering the threshold.\n');
 }
 
-function audit() {
-  const { report, lastReason } = auditWithRetries();
+/**
+ * Audits one tree and returns whether it may ship.
+ */
+function auditTree({ name, directory }) {
+  const { report, lastReason } = auditWithRetries(directory);
 
   if (!report) {
-    console.error('\nThe dependency audit could not be performed, so nothing has been checked.');
+    console.error(`\nThe dependency audit (${name}) could not be performed, so it has not been checked.`);
     console.error('An audit that did not run is not a clean audit, which is why this fails.');
     console.error('Re-run the job; if it keeps happening, the audit endpoint has changed and');
     console.error(`this check needs to follow it.\n\n${lastReason}\n`);
-    process.exit(1);
+    return false;
   }
 
   const { ok, failing, remaining } = evaluateReport(report);
 
   if (!ok) {
-    printVulnerabilities(failing);
-    process.exit(1);
+    printVulnerabilities(name, failing);
+    return false;
   }
 
   const below = remaining ? ` (${remaining} below it)` : '';
-  console.log(`dependency audit: nothing at or above high${below}.`);
+  console.log(`dependency audit (${name}): nothing at or above high${below}.`);
+  return true;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  audit();
+  // Every tree is audited even after one fails, so one run shows everything.
+  const results = SHIPPED_TREES.map(auditTree);
+  process.exit(results.every(Boolean) ? 0 : 1);
 }

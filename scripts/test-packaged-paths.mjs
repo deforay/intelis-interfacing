@@ -95,3 +95,27 @@ for (const [root, importers] of roots) {
 }
 
 console.log('\npackaged paths: main process imports are all reachable in a packaged build');
+
+// app/ is also where an installer takes its libraries from. The root
+// package.json builds and tests the tool. A library updated only there passes
+// every test, and laboratories still receive the old version.
+const readJson = file => JSON.parse(fs.readFileSync(path.join(repoRoot, file), 'utf8'));
+const rootPackage = readJson('package.json');
+const appPackage = readJson('app/package.json');
+const rootLock = readJson('package-lock.json').packages;
+const appLock = readJson('app/package-lock.json').packages;
+
+for (const [name, version] of Object.entries(appPackage.dependencies)) {
+  assert.equal(
+    rootPackage.dependencies[name],
+    version,
+    `${name} differs between package.json and app/package.json. Update both.`
+  );
+  assert.equal(
+    appLock[`node_modules/${name}`]?.version,
+    rootLock[`node_modules/${name}`]?.version,
+    `${name} resolves to different versions in the two lock files. Update both.`
+  );
+}
+assert.deepEqual(appPackage.overrides, rootPackage.overrides, 'overrides differ between the two package.json files.');
+console.log(`packaged libraries: all ${Object.keys(appPackage.dependencies).length} have the same version in both package files.`);
