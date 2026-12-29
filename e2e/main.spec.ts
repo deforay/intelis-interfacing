@@ -106,6 +106,20 @@ test.describe('Check Home Page', async () => {
     expect(result.error.code).toBe('not_connected');
   });
 
+  test('tells the page when the main process writes the settings file', async () => {
+    const told = await firstWindow.evaluate(async () => {
+      const { ipcRenderer } = (window as any).require('electron');
+      const changed = new Promise(resolve => {
+        ipcRenderer.once('settings-changed', () => resolve(true));
+        setTimeout(() => resolve(false), 3000);
+      });
+      await ipcRenderer.invoke('set-backup-config', { retention: 9 });
+      return changed;
+    });
+
+    expect(told).toBe(true);
+  });
+
   test('rejects an insecure InteLIS URL in the main process', async () => {
     const result = await firstWindow.evaluate(() =>
       (window as any).require('electron').ipcRenderer.invoke('intelis-connection-connect', {
