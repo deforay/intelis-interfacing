@@ -56,6 +56,10 @@ describe('InstrumentInterfaceService HL7 streams', () => {
         if (persistenceSucceeds) success({ lastID: 1 });
         else failure(new Error('database write failed'));
       }),
+      recordTestResultsTogether: vi.fn((_records, success, failure) => {
+        if (persistenceSucceeds) success({ lastID: 1 });
+        else failure(new Error('database write failed'));
+      }),
       recordTelemetryEvent: vi.fn().mockResolvedValue(true)
     };
     const hl7Helper = new HL7HelperService(utilities);
@@ -78,7 +82,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     const keyB = '10.0.0.2:5002:tcpserver:hl7';
     tcpService.connectionStack.set(keyA, createConnection('ANALYZER-A'));
     tcpService.connectionStack.set(keyB, createConnection('ANALYZER-B'));
-    const processSpy = vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    const processSpy = vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     service.handleTCPResponse(keyA, Buffer.from('MSH|^~\\&|A|LAB|'));
     service.handleTCPResponse(keyB, Buffer.from('MSH|^~\\&|B|LAB|RESULT-B\x1c'));
@@ -104,7 +108,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     const { service, dbService, tcpService } = createService();
     const key = '10.0.0.1:5001:tcpserver:hl7';
     tcpService.connectionStack.set(key, createConnection('ANALYZER-A'));
-    const processSpy = vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    const processSpy = vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     service.handleTCPResponse(key, Buffer.from('MSH|^~\\&|A|LAB|PARTIAL'));
 
@@ -117,7 +121,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     const { service, tcpService } = createService();
     const key = '10.0.0.1:5001:tcpserver:hl7';
     tcpService.connectionStack.set(key, createConnection('ANALYZER-A'));
-    const processSpy = vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    const processSpy = vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     service.handleTCPResponse(key, Buffer.from('NOT-HL7\x1c'));
     service.handleTCPResponse(key, Buffer.from('MSH|^~\\&|A|LAB|VALID\x1c'));
@@ -179,7 +183,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     const { service, tcpService } = createService();
     const key = '10.0.0.1:5001:tcpserver:hl7';
     tcpService.connectionStack.set(key, createConnection('ANALYZER-A'));
-    const processSpy = vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    const processSpy = vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     service.handleTCPResponse(key, Buffer.from('\x0bMSH|^~\\&|A|LAB|FIRST\x1c\r\x0bMSH|^~\\&|A|LAB|SECOND\x1c\r'));
 
@@ -198,7 +202,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     dbService.recordRawData.mockImplementation((_data, success) => { finishRawWrite = success; });
     const key = '10.0.0.1:5001:tcpserver:hl7';
     tcpService.connectionStack.set(key, createConnection('ANALYZER-A'));
-    vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     expect(service.hasUnsavedData()).toBe(false);
     service.handleTCPResponse(key, Buffer.from('\x0bMSH|^~\\&|A|LAB|RESULT\x1c\r'));
@@ -212,7 +216,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     const { service, tcpService } = createService();
     const key = '10.0.0.1:5001:tcpserver:hl7';
     tcpService.connectionStack.set(key, createConnection('ANALYZER-A'));
-    vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     service.handleTCPResponse(key, Buffer.from('MSH|^~\\&|A|LAB|PARTIAL'));
     expect(service.hasUnsavedData()).toBe(true);
@@ -222,7 +226,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
     const { service, tcpService } = createService();
     const key = '10.0.0.1:5001:tcpserver:hl7';
     tcpService.connectionStack.set(key, createConnection('ANALYZER-A'));
-    const processSpy = vi.spyOn(service, 'processHL7Message').mockImplementation(() => undefined);
+    const processSpy = vi.spyOn(service, 'processHL7Message').mockResolvedValue([]);
 
     service.handleTCPResponse(key, Buffer.from('\x0bMSH|^~\\&|A|LAB|FIRST\x1c'));
     service.handleTCPResponse(key, Buffer.from('\r\x0bMSH|^~\\&|A|LAB|SEC'));
@@ -243,10 +247,10 @@ describe('InstrumentInterfaceService HL7 streams', () => {
       'OBX|1|ST|HIVVL^HIV Viral Load|1|1250|copies/mL|||||F|||||TECH-1|||20260714113000'
     ].join('\r');
 
-    const outcomes = await service.processHL7Data(createConnection('ANALYZER-A') as any, rawMessage);
+    const outcomes = await service.processHL7Message(createConnection('ANALYZER-A') as any, rawMessage);
 
     expect(outcomes).toEqual([true]);
-    expect(dbService.recordTestResults).toHaveBeenCalledOnce();
+    expect(dbService.recordTestResultsTogether).toHaveBeenCalledOnce();
   });
 
   it('reports persistence failure after parsing a stored HL7 result', async () => {
@@ -258,7 +262,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
       'OBX|1|ST|HIVVL^HIV Viral Load|1|Failed|||||||X'
     ].join('\r');
 
-    const outcomes = await service.processHL7Data(createConnection('ANALYZER-A') as any, rawMessage);
+    const outcomes = await service.processHL7Message(createConnection('ANALYZER-A') as any, rawMessage);
 
     expect(outcomes).toEqual([false]);
     expect(dbService.recordTelemetryEvent).toHaveBeenCalledWith(expect.objectContaining({

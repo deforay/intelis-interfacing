@@ -64,6 +64,7 @@ export class InstrumentInterfaceService {
   private readonly hl7BufferExpiryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   // A block that is complete but for its <CR>, with the timer waiting for it
   // and the work to take the block as it stands
+  private readonly lastHL7Answer = new WeakMap<object, Promise<void>>();
   private readonly hl7PendingTerminator = new Map<string, { timer: ReturnType<typeof setTimeout>; flush: () => void }>();
   /** Raw copies and results being written now. See hasUnsavedData(). */
   private savesInProgress = 0;
@@ -175,33 +176,38 @@ export class InstrumentInterfaceService {
   // HL7 processing methods
 
   /**
-   * Acknowledges, reads and saves one HL7 message, choosing the reader for
-   * the instrument's machine type. Live and reprocessed messages both come
-   * through here, so a stored message is read exactly as it was received.
+   * Reads and saves one HL7 message, then answers the instrument. Live and
+   * reprocessed messages both come through here, so a stored message is read
+   * exactly as it was received.
+   *
+   * WHY: an instrument that is told a result is received does not send it
+   * again, so the answer has to wait until the result is saved.
+   * @param rawSaved whether the message itself is saved. It decides the answer
+   * when a result could not be read, because the message is then the only copy.
    */
-  processHL7Message(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, options: ResultSaveOptions = {}): Promise<boolean[]> {
-    this.acknowledgeHL7(instrumentConnectionData, rawHl7Text);
-    return this.saveResults(this.readHL7Results(instrumentConnectionData, rawHl7Text, true, options.unreadable), instrumentConnectionData, options);
-  }
+  async processHL7Message(
+    instrumentConnectionData: InstrumentConnectionStack,
+    rawHl7Text: string,
+    options: ResultSaveOptions = {},
+    rawSaved: Promise<boolean> = Promise.resolve(true)
+  ): Promise<boolean[]> {
+    const answer = this.hl7AnswerTo(instrumentConnectionData, rawHl7Text);
+    const unreadable = options.unreadable ?? { count: 0 };
+    const results = this.readHL7Results(instrumentConnectionData, rawHl7Text, true, unreadable);
+    const saving = Promise.all([this.saveHL7Results(results, instrumentConnectionData, options), rawSaved]);
 
-  processHL7DataAlinity(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, options: ResultSaveOptions = {}): Promise<boolean[]> {
-    this.acknowledgeHL7(instrumentConnectionData, rawHl7Text);
-    return this.saveResults(this.readHL7Alinity(instrumentConnectionData, rawHl7Text), instrumentConnectionData, options);
-  }
-
-  processHL7Data(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, options: ResultSaveOptions = {}): Promise<boolean[]> {
-    this.acknowledgeHL7(instrumentConnectionData, rawHl7Text);
-    return this.saveResults(this.readHL7Generic(instrumentConnectionData, rawHl7Text), instrumentConnectionData, options);
-  }
-
-  processHL7DataRoche5800(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, options: ResultSaveOptions = {}): Promise<boolean[]> {
-    this.acknowledgeHL7(instrumentConnectionData, rawHl7Text);
-    return this.saveResults(this.readHL7Generic(instrumentConnectionData, rawHl7Text), instrumentConnectionData, options);
-  }
-
-  processHL7DataRoche68008800(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, options: ResultSaveOptions = {}): Promise<boolean[]> {
-    this.acknowledgeHL7(instrumentConnectionData, rawHl7Text);
-    return this.saveResults(this.readHL7Roche68008800(instrumentConnectionData, rawHl7Text), instrumentConnectionData, options);
+    // Messages are answered in the order they arrived, however long each save takes
+    const socket = instrumentConnectionData.connectionSocket;
+    const answered = Promise.all([saving, socket && this.lastHL7Answer.get(socket)]).then(([[saved, messageSaved]]) => {
+      const allRead = results.length > 0 && unreadable.count === 0;
+      answer(saved.every(Boolean) && (messageSaved || allRead));
+    });
+    if (socket) {
+      this.lastHL7Answer.set(socket, answered.catch(() => undefined));
+    }
+    await answered;
+    const [saved] = await saving;
+    return saved;
   }
 
   /**
@@ -223,14 +229,45 @@ export class InstrumentInterfaceService {
     }
   }
 
-  private acknowledgeHL7(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string): void {
+  /**
+   * Saves the results of a message all together or not at all. A message that
+   * is not accepted leaves nothing behind, so sending it again stores each
+   * result once.
+   */
+  private saveHL7Results(results: any[], instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean[]> {
+    // Reprocessing compares each result with the stored ones
+    if (options.skipIdentical || results.length === 0) {
+      return this.saveResults(results, instrumentConnectionData, options);
+    }
+    const records = results.map(result => this.resultRecord(result, instrumentConnectionData, options));
+    return this.trackSave(new Promise<boolean[]>(resolve => {
+      this.dbService.recordTestResultsTogether(records, () => {
+        records.forEach((record, index) => this.reportSaved(record, results[index], instrumentConnectionData, options));
+        resolve(results.map(() => true));
+      }, (error: any) => {
+        results.forEach(result => this.reportNotSaved(error, result, instrumentConnectionData));
+        resolve(results.map(() => false));
+      });
+    }));
+  }
+
+  /** Reads what the answer to a message needs, and returns the function that sends it. */
+  private hl7AnswerTo(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string): (saved: boolean) => void {
     const message = this.hl7Helper.createHL7Message(rawHl7Text.trim());
     const msgID = message.get('MSH.10')?.toString() ?? '';
     const characterSet = message.get('MSH.18')?.toString() ?? 'UNICODE UTF-8';
     const messageProfileIdentifier = message.get('MSH.21')?.toString() ?? '';
     const hl7Version = message.get('MSH.12')?.toString() ?? '2.5.1';
+    // The answer goes to the connection that the message came through, also if
+    // the instrument has opened another one since.
+    const receivedThrough = { instrumentId: instrumentConnectionData.instrumentId, connectionSocket: instrumentConnectionData.connectionSocket };
 
-    this.hl7Helper.sendHL7ACK(instrumentConnectionData, msgID, characterSet, messageProfileIdentifier, hl7Version);
+    return saved => {
+      if (!saved) {
+        this.utilitiesService.logger('error', 'Could not save the HL7 message. Send it again from the instrument: ' + msgID, instrumentConnectionData.instrumentId);
+      }
+      this.hl7Helper.sendHL7ACK(receivedThrough, msgID, characterSet, messageProfileIdentifier, hl7Version, saved ? 'AA' : 'AR');
+    };
   }
 
   /**
@@ -660,24 +697,24 @@ export class InstrumentInterfaceService {
         instrument_id: instrumentConnectionData.instrumentId,
         transmission_id: transmissionId
       };
-      this.recordRawDataTracked(rawData, () => {
-        this.utilitiesService.logger('success', 'Successfully saved raw HL7 data', instrumentConnectionData.instrumentId);
-      }, (err: any) => {
-        this.utilitiesService.logger('error', 'Failed to save raw data ' + JSON.stringify(err), instrumentConnectionData.instrumentId);
+      const rawSaved = new Promise<boolean>(resolve => {
+        this.recordRawDataTracked(rawData, () => {
+          this.utilitiesService.logger('success', 'Successfully saved raw HL7 data', instrumentConnectionData.instrumentId);
+          resolve(true);
+        }, (err: any) => {
+          this.utilitiesService.logger('error', 'Failed to save raw data ' + JSON.stringify(err), instrumentConnectionData.instrumentId);
+          resolve(false);
+        });
       });
 
       const completeMessage = this.hl7Helper.unwrapMLLPBlock(message);
 
       // A block that is not HL7 must not take the socket handler down with it.
-      // The processors throw synchronously on a parse failure, which is what
-      // this catches. They are not awaited: the promise each returns cannot
-      // reject, because saveResult reports a failed save by resolving false.
-      try {
-        void this.processHL7Message(instrumentConnectionData, completeMessage, { transmissionId });
-      } catch (error) {
+      // It is not answered.
+      this.processHL7Message(instrumentConnectionData, completeMessage, { transmissionId }, rawSaved).catch(error => {
         this.utilitiesService.logger('error', 'Failed to parse HL7 message: ' + error, instrumentConnectionData.instrumentId);
         this.recordProcessingFailure('hl7_parse_failed', instrumentConnectionData);
-      }
+      });
     }
 
     instrumentConnectionData.transmissionStatusSubject.next(false);
@@ -964,16 +1001,11 @@ export class InstrumentInterfaceService {
         this.dbService.recordTestResults(
           data,
           () => {
-            if (options.stats) {
-              options.stats.saved++;
-            }
-            this.utilitiesService.logger('success', 'Successfully saved result : ' + sampleResult.test_id + '|' + sampleResult.order_id, instrumentConnectionData.instrumentId);
-            this.resultSavedSubject.next({ sampleResult: data, instrumentId: instrumentConnectionData.instrumentId });
+            this.reportSaved(data, sampleResult, instrumentConnectionData, options);
             resolve(true);
           },
           (err) => {
-            this.utilitiesService.logger('error', 'Failed to save result : ' + sampleResult.test_id + '|' + sampleResult.order_id + ' | ' + JSON.stringify(err), instrumentConnectionData.instrumentId);
-            this.recordProcessingFailure('result_persistence_failed', instrumentConnectionData, sampleResult.test_type);
+            this.reportNotSaved(err, sampleResult, instrumentConnectionData);
             resolve(false);
           }
         );
@@ -983,6 +1015,19 @@ export class InstrumentInterfaceService {
         resolve(false);
       }
     });
+  }
+
+  private reportSaved(record: any, sampleResult: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): void {
+    if (options.stats) {
+      options.stats.saved++;
+    }
+    this.utilitiesService.logger('success', 'Successfully saved result : ' + sampleResult.test_id + '|' + sampleResult.order_id, instrumentConnectionData.instrumentId);
+    this.resultSavedSubject.next({ sampleResult: record, instrumentId: instrumentConnectionData.instrumentId });
+  }
+
+  private reportNotSaved(error: any, sampleResult: any, instrumentConnectionData: InstrumentConnectionStack): void {
+    this.utilitiesService.logger('error', 'Failed to save result : ' + sampleResult.test_id + '|' + sampleResult.order_id + ' | ' + JSON.stringify(error), instrumentConnectionData.instrumentId);
+    this.recordProcessingFailure('result_persistence_failed', instrumentConnectionData, sampleResult.test_type);
   }
 
   /**

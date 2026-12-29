@@ -39,6 +39,25 @@ describe('DatabaseService result durability', () => {
     expect(values.at(-1)).toBe(0);
   });
 
+  it('stores the results of a message in one statement and copies each to MySQL with its own row', async () => {
+    const service = createService();
+    service.replicateOrderToMySQL = vi.fn();
+    service.execSqlite = vi.fn().mockResolvedValue({ lastID: 12 });
+
+    await new Promise<void>((resolve, reject) => {
+      service.recordTestResultsTogether(['A', 'B', 'C'].map(order_id => ({ ...sampleResult, order_id })), () => resolve(), reject);
+    });
+
+    const inserts = service.execSqlite.mock.calls.filter(([query]) => query.startsWith('INSERT INTO `orders`'));
+    expect(inserts).toHaveLength(1);
+    const [query, values] = inserts[0];
+    expect(query.match(/\?/g)).toHaveLength(values.length);
+    expect(query.match(/\(\?/g)).toHaveLength(3);
+    const copied = service.replicateOrderToMySQL.mock.calls.map(([record]) => record);
+    expect(copied.map(record => [record.id, record.order_id])).toEqual([[10, 'A'], [11, 'B'], [12, 'C']]);
+    expect(new Set(copied.map(record => record.ingestion_id)).size).toBe(3);
+  });
+
   it('stamps the received time in the Settings time zone, the same in both databases', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-24T22:15:09Z'));
@@ -66,6 +85,44 @@ describe('DatabaseService result durability', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('saves raw data without waiting for a MySQL server that does not answer', async () => {
+    const service = createService();
+    service.checkMysqlConnection = vi.fn();
+    service.execSqlite = vi.fn().mockResolvedValue({ lastID: 7 });
+
+    await new Promise<void>((resolve, reject) => {
+      service.recordRawData({ data: 'H|\\^&', instrument_id: 'ANALYZER-1', sha256: 'f'.repeat(64) }, () => resolve(), reject);
+    });
+
+    expect(service.execSqlite.mock.calls[0][0]).toMatch(/^INSERT INTO `raw_data`/);
+  });
+
+  it('sends raw data to MySQL when SQLite cannot save it', async () => {
+    const service = createService();
+    service.checkMysqlConnection = vi.fn((_params, success) => success());
+    service.execQuery = vi.fn((_query, _values, success) => success({ insertId: 1 }));
+    service.execSqlite = vi.fn().mockRejectedValue(new Error('disk full'));
+
+    await expect(new Promise<void>((resolve, reject) => {
+      service.recordRawData({ data: 'H|\\^&', instrument_id: 'ANALYZER-1', sha256: 'f'.repeat(64) }, () => resolve(), reject);
+    })).rejects.toThrow('disk full');
+
+    expect(service.execQuery.mock.calls[0][0]).toMatch(/^INSERT INTO `raw_data`/);
+  });
+
+  it('marks raw data as copied once MySQL has it', async () => {
+    const service = createService();
+    service.checkMysqlConnection = vi.fn((_params, success) => success());
+    service.execQuery = vi.fn((_query, _values, success) => success({ insertId: 1 }));
+    service.execSqlite = vi.fn().mockResolvedValue({ lastID: 7 });
+
+    await new Promise<void>((resolve, reject) => {
+      service.recordRawData({ data: 'H|\\^&', instrument_id: 'ANALYZER-1', sha256: 'f'.repeat(64) }, () => resolve(), reject);
+    });
+
+    expect(service.execSqlite).toHaveBeenCalledWith('UPDATE raw_data SET mysql_inserted = 1 WHERE id = ?', [7]);
   });
 
   it('lists recent results newest row first, whatever their received times say', async () => {

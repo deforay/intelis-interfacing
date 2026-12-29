@@ -58,11 +58,11 @@ describe('Abbott m2000 capture (ASTM)', () => {
     }
   };
 
-  it('stores every sample of a run sent as one session with checksums verified', () => {
+  it('stores every sample of a run sent as one session with checksums verified', async () => {
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
     const frames = m2000Frames(M2000_RUN_SAMPLES.map(m2000Message));
 
-    wire.receive(ENQ + frames.join('') + EOT);
+    await wire.receive(ENQ + frames.join('') + EOT);
 
     expect(wire.sent()).toEqual(Array(frames.length + 2).fill(ACK));
     expect(wire.sent()).not.toContain(NAK);
@@ -70,46 +70,46 @@ describe('Abbott m2000 capture (ASTM)', () => {
     expect(wire.raw()).toHaveLength(1);
   });
 
-  it('stores the same run when the laboratory configures the analyzer without checksums', () => {
+  it('stores the same run when the laboratory configures the analyzer without checksums', async () => {
     const wire = createWireHarness({ protocol: 'astm-nonchecksum', machineType: 'abbott-m2000' });
     const frames = m2000Frames(M2000_RUN_SAMPLES.map(m2000Message));
 
-    wire.receive(ENQ);
+    await wire.receive(ENQ);
     for (const frame of frames) {
-      wire.receive(frame);
+      await wire.receive(frame);
     }
-    wire.receive(EOT);
+    await wire.receive(EOT);
 
     expect(wire.sent()).toEqual(Array(frames.length + 2).fill(ACK));
     expectRun(wire.saved());
   });
 
-  it('stores the run when a session without checksums arrives in a single read', () => {
+  it('stores the run when a session without checksums arrives in a single read', async () => {
     const wire = createWireHarness({ protocol: 'astm-nonchecksum', machineType: 'abbott-m2000' });
 
-    wire.receive(m2000Session(M2000_RUN_SAMPLES));
+    await wire.receive(m2000Session(M2000_RUN_SAMPLES));
 
     expectRun(wire.saved());
     expect(wire.raw()).toHaveLength(1);
   });
 
-  it('handles the session arriving in segment-sized chunks', () => {
+  it('handles the session arriving in segment-sized chunks', async () => {
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
 
-    wire.receiveInChunks(m2000Session(M2000_RUN_SAMPLES), 1400);
+    await wire.receiveInChunks(m2000Session(M2000_RUN_SAMPLES), 1400);
 
     expect(wire.sent()).not.toContain(NAK);
     expectRun(wire.saved());
   });
 
   for (const protocol of ['astm-checksum', 'astm-nonchecksum'] as const) {
-    it(`ignores the empty sessions and stray NUL byte the analyzer sends between runs (${protocol})`, () => {
+    it(`ignores the empty sessions and stray NUL byte the analyzer sends between runs (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'abbott-m2000' });
 
-      wire.receive(EOT + ENQ + EOT + ENQ + EOT);
-      wire.receive(ENQ);
-      wire.receive(EOT);
-      wire.receive('\x00' + m2000Session(M2000_RUN_SAMPLES));
+      await wire.receive(EOT + ENQ + EOT + ENQ + EOT);
+      await wire.receive(ENQ);
+      await wire.receive(EOT);
+      await wire.receive('\x00' + m2000Session(M2000_RUN_SAMPLES));
 
       expect(wire.failures()).toEqual([]);
       expect(wire.raw()).toHaveLength(1);
@@ -117,7 +117,7 @@ describe('Abbott m2000 capture (ASTM)', () => {
     });
   }
 
-  it('stores a result whose order record ends before its test identifier', () => {
+  it('stores a result whose order record ends before its test identifier', async () => {
     // An order record may stop after the specimen IDs. Reading the missing
     // test identifier used to throw, and the sample's result was dropped
     // without a failure being recorded.
@@ -126,7 +126,7 @@ describe('Abbott m2000 capture (ASTM)', () => {
     messages[1] = messages[1].map(record => record.startsWith('O|') ? `O|1|${shortOrder.specimenId}|${shortOrder.specimenId}` : record);
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
 
-    wire.receive(ENQ + m2000Frames(messages).join('') + EOT);
+    await wire.receive(ENQ + m2000Frames(messages).join('') + EOT);
 
     expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([
       [M2000_RUN_SAMPLES[0].specimenId, M2000_RUN_SAMPLES[0].result],
@@ -135,14 +135,14 @@ describe('Abbott m2000 capture (ASTM)', () => {
     expect(wire.failures()).toEqual([]);
   });
 
-  it('records a failure for an order whose result cannot be read, and still stores the rest', () => {
+  it('records a failure for an order whose result cannot be read, and still stores the rest', async () => {
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
     const extract = wire.astmHelper.extractSampleResultFromASTM.bind(wire.astmHelper);
     vi.spyOn(wire.astmHelper, 'extractSampleResultFromASTM').mockImplementation((dataArray: any, partData: string) =>
       dataArray['O']?.[0]?.[2] === M2000_RUN_SAMPLES[1].specimenId ? null : extract(dataArray, partData)
     );
 
-    wire.receive(m2000Session(M2000_RUN_SAMPLES.slice(0, 3)));
+    await wire.receive(m2000Session(M2000_RUN_SAMPLES.slice(0, 3)));
 
     expect(wire.saved().map(result => result.order_id)).toEqual([M2000_RUN_SAMPLES[0].specimenId, M2000_RUN_SAMPLES[2].specimenId]);
     expect(wire.failures()).toEqual(['result_parsing_failed']);
@@ -161,10 +161,10 @@ describe('Abbott m2000 capture (ASTM)', () => {
 describe('Abbott Alinity m capture (HL7)', () => {
   for (const machineType of ['abbott-alinity-m', 'generic']) {
     describe(`configured as ${machineType}`, () => {
-      it('stores a not-detected result with the sample ID taken from SAC.3', () => {
+      it('stores a not-detected result with the sample ID taken from SAC.3', async () => {
         const wire = createWireHarness({ protocol: 'hl7', machineType });
 
-        wire.receive(mllp(alinityMessage(ALINITY_NOT_DETECTED)));
+        await wire.receive(mllp(alinityMessage(ALINITY_NOT_DETECTED)));
 
         expect(wire.saved()).toHaveLength(1);
         expect(wire.saved()[0]).toMatchObject({
@@ -181,26 +181,26 @@ describe('Abbott Alinity m capture (HL7)', () => {
         expect(wire.sent()).toHaveLength(1);
       });
 
-      it('stores a below-range result with the unit read from the second OBX.6 component', () => {
+      it('stores a below-range result with the unit read from the second OBX.6 component', async () => {
         const wire = createWireHarness({ protocol: 'hl7', machineType });
 
-        wire.receive(mllp(alinityMessage(ALINITY_BELOW_RANGE)));
+        await wire.receive(mllp(alinityMessage(ALINITY_BELOW_RANGE)));
 
         expect(wire.saved()[0]).toMatchObject({ order_id: 'VL00000102', results: '< 20', test_unit: 'Copies/mL' });
       });
 
-      it('stores a quantified result as printed, thousands separator included, with its unit', () => {
+      it('stores a quantified result as printed, thousands separator included, with its unit', async () => {
         const wire = createWireHarness({ protocol: 'hl7', machineType });
 
-        wire.receive(mllp(alinityMessage(ALINITY_QUANTIFIED)));
+        await wire.receive(mllp(alinityMessage(ALINITY_QUANTIFIED)));
 
         expect(wire.saved()[0]).toMatchObject({ order_id: 'VL00000103', results: '161,152', test_unit: 'Copies/mL' });
       });
 
-      it('stores every sample when newer software sends five blocks in one chunk', () => {
+      it('stores every sample when newer software sends five blocks in one chunk', async () => {
         const wire = createWireHarness({ protocol: 'hl7', machineType });
 
-        wire.receive(ALINITY_BATCH.map(sample => mllp(alinityMessage(sample))).join(''));
+        await wire.receive(ALINITY_BATCH.map(sample => mllp(alinityMessage(sample))).join(''));
 
         expect(wire.saved().map(result => [result.order_id, result.results, result.test_unit])).toEqual([
           ['VL00000102', '< 20', 'Copies/mL'],
@@ -218,11 +218,11 @@ describe('Abbott Alinity m capture (HL7)', () => {
 
 describe('Roche cobas 5800 capture (HL7)', () => {
   for (const machineType of ['roche-cobas-5800', 'generic']) {
-    it(`stores all eight messages of the capture configured as ${machineType}`, () => {
+    it(`stores all eight messages of the capture configured as ${machineType}`, async () => {
       const wire = createWireHarness({ protocol: 'hl7', machineType });
 
       for (const message of COBAS_5800_CAPTURE) {
-        wire.receive(mllp(message));
+        await wire.receive(mllp(message));
       }
 
       expect(wire.sent()).toHaveLength(8);
@@ -249,10 +249,10 @@ describe('Roche cobas 5800 capture (HL7)', () => {
 });
 
 describe('Roche cobas 6800/8800 capture (HL7)', () => {
-  it('stores the mantissa and UCUM exponent unit as sent and maps every outcome', () => {
+  it('stores the mantissa and UCUM exponent unit as sent and maps every outcome', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-6800' });
 
-    wire.receive(COBAS_6800_CAPTURE.map(message => mllp(message)).join(''));
+    await wire.receive(COBAS_6800_CAPTURE.map(message => mllp(message)).join(''));
 
     expect(wire.sent()).toHaveLength(6);
     expect(wire.saved().map(result => [result.order_id, result.results, result.test_unit])).toEqual([
@@ -272,10 +272,10 @@ describe('Roche cobas 6800/8800 capture (HL7)', () => {
     });
   });
 
-  it('acknowledges a work-order query without storing anything', () => {
+  it('acknowledges a work-order query without storing anything', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-6800' });
 
-    wire.receive(mllp(cobas6800Query('MSG-6800-Q1', 'BP26-18068')));
+    await wire.receive(mllp(cobas6800Query('MSG-6800-Q1', 'BP26-18068')));
 
     expect(wire.sent()).toHaveLength(1);
     expect(wire.saved()).toHaveLength(0);
@@ -285,10 +285,10 @@ describe('Roche cobas 6800/8800 capture (HL7)', () => {
 
 describe('Roche cobas 4800 capture (HL7)', () => {
   for (const machineType of ['roche-cobas-4800', 'generic']) {
-    it(`stores every sample of a run message configured as ${machineType}`, () => {
+    it(`stores every sample of a run message configured as ${machineType}`, async () => {
       const wire = createWireHarness({ protocol: 'hl7', machineType });
 
-      wire.receive(mllp(cobas4800Run('MSG-4800-RUN', COBAS_4800_RUN)));
+      await wire.receive(mllp(cobas4800Run('MSG-4800-RUN', COBAS_4800_RUN)));
 
       expect(wire.sent()).toHaveLength(1);
       // Scientific notation and the 1/mL unit are stored exactly as sent
@@ -312,10 +312,10 @@ describe('Roche cobas 4800 capture (HL7)', () => {
     });
   }
 
-  it('stores the outcomes a third laboratory sends, as they are stored today', () => {
+  it('stores the outcomes a third laboratory sends, as they are stored today', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-4800' });
 
-    wire.receive(mllp(cobas4800Run('MSG-4800-LAB3', COBAS_4800_THIRD_LAB_RUN)));
+    await wire.receive(mllp(cobas4800Run('MSG-4800-LAB3', COBAS_4800_THIRD_LAB_RUN)));
 
     expect(wire.saved().map(result => [result.order_id, result.test_type, result.results, result.test_unit, result.result_status, result.notes])).toEqual([
       // P is stored as final: this laboratory never sends most results as F.
@@ -337,10 +337,10 @@ describe('Roche cobas 4800 capture (HL7)', () => {
     expect(wire.saved().find(result => result.order_id === 'VL230106')?.results_as_sent).toBe('> Titer max');
   });
 
-  it('stores "> Titer max" as sent when the instrument has no result rules', () => {
+  it('stores "> Titer max" as sent when the instrument has no result rules', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-4800', resultRules: [] });
 
-    wire.receive(mllp(cobas4800Run('MSG-4800-NORULES', COBAS_4800_THIRD_LAB_RUN)));
+    await wire.receive(mllp(cobas4800Run('MSG-4800-NORULES', COBAS_4800_THIRD_LAB_RUN)));
 
     const aboveRange = wire.saved().find(result => result.order_id === 'VL230106');
     expect(aboveRange).toMatchObject({ results: '> Titer max', results_as_sent: '> Titer max', test_unit: '' });
@@ -349,10 +349,10 @@ describe('Roche cobas 4800 capture (HL7)', () => {
     }
   });
 
-  it('acknowledges a work-order query without storing anything', () => {
+  it('acknowledges a work-order query without storing anything', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-4800' });
 
-    wire.receive(mllp(cobas4800Query('MSG-4800-Q1', 'VL260006')));
+    await wire.receive(mllp(cobas4800Query('MSG-4800-Q1', 'VL260006')));
 
     expect(wire.sent()).toHaveLength(1);
     expect(wire.saved()).toHaveLength(0);
@@ -380,18 +380,18 @@ describe('Cepheid GeneXpert capture (ASTM)', () => {
   });
 
   for (const protocol of ['astm-checksum', 'astm-nonchecksum'] as const) {
-    it(`stores every test faithfully across ETB continuation frames (${protocol})`, () => {
+    it(`stores every test faithfully across ETB continuation frames (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'cepheid-genexpert' });
 
       for (const test of GENEXPERT_TESTS) {
         if (protocol === 'astm-checksum') {
-          wire.receive(genexpertSession(test));
+          await wire.receive(genexpertSession(test));
         } else {
-          wire.receive(ENQ);
+          await wire.receive(ENQ);
           for (const frame of genexpertFrames(genexpertMessage(test))) {
-            wire.receive(frame);
+            await wire.receive(frame);
           }
-          wire.receive(EOT);
+          await wire.receive(EOT);
         }
       }
 
@@ -424,32 +424,32 @@ describe('Cepheid GeneXpert 6.5 MTB/RIF Ultra capture (ASTM)', () => {
     ['Xpert M 000000000001', 'ERROR', ['MTB Trace ERROR', 'RIF Resistance ERROR', ...Array(3).fill(GENEXPERT_ULTRA_TESTS[3].error)].join(' | ')]
   ];
 
-  it('keeps an outcome whose value is the same as the result\'s', () => {
+  it('keeps an outcome whose value is the same as the result\'s', async () => {
     // Rifampicin resistance detected: both outcomes read "DETECTED"
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'cepheid-genexpert' });
 
-    wire.receive(ENQ + genexpertFrames(genexpertUltraMessage({ ...GENEXPERT_ULTRA_TESTS[2], mtb: 'DETECTED', rif: 'DETECTED' })).join('') + EOT);
+    await wire.receive(ENQ + genexpertFrames(genexpertUltraMessage({ ...GENEXPERT_ULTRA_TESTS[2], mtb: 'DETECTED', rif: 'DETECTED' })).join('') + EOT);
 
     expect(wire.saved().map(result => [result.results, result.notes])).toEqual([['DETECTED', 'RIF Resistance DETECTED']]);
   });
 
-  it('keeps a record whole when a frame cut leaves a continuation starting "H|"', () => {
+  it('keeps a record whole when a frame cut leaves a continuation starting "H|"', async () => {
     const records = genexpertUltraMessage({ ...GENEXPERT_ULTRA_TESTS[2], sampleId: '0733H' });
     const stream = records.map(record => record + '\r').join('');
     const cut = stream.indexOf('H||^^^UV2');
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'cepheid-genexpert' });
 
-    wire.receive(ENQ + astmFrame(1, stream.slice(0, cut), { terminator: 'ETB' }) + astmFrame(2, stream.slice(cut), { terminator: 'ETX' }) + EOT);
+    await wire.receive(ENQ + astmFrame(1, stream.slice(0, cut), { terminator: 'ETB' }) + astmFrame(2, stream.slice(cut), { terminator: 'ETX' }) + EOT);
 
     expect(wire.saved().map(result => [result.order_id, result.test_type, result.results])).toEqual([['0733H', 'UV2', 'DETECTED LOW']]);
   });
 
   for (const protocol of ['astm-checksum', 'astm-nonchecksum'] as const) {
-    it(`stores the outcome that has a value, with the other outcomes in the notes (${protocol})`, () => {
+    it(`stores the outcome that has a value, with the other outcomes in the notes (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'cepheid-genexpert' });
 
       for (const test of GENEXPERT_ULTRA_TESTS) {
-        wire.receive(ENQ + genexpertFrames(genexpertUltraMessage(test)).join('') + EOT);
+        await wire.receive(ENQ + genexpertFrames(genexpertUltraMessage(test)).join('') + EOT);
       }
 
       expect(wire.sent()).not.toContain(NAK);
@@ -474,10 +474,10 @@ describe('Protocol mismatch', () => {
   const hl7Session = ENQ + genexpertFrames(GENEXPERT_HL7_ON_ASTM_RECORDS).join('') + EOT;
 
   for (const protocol of ['astm-checksum', 'astm-nonchecksum'] as const) {
-    it(`stores no result from HL7 sent in ASTM framing, keeps the raw data and reports it (${protocol})`, () => {
+    it(`stores no result from HL7 sent in ASTM framing, keeps the raw data and reports it (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'cepheid-genexpert' });
 
-      wire.receive(hl7Session);
+      await wire.receive(hl7Session);
 
       expect(wire.sent()).not.toContain(NAK);
       expect(wire.saved()).toEqual([]);
@@ -487,43 +487,43 @@ describe('Protocol mismatch', () => {
     });
   }
 
-  it('refuses the whole HL7 message when a frame cut leaves a continuation starting "H|"', () => {
+  it('refuses the whole HL7 message when a frame cut leaves a continuation starting "H|"', async () => {
     // As captured: the 240-byte cut fell inside "LOW-INH|"
     const stream = GENEXPERT_HL7_ON_ASTM_RECORDS.map(record => record + '\r').join('');
     const cut = stream.indexOf('H|inhA');
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'cepheid-genexpert' });
 
-    wire.receive(ENQ + astmFrame(1, stream.slice(0, cut), { terminator: 'ETB' }) + astmFrame(2, stream.slice(cut), { terminator: 'ETX' }) + EOT);
+    await wire.receive(ENQ + astmFrame(1, stream.slice(0, cut), { terminator: 'ETB' }) + astmFrame(2, stream.slice(cut), { terminator: 'ETX' }) + EOT);
 
     expect(wire.saved()).toEqual([]);
     expect(wire.failures()).toEqual(['protocol_mismatch_hl7_on_astm']);
   });
 
-  it('still stores the ASTM results that follow HL7 on the same connection', () => {
+  it('still stores the ASTM results that follow HL7 on the same connection', async () => {
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'cepheid-genexpert' });
 
-    wire.receive(hl7Session);
-    wire.receive(genexpertSession(GENEXPERT_TESTS[1]));
+    await wire.receive(hl7Session);
+    await wire.receive(genexpertSession(GENEXPERT_TESTS[1]));
 
     expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['EID26000580O', 'NOT DETECTED']]);
     expect(wire.failures()).toEqual(['protocol_mismatch_hl7_on_astm']);
   });
 
-  it('does not acknowledge ASTM sent to an HL7 port, so the instrument keeps its results', () => {
+  it('does not acknowledge ASTM sent to an HL7 port, so the instrument keeps its results', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'cepheid-genexpert' });
 
-    wire.receive(ENQ);
+    await wire.receive(ENQ);
     for (const frame of genexpertFrames(genexpertMessage(GENEXPERT_TESTS[0]))) {
-      wire.receive(frame);
+      await wire.receive(frame);
     }
-    wire.receive(EOT);
+    await wire.receive(EOT);
 
     expect(wire.sent()).toEqual([]);
     expect(wire.saved()).toEqual([]);
     expect(wire.raw()).toEqual([]);
   });
 
-  it('still reads an HL7 message that arrives in the same read as ASTM bytes', () => {
+  it('still reads an HL7 message that arrives in the same read as ASTM bytes', async () => {
     for (const bytes of [
       mllp(COBAS_5800_CAPTURE[3]) + ENQ,
       ENQ + mllp(COBAS_5800_CAPTURE[3]),
@@ -531,7 +531,7 @@ describe('Protocol mismatch', () => {
     ]) {
       const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-5800' });
 
-      wire.receive(bytes);
+      await wire.receive(bytes);
 
       expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['VL00000427', '367']]);
       expect(wire.raw()).toEqual([mllp(COBAS_5800_CAPTURE[3])]);
@@ -539,13 +539,13 @@ describe('Protocol mismatch', () => {
     }
   });
 
-  it('reports ASTM on an HL7 port once, not on every attempt, and still reads HL7 that follows', () => {
+  it('reports ASTM on an HL7 port once, not on every attempt, and still reads HL7 that follows', async () => {
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-5800' });
 
     for (let attempt = 0; attempt < 5; attempt++) {
-      wire.receive(ENQ);
+      await wire.receive(ENQ);
     }
-    wire.receive(mllp(COBAS_5800_CAPTURE[0]));
+    await wire.receive(mllp(COBAS_5800_CAPTURE[0]));
 
     expect(wire.failures()).toEqual(['protocol_mismatch_astm_on_hl7']);
     expect(wire.saved()).toHaveLength(1);
@@ -572,19 +572,19 @@ describe('Cepheid GeneXpert 6.5 French capture (ASTM)', () => {
   ];
 
   for (const protocol of ['astm-checksum', 'astm-nonchecksum'] as const) {
-    it(`rejoins records cut mid-field across frames, in French and with decimal commas (${protocol})`, () => {
+    it(`rejoins records cut mid-field across frames, in French and with decimal commas (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'cepheid-genexpert' });
 
       for (const test of GENEXPERT_FR_TESTS) {
         const frames = genexpertFrames(genexpertFrMessage(test));
         if (protocol === 'astm-checksum') {
-          wire.receive(ENQ + frames.join('') + EOT);
+          await wire.receive(ENQ + frames.join('') + EOT);
         } else {
-          wire.receive(ENQ);
+          await wire.receive(ENQ);
           for (const frame of frames) {
-            wire.receive(frame);
+            await wire.receive(frame);
           }
-          wire.receive(EOT);
+          await wire.receive(EOT);
         }
       }
 
@@ -607,12 +607,12 @@ describe('Cepheid GeneXpert 6.5 French capture (ASTM)', () => {
     });
   }
 
-  it('recovers every result when the whole session arrives as one chunk', () => {
+  it('recovers every result when the whole session arrives as one chunk', async () => {
     const wire = createWireHarness({ protocol: 'astm-nonchecksum', machineType: 'cepheid-genexpert' });
 
     for (const test of GENEXPERT_FR_TESTS) {
-      wire.receive(ENQ + genexpertFrames(genexpertFrMessage(test)).join(''));
-      wire.receive(EOT);
+      await wire.receive(ENQ + genexpertFrames(genexpertFrMessage(test)).join(''));
+      await wire.receive(EOT);
     }
 
     expect(wire.saved().map(result => [result.order_id, result.test_type, result.results, result.test_unit, result.notes])).toEqual(expected);
@@ -651,10 +651,10 @@ describe('Roche COBAS TaqMan 96 capture (ASTM)', () => {
   ] as const;
 
   for (const { framing, protocol } of configurations) {
-    it(`stores a batch delivered as one session in a single read (${protocol})`, () => {
+    it(`stores a batch delivered as one session in a single read (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'roche-cobas-taqman' });
 
-      wire.receive(taqmanSession(TAQMAN_SAMPLES, framing));
+      await wire.receive(taqmanSession(TAQMAN_SAMPLES, framing));
 
       expectResults(wire.saved());
       expect(wire.raw()).toHaveLength(1);
@@ -662,21 +662,21 @@ describe('Roche COBAS TaqMan 96 capture (ASTM)', () => {
       expect(wire.sent()).not.toContain(NAK);
     });
 
-    it(`stores the same batch when every frame arrives in its own read (${protocol})`, () => {
+    it(`stores the same batch when every frame arrives in its own read (${protocol})`, async () => {
       const wire = createWireHarness({ protocol, machineType: 'roche-cobas-taqman' });
 
-      wire.receive(ENQ);
+      await wire.receive(ENQ);
       for (const frame of taqmanFrames(TAQMAN_SAMPLES.map(taqmanMessage), framing)) {
-        wire.receive(frame);
+        await wire.receive(frame);
       }
-      wire.receive(EOT);
+      await wire.receive(EOT);
 
       expectResults(wire.saved());
 
       // How the bytes were split must not change what is stored: each result
       // keeps its own message as raw text, never the rest of the batch.
       const whole = createWireHarness({ protocol, machineType: 'roche-cobas-taqman' });
-      whole.receive(taqmanSession(TAQMAN_SAMPLES, framing));
+      await whole.receive(taqmanSession(TAQMAN_SAMPLES, framing));
       expect(whole.saved().map(result => result.raw_text)).toEqual(wire.saved().map(result => result.raw_text));
       for (const result of wire.saved()) {
         expect(result.raw_text.match(/\|\^\^\^ALL\|/g), result.order_id).toHaveLength(1);

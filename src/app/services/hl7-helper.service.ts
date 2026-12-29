@@ -39,9 +39,10 @@ export class HL7HelperService {
    * @param characterSet Character set for MSH-18
    * @param messageProfileIdentifier Message profile identifier for MSH-21
    * @param hl7Version HL7 version for MSH-12 (default: 2.5.1)
+   * @param code AA when the message is saved, AR when it could not be saved
    * @returns The ACK, framed for MLLP
    */
-  generateHL7ACK(messageID: string | number, characterSet: string, messageProfileIdentifier: string, hl7Version = '2.5.1'): string {
+  generateHL7ACK(messageID: string | number, characterSet: string, messageProfileIdentifier: string, hl7Version = '2.5.1', code: 'AA' | 'AR' = 'AA'): string {
     // Generate timestamp once
     const moment = require('moment');
     const date = moment().format('YYYYMMDDHHmmss');
@@ -64,7 +65,7 @@ export class HL7HelperService {
     const FS = '\x1C';  // End of message
 
     // Build optimized ACK message with field position comments
-    const ack = String.raw`${VT}MSH|^~\&|InteLIS|InteLIS|InteLIS|InteLIS|${date}||ACK^R22^ACK|${hl7ControlId(date)}|P|${hl7Version}|||NE|AL||${characterSet}||${messageProfileIdentifier}${CR}MSA|AA|${messageID}${CR}${FS}${CR}`;
+    const ack = String.raw`${VT}MSH|^~\&|InteLIS|InteLIS|InteLIS|InteLIS|${date}||ACK^R22^ACK|${hl7ControlId(date)}|P|${hl7Version}|||NE|AL||${characterSet}||${messageProfileIdentifier}${CR}MSA|${code}|${messageID}${CR}${FS}${CR}`;
 
     /*
     MSH Field Breakdown:
@@ -92,7 +93,7 @@ export class HL7HelperService {
 
     MSA Field Breakdown:
     MSA|          - Message Acknowledgment (segment ID)
-    AA|           - MSA-1: Acknowledgment Code (AA=Application Accept)
+    ${code}|      - MSA-1: Acknowledgment Code (AA=Application Accept, AR=Application Reject: not accepted for a reason other than its content)
     ${messageID}  - MSA-2: Message Control ID (from original message)
     */
 
@@ -107,12 +108,12 @@ export class HL7HelperService {
  * @param messageProfileIdentifier Message profile identifier
  * @param hl7Version HL7 version (default: 2.5.1)
  */
-  sendHL7ACK(instrumentConnectionData: any, msgID: string, characterSet: string = 'UNICODE UTF-8', messageProfileIdentifier: string = '', hl7Version: string = '2.5.1'): void {
+  sendHL7ACK(instrumentConnectionData: any, msgID: string, characterSet: string = 'UNICODE UTF-8', messageProfileIdentifier: string = '', hl7Version: string = '2.5.1', code: 'AA' | 'AR' = 'AA'): void {
     try {
       if (instrumentConnectionData?.connectionSocket?.writable) {
 
         // Generate and send ACK immediately
-        const ackMessage = this.generateHL7ACK(msgID, characterSet, messageProfileIdentifier, hl7Version);
+        const ackMessage = this.generateHL7ACK(msgID, characterSet, messageProfileIdentifier, hl7Version, code);
         instrumentConnectionData.connectionSocket.write(ackMessage);
         this.utilitiesService.logger('info', 'Sent HL7 ACK for message: ' + msgID, instrumentConnectionData.instrumentId);
       }
