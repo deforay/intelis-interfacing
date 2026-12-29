@@ -55,7 +55,7 @@ assert.notEqual(pin, -1, 'app/main.ts no longer pins userData, so the data folde
 console.log('  ok  userData is pinned rather than derived from the product name');
 
 // Anything that resolves a path at construction has to come after the pin.
-for (const consumer of ['new Store(', 'setupSqlite(', 'app.getPath(\'userData\')']) {
+for (const consumer of ['let store = createStore(', 'new Store(', 'setupSqlite(', 'app.getPath(\'userData\')']) {
   const at = main.indexOf(consumer);
   if (at === -1) continue;
   assert.ok(

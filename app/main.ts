@@ -55,7 +55,7 @@ if (!serve && !profileChosenByCaller) {
 
 const Store = require('electron-store');
 let win: BrowserWindow = null;
-let store = new Store();
+let store = createStore();
 let sqlite3Obj: sqlite3.Database = null;
 let sqliteDbName: string = 'interface.db';
 // Set by Repair Database. Each database clears its own flag once it has
@@ -452,6 +452,20 @@ async function copyMySQLMigrationFiles(): Promise<void> {
 }
 
 
+/**
+ * Opens the settings file. The page keeps the settings in memory, so it is
+ * told when the main process writes them.
+ */
+function createStore() {
+  const settings = new Store();
+  settings.onDidAnyChange(() => {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('settings-changed');
+    }
+  });
+  return settings;
+}
+
 let loggingConfigured = false;
 
 /**
@@ -477,6 +491,39 @@ function configureLogging(): void {
   // laboratory for when something needs explaining.
   log.transports.file.resolvePathFn = () =>
     path.join(logsDirectory(), log.transports.file.fileName as string);
+  writeLogInBackground();
+}
+
+/**
+ * Writes the log in the background. Otherwise the main process waits for the
+ * disk on every line, and on a slow disk the whole tool stops responding.
+ *
+ * Lines not yet on disk when the tool closes are written then, because they
+ * can say why it closed. The lines being written at that moment may appear
+ * twice.
+ */
+function writeLogInBackground(): void {
+  log.transports.file.sync = false;
+  const file = log.transports.file.getFile() as any;
+  const startNextWrite = file.nextAsyncWrite.bind(file);
+  let beingWritten = '';
+  file.nextAsyncWrite = () => {
+    if (!file.hasActiveAsyncWriting) {
+      beingWritten = file.asyncWriteQueue.join('');
+    }
+    startNextWrite();
+  };
+  process.on('exit', () => {
+    const missing = beingWritten + file.asyncWriteQueue.join('');
+    try {
+      if (missing) {
+        fs.appendFileSync(file.path, missing);
+      }
+    } catch (error) {
+      // A full disk must not stop the tool from closing
+      console.error(`Could not write the last log lines: ${formatUnknownError(error)}`);
+    }
+  });
 }
 
 function logsDirectory(): string {
@@ -490,7 +537,7 @@ function createWindow(): BrowserWindow {
   configureLogging();
 
   Store.initRenderer();
-  store = new Store();
+  store = createStore();
 
   store.set('appPath', path.join(app.getPath('userData'), '/', sqliteDbName));
   store.set('appVersion', appVersion());

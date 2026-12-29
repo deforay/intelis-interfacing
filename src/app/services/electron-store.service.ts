@@ -7,12 +7,18 @@ import { BehaviorSubject, Observable } from 'rxjs';
 export class ElectronStoreService {
   private readonly store: any;
   private readonly electronStoreSubject: BehaviorSubject<any>;
+  /** The settings as last read. Null when the file must be read again. */
+  private settings: Record<string, any> | null = null;
 
   constructor() {
     if (window.require) {
       try {
         const storeClass = window.require('electron-store');
         this.store = new storeClass();
+        // The main process writes the same file
+        window.require('electron').ipcRenderer.on('settings-changed', () => {
+          this.settings = null;
+        });
         this.electronStoreSubject = new BehaviorSubject<any>(this.getAll());
       } catch (e) {
         console.warn('electron-store was not loaded:', e);
@@ -24,10 +30,21 @@ export class ElectronStoreService {
     }
   }
 
-  get = (key: string): any => this.store.get(key);
+  /**
+   * electron-store reads and parses the whole file for every value, and the
+   * page stands still meanwhile. One new result asked for six values.
+   */
+  private read(): Record<string, any> {
+    this.settings ??= this.store.store as Record<string, any>;
+    return this.settings;
+  }
+
+  // A copy, because callers change the objects they get before saving them
+  get = (key: string): any => structuredClone(this.read()[key]);
 
   set = (key: string, value: any): void => {
     this.store.set(key, value);
+    this.settings = null;
     this.electronStoreSubject.next(this.getAll());
   };
 
@@ -36,7 +53,7 @@ export class ElectronStoreService {
   // }
 
   getAll(): any {
-    const storeCopy = { ...this.store.store };
+    const storeCopy = structuredClone(this.read());
 
     if (storeCopy.encryptionKey) {
       delete storeCopy.encryptionKey;
