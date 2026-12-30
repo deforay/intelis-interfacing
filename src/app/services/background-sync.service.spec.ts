@@ -12,6 +12,7 @@ describe('BackgroundSyncService', () => {
       resyncTestResultsToMySQL: vi.fn(),
       syncLimsStatusToSQLite: vi.fn(success => success({ updatedCount: 1 })),
       resyncTelemetryToMySQL: vi.fn(),
+      copyMissedRawDataToMySQL: vi.fn().mockResolvedValue(undefined),
       resyncIntelisStatusesToMySQL: vi.fn(),
       sqlite3WalCheckpoint: vi.fn()
     };
@@ -45,6 +46,19 @@ describe('BackgroundSyncService', () => {
     vi.advanceTimersByTime(20_000);
     expect(states).toEqual(['off', 'disconnected', 'connected']);
     expect(utilities.resyncTestResultsToMySQL).toHaveBeenCalledOnce();
+    service.ngOnDestroy();
+  });
+
+  it('copies missed raw data only while MySQL is connected', () => {
+    const { service, utilities, mysql } = setup('127.0.0.1');
+    mysql.answers = false;
+    service.start();
+    vi.advanceTimersByTime(600_000);
+    expect(utilities.copyMissedRawDataToMySQL).not.toHaveBeenCalled();
+
+    mysql.answers = true;
+    vi.advanceTimersByTime(600_000);
+    expect(utilities.copyMissedRawDataToMySQL).toHaveBeenCalled();
     service.ngOnDestroy();
   });
 

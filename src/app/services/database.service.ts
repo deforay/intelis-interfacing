@@ -188,6 +188,10 @@ export class DatabaseService {
   private applyingLimsStatuses = false;
   /** How many times statuses read from MySQL were written to SQLite. */
   private limsStatusWrites = 0;
+  /** The statuses of the newest second that are applied already. The LIS can write more in that second. */
+  private newestLimsStatuses = new Set<string>();
+  /** Raw data may wait for MySQL. True at start, because an earlier run can have left some. */
+  private rawDataMissed = true;
 
   private static readonly MYSQL_ORDER_COLUMNS = [
     'instrument_id',
@@ -2212,14 +2216,16 @@ export class DatabaseService {
         const mysqlQuery = `
           SELECT order_id, ingestion_id, lims_sync_status, lims_sync_date_time
           FROM orders
-          WHERE lims_sync_date_time > ? AND ingestion_id IS NOT NULL
+          WHERE lims_sync_date_time >= ? AND ingestion_id IS NOT NULL
           ORDER BY lims_sync_date_time ASC
         `;
 
         this.checkMysqlConnection(null, () => {
           this.execQuery(mysqlQuery, [maxSyncDate],
             async (mysqlResults: any[]) => {
-              if (!mysqlResults || mysqlResults.length === 0) {
+              const key = (record: any) => `${record.ingestion_id} ${record.lims_sync_status} ${record.lims_sync_date_time}`;
+              const news = (mysqlResults ?? []).filter(record => !this.newestLimsStatuses.has(key(record)));
+              if (news.length === 0) {
                 success({ updatedCount: 0, message: 'No updates to sync.' });
                 return;
               }
@@ -2243,17 +2249,25 @@ export class DatabaseService {
               // 4.1.9 have no ingestion ID. Nothing in them says which result
               // they belong to, so the query leaves them out.
               let updated = 0;
-              for (const record of mysqlResults) {
+              const newest = String(mysqlResults.at(-1).lims_sync_date_time);
+              const applied = new Set(mysqlResults.filter(record => String(record.lims_sync_date_time) === newest).map(key));
+              for (const record of news) {
                 try {
+                  // Of the second that was copied before, only results that still wait. A newer
+                  // answer of InteLIS may not be in MySQL yet
+                  const again = String(record.lims_sync_date_time) === String(maxSyncDate);
                   const result: any = await this.execSqlite(
-                    'UPDATE orders SET lims_sync_status = ?, lims_sync_date_time = ? WHERE ingestion_id = ?',
+                    'UPDATE orders SET lims_sync_status = ?, lims_sync_date_time = ? WHERE ingestion_id = ?'
+                      + (again ? ' AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) = 0' : ''),
                     [record.lims_sync_status, record.lims_sync_date_time, record.ingestion_id]
                   );
                   updated += Number(result?.changes ?? 0);
                 } catch (error) {
+                  applied.delete(key(record));
                   console.error('Error updating SQLite for order', record.order_id, error);
                 }
               }
+              this.newestLimsStatuses = applied;
               this.applyingLimsStatuses = false;
               success({ updatedCount: updated, message: 'Sync completed.' });
             },
@@ -2349,55 +2363,50 @@ export class DatabaseService {
           }
         },
         (mysqlError) => {
+          this.rawDataMissed = true;
           this.logCriticalDatabaseIssue(`Error inserting into MySQL raw_data: ${mysqlError?.message ?? mysqlError}`, 'database', record.instrument_id);
         }
       );
     }, (error) => {
+      this.rawDataMissed = true;
       console.error('MySQL connection failed; raw data remains queued in SQLite:', error?.message ?? error);
     });
   }
 
-  resyncRawDataToMySQL(success: any, errorf: any) {
-    const sqliteQuery = 'SELECT * FROM raw_data WHERE mysql_inserted = 0';
-
-    this.execSqlite(sqliteQuery, [])
-      .then((records) => {
-        if (records.length === 0) {
-          success('No raw data records to resync.');
-          return;
+  /**
+   * Copies raw data that MySQL missed. Only rows with an identifier and from
+   * the last 30 days: MySQL can already hold an older row, and nothing would
+   * show it. Only among the newest rows, because the texts are long to read through.
+   */
+  async copyMissedRawDataToMySQL(): Promise<void> {
+    if (!this.rawDataMissed) return;
+    this.rawDataMissed = false;
+    try {
+      const waiting = await this.execSqlite(
+        `SELECT id FROM raw_data WHERE id > (SELECT COALESCE(MAX(id), 0) - 2000 FROM raw_data)
+           AND mysql_inserted = 0 AND transmission_id IS NOT NULL AND added_on >= ? ORDER BY id`,
+        [formatInTimeZone(new Date(Date.now() - 30 * 86_400_000), this.commonSettings?.timeZone)]);
+      // One at a time, so that new results do not wait behind them
+      for (const { id } of waiting) {
+        const [record] = await this.execSqlite('SELECT * FROM raw_data WHERE id = ?', [id]);
+        if (!record) continue;
+        const insert = this.buildInsertQuery('raw_data', this.filterRecordColumns(record, DatabaseService.MYSQL_RAW_DATA_COLUMNS));
+        try {
+          await this.execQueryPromise(`${insert.query} ON DUPLICATE KEY UPDATE transmission_id = VALUES(transmission_id)`, insert.values);
+        } catch (error) {
+          // One refused row must not stop the others
+          this.rawDataMissed = true;
+          console.error(`Could not copy raw data ${id} to MySQL:`, error);
+          const away = await new Promise(resolve => this.checkMysqlConnection(null, () => resolve(false), () => resolve(true)));
+          if (away) return;
+          continue;
         }
-
-        this.processResyncRawDataRecords(records, success, errorf);
-      })
-      .catch((err: any) => {
-        errorf('Error fetching raw data records from SQLite:', err);
-      });
-  }
-
-  private processResyncRawDataRecords(records: any[], success: any, errorf: any) {
-    records.forEach((record: any) => {
-      // A transmission stored before identifiers existed is given one here,
-      // so both copies carry the same identifier.
-      this.ensureTransmissionIdentity({ ...record, store: 'sqlite' })
-        .then(transmissionId => {
-          const mysqlRecord = this.filterRecordColumns(
-            { ...record, transmission_id: transmissionId, sha256: record.sha256 || transmissionSha256(record.data) },
-            DatabaseService.MYSQL_RAW_DATA_COLUMNS
-          );
-          const mysqlInsert = this.buildInsertQuery('raw_data', mysqlRecord);
-          this.execQuery(`${mysqlInsert.query} ON DUPLICATE KEY UPDATE transmission_id = VALUES(transmission_id)`, mysqlInsert.values,
-            () => this.updateSQLiteAfterMySQLInsertRawData(record),
-            (mysqlError: any) => {
-              this.logCriticalDatabaseIssue(`Error resyncing raw_data ${record.id} to MySQL: ${mysqlError?.message ?? mysqlError}`, 'database', record.instrument_id);
-            }
-          );
-        })
-        .catch((error: any) => {
-          this.logCriticalDatabaseIssue(`Error resyncing raw_data ${record.id} to MySQL: ${error?.message ?? error}`, 'database', record.instrument_id);
-        });
-    });
-
-    success('Raw data resync process completed.');
+        await this.execSqlite('UPDATE raw_data SET mysql_inserted = 1 WHERE id = ?', [id]);
+      }
+    } catch (error) {
+      this.rawDataMissed = true;
+      throw error;
+    }
   }
 
   private updateSQLiteAfterMySQLInsertRawData(record: any) {

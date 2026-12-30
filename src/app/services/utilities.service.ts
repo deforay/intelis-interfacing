@@ -37,6 +37,10 @@ export class UtilitiesService {
     this.dbService.resyncTestResultsToMySQL(success, errorf);
   }
 
+  copyMissedRawDataToMySQL(): Promise<void> {
+    return this.dbService.copyMissedRawDataToMySQL();
+  }
+
   resyncTelemetryToMySQL(success, errorf) {
     this.dbService.resyncTelemetryToMySQL(success, errorf);
   }

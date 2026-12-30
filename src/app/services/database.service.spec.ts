@@ -547,6 +547,7 @@ describe('DatabaseService status written by the LIS in MySQL', () => {
 
     const service = Object.create(DatabaseService.prototype) as any;
     service.limsStatusWrites = 0;
+    service.newestLimsStatuses = new Set();
     service.execSqlite = vi.fn(async (query: string, values: any[]) => /^\s*SELECT/.test(query)
       ? local.prepare(query).all(...values)
       : local.prepare(query).run(...values));
@@ -558,6 +559,7 @@ describe('DatabaseService status written by the LIS in MySQL', () => {
 
     return {
       service,
+      mysql,
       pull: () => new Promise<any>((resolve, reject) => service.syncLimsStatusToSQLite(resolve, reject)),
       statuses: () => local.prepare('SELECT lims_sync_status AS status FROM orders ORDER BY id').all().map((row: any) => row.status),
       updates: () => service.execSqlite.mock.calls.filter(([query]) => query.startsWith('UPDATE')).length
@@ -621,8 +623,33 @@ describe('DatabaseService status written by the LIS in MySQL', () => {
     expect(results.map(result => result.updatedCount)).toEqual([0, 0]);
     expect(updates()).toBe(1);
 
+    // The same answers are not applied again
     await pull();
+    expect(updates()).toBe(1);
+  });
+
+  it('copies a status that the LIS wrote in the same second as the last one copied', async () => {
+    const { mysql, pull, statuses, updates } = createPull(
+      [{ value: 'TND', id: NEW_1 }, { value: '820', id: NEW_2 }], [{ value: 'TND', id: NEW_1 }]);
+    await pull();
+    expect(statuses()).toEqual([1, 0]);
+
+    mysql.prepare("INSERT INTO orders (order_id, ingestion_id, lims_sync_status, lims_sync_date_time) VALUES ('SAMPLE-002', ?, 1, '2026-07-14 12:00:00')").run(NEW_2);
+    expect((await pull()).updatedCount).toBe(1);
+    expect(statuses()).toEqual([1, 1]);
+    // One write for each of the two answers
     expect(updates()).toBe(2);
+  });
+
+  // InteLIS can answer directly, and MySQL gets that answer later
+  it('keeps a newer answer when it reads the last second again after a restart', async () => {
+    const { service, pull, statuses } = createPull([{ value: 'TND', id: NEW_1 }], [{ value: 'TND', id: NEW_1, status: 0 }]);
+    await pull();
+    await service.execSqlite('UPDATE orders SET lims_sync_status = 1', []);
+    service.newestLimsStatuses = new Set();
+
+    await pull();
+    expect(statuses()).toEqual([1]);
   });
 
   it('does not start to apply statuses while an earlier pull still does', async () => {
@@ -662,6 +689,88 @@ describe('DatabaseService status written by the LIS in MySQL', () => {
     await pulls[0];
 
     expect(statuses()).toEqual([2]);
+  });
+});
+
+describe('DatabaseService raw data that MySQL missed', () => {
+  const daysAgo = (days: number) => formatInTimeZone(new Date(Date.now() - days * 86_400_000), undefined);
+  const createService = () => {
+    const { DatabaseSync } = nodeRequire('node:sqlite');
+    const database = new DatabaseSync(':memory:');
+    database.exec(`CREATE TABLE raw_data (id INTEGER PRIMARY KEY, data TEXT, machine TEXT, added_on TEXT, instrument_id TEXT,
+      transmission_id TEXT, sha256 TEXT, mysql_inserted INTEGER DEFAULT 0)`);
+    const service = Object.create(DatabaseService.prototype) as any;
+    service.rawDataMissed = true;
+    service.execSqlite = vi.fn(async (query: string, values: any[]) => database.prepare(query).all(...values));
+    // Keeps what MySQL received, by column
+    const received: any[] = [];
+    service.execQueryPromise = vi.fn(async (query: string, values: any[]) => {
+      if (values.includes('refused')) throw new Error('refused');
+      const columns = query.match(/\((.*?)\)/)[1].split(',').map(column => column.replaceAll('`', ''));
+      received.push(Object.fromEntries(columns.map((column, index) => [column, values[index]])));
+    });
+    const add = (id: number, transmission: string | null, copied = 0, days = 1) => database
+      .prepare('INSERT INTO raw_data (id, data, machine, added_on, transmission_id, mysql_inserted) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(id, `H|\\^&|É|${id}\r\u0003`, 'ASTM-1', daysAgo(days), transmission, copied);
+    const waiting = () => database.prepare('SELECT id FROM raw_data WHERE mysql_inserted = 0 ORDER BY id').all().map((row: any) => row.id);
+    return { service, add, waiting, received };
+  };
+
+  it('copies each one as it was received, and leaves rows that MySQL can already have', async () => {
+    const { service, add, waiting, received } = createService();
+    add(1, 'behind-the-newest');
+    add(2499, 'from-an-old-version', 0, 31);
+    add(2500, 'copied', 1);
+    add(2501, null);
+    add(2502, 'missed-1');
+    add(2503, 'missed-2');
+
+    await service.copyMissedRawDataToMySQL();
+
+    expect(received).toMatchObject([
+      { transmission_id: 'missed-1', data: 'H|\\^&|É|2502\r\u0003', machine: 'ASTM-1' },
+      { transmission_id: 'missed-2', data: 'H|\\^&|É|2503\r\u0003', machine: 'ASTM-1' }
+    ]);
+    expect(waiting()).toEqual([1, 2499, 2501]);
+
+    // Nothing new was missed, so the rows are not read again
+    service.execSqlite.mockClear();
+    await service.copyMissedRawDataToMySQL();
+    expect(service.execSqlite).not.toHaveBeenCalled();
+  });
+
+  it('copies the others when MySQL refuses one, and tries that one again later', async () => {
+    const { service, add, waiting } = createService();
+    service.checkMysqlConnection = vi.fn((_params, success) => success());
+    add(1, 'refused');
+    add(2, 'missed');
+
+    await service.copyMissedRawDataToMySQL();
+    expect(waiting()).toEqual([1]);
+
+    await service.copyMissedRawDataToMySQL();
+    expect(service.execQueryPromise).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops when MySQL is away', async () => {
+    const { service, add, waiting } = createService();
+    service.checkMysqlConnection = vi.fn((_params, _success, failed) => failed(new Error('away')));
+    add(1, 'refused');
+    add(2, 'missed');
+
+    await service.copyMissedRawDataToMySQL();
+    expect(waiting()).toEqual([1, 2]);
+  });
+
+  it('notices raw data that MySQL misses in a short failure', async () => {
+    const { service, add, waiting } = createService();
+    await service.copyMissedRawDataToMySQL();
+    service.checkMysqlConnection = vi.fn((_params, _success, failed) => failed(new Error('away')));
+    add(1, 'missed');
+    service.replicateRawDataToMySQL({ id: 1 });
+
+    await service.copyMissedRawDataToMySQL();
+    expect(waiting()).toEqual([]);
   });
 });
 
