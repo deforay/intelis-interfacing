@@ -103,28 +103,24 @@
   &.bad { --tone: var(--bad); background: var(--bad-soft); }
 
   > i { flex: none; color: var(--tone); font-size: 1.6rem; }
-
-  code {
-    color: inherit;
-    font-family: inherit;
-    font-size: 1em;
-    font-weight: 600;
-  }
 }
 
 .status-text {
   flex: 1;
-  min-width: 0;
+  min-width: 18rem;
 
   strong { color: var(--tone); }
   span { display: block; }
-  .last { color: var(--ink-soft); font-size: var(--text-small); }
 }
 
 .status-actions {
   display: flex;
   flex: none;
   gap: 0.5rem;
+}
+
+@media (max-width: 1100px) {
+  .status { flex-wrap: wrap; }
 }
 
 .results-line {

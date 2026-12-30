@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { from, EMPTY, merge, Subscription } from 'rxjs';
-import { catchError, startWith, switchMap, throttleTime } from 'rxjs/operators';
+import { catchError, concatMap, startWith, throttleTime } from 'rxjs/operators';
 import { BackgroundSyncService } from '../../services/background-sync.service';
 import { ConnectionManagerService, connectionLabel, connectionTone, ConnectionState } from '../../services/connection-manager.service';
 import { DatabaseService, ResultCounts } from '../../services/database.service';
@@ -46,7 +46,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.subscriptions.add(this.logBuffer.changes$.pipe(throttleTime(1000, undefined, { leading: false, trailing: true }))
       .subscribe(() => this.cdRef.detectChanges()));
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
-      .pipe(throttleTime(1000, undefined, { leading: true, trailing: true }), startWith(null), switchMap(() => from(this.database.countResultsByInstrument()).pipe(
+      .pipe(throttleTime(2000, undefined, { leading: true, trailing: true }), startWith(null), concatMap(() => from(this.database.countResultsByInstrument()).pipe(
         // One failed read must not stop the reads after it
         catchError(error => {
           console.error('Could not count the results:', error);
