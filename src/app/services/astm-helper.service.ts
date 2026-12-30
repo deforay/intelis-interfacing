@@ -1,5 +1,6 @@
 // ASTM Helper Service
 
+import { receivedText } from '../../../shared/received-text';
 import { Injectable } from '@angular/core';
 import { UtilitiesService } from './utilities.service';
 import { LIMS_SYNC_STATUS } from '../constants/domain.constants';
@@ -616,7 +617,8 @@ export class ASTMHelperService {
   }
 
   /** Reads the results in a received transmission. */
-  private readTransmission(payload: string, protocolType: string, instrumentId: string): ASTMProcessingResult {
+  private readTransmission(received: string, protocolType: string, instrumentId: string): ASTMProcessingResult {
+    const payload = receivedText(received);
     this.utilitiesService.logger('info', 'Processing completed ASTM transmission', instrumentId);
 
     const withChecksum = protocolType !== 'astm-nonchecksum';
