@@ -25,11 +25,12 @@
     <h1>Results Received</h1>
     <div class="periods" role="group" aria-label="Period">
       @for (item of periods; track item) {
-        <button type="button" [class.chosen]="item === period" [attr.aria-pressed]="item === period" (click)="choose(item)">Last {{ item }}</button>
+        <button type="button" [class.chosen]="item === chosen" [attr.aria-pressed]="item === chosen" (click)="choose(item)">Last {{ item }}</button>
       }
     </div>
   </div>
 
+  <div [class.old]="chosen !== period">
   <dl class="totals">
     <div><dt>Received</dt><dd class="received">{{ totals.received | number }}</dd></div>
     <div><dt>Synced to LIS</dt><dd>{{ totals.synced | number }}</dd></div>
@@ -116,5 +117,6 @@
         }
       </tbody>
     </table>
+  </div>
   </div>
 }

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnIni
 import { EMPTY, from, merge, Subject, Subscription } from 'rxjs';
 import { catchError, concatMap, startWith, throttleTime } from 'rxjs/operators';
 import { formatDisplayDateTime } from '../../../../shared/date-display';
+import { getIntelisResultDeliveryLimits } from '../../../../shared/intelis-connection';
 import { formatInTimeZone } from '../../../../shared/time-zone';
 import { BackgroundSyncService, MysqlState } from '../../services/background-sync.service';
 import { ConnectionManagerService, connectionLabel, connectionTone, ConnectionState } from '../../services/connection-manager.service';
@@ -55,7 +56,10 @@ const MOST_TESTS = 5;
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   readonly periods: Period[] = ['7 days', '30 days', '12 months'];
+  /** The period of the numbers on the page. */
   period: Period = '30 days';
+  /** The period the user chose. Its numbers can still be on their way. */
+  chosen: Period = '30 days';
   /** Zeros are shown only after a count, never for a count that failed. */
   counted: 'not yet' | 'yes' | 'failed' = 'not yet';
   rows: Row[] = [];
@@ -68,7 +72,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly tone = connectionTone;
   readonly label = connectionLabel;
   private mysql: MysqlState = 'off';
-  private intelisSetUp = false;
+  private intelisTakesResults = false;
   private instruments: any[] = [];
   private counts: ResultCounts[] = [];
   private activity: ResultActivity = { groups: [], noResult: {}, waiting: { count: 0, oldest: null } };
@@ -116,7 +120,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   choose(period: Period): void {
-    this.period = period;
+    this.chosen = period;
     this.periodChanged.next();
   }
 
@@ -175,7 +179,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   private get hasLis(): boolean {
-    return this.mysql !== 'off' || this.intelisSetUp || Boolean(this.store.get('lisApiConfig')?.url);
+    return this.mysql !== 'off' || this.intelisTakesResults;
   }
 
   private results(count: number): string {
@@ -187,17 +191,25 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   /** The days of the period, or its months, with the oldest first. */
-  private dates(): string[] {
+  private dates(period: Period): string[] {
     const today = this.dayBefore(0);
-    if (this.period === '12 months') {
+    if (period === '12 months') {
       const [year, month] = today.split('-').map(Number);
       return Array.from({ length: 12 }, (_, index) =>
         new Date(Date.UTC(year, month - 12 + index, 1)).toISOString().slice(0, 7));
     }
-    const length = this.period === '7 days' ? 7 : 30;
+    const length = period === '7 days' ? 7 : 30;
     // Whole days in UTC, so a change of the clock cannot repeat or leave out a day
     return Array.from({ length }, (_, index) =>
       new Date(Date.parse(today) - (length - 1 - index) * DAY_MS).toISOString().slice(0, 10));
+  }
+
+  /** The day after a day, or the month after a month. */
+  private after(date: string): string {
+    const [year, month, day] = date.split('-').map(Number);
+    return day
+      ? new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+      : new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
   }
 
   /** The day in the time zone that the tool writes with a result. */
@@ -211,16 +223,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private async count(): Promise<void> {
     const connection = await this.intelis.load();
-    this.intelisSetUp = Boolean(connection.data?.configured);
-    const dates = this.dates();
-    const perMonth = this.period === '12 months';
+    this.intelisTakesResults = getIntelisResultDeliveryLimits(connection.data?.connection) !== null;
+    const period = this.chosen;
+    const dates = this.dates(period);
+    const perMonth = period === '12 months';
     const [counts, activity] = await Promise.all([
       this.database.countResultsByInstrument(),
-      this.database.readResultActivity(dates[0], perMonth, this.timeBefore(1))
+      this.database.readResultActivity(dates[0], this.after(dates[dates.length - 1]), perMonth, this.timeBefore(1))
     ]);
     this.counts = counts;
     this.activity = activity;
     this.counted = 'yes';
+    this.period = period;
 
     const perDate = this.sumBy(group => group.date);
     this.bars = dates.map(date => {

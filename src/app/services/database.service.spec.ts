@@ -1056,26 +1056,31 @@ describe('DatabaseService recent results', () => {
 
   it('reads what arrived in a period, the failed runs and the results that wait too long', async () => {
     const service = createService();
-    const add = `INSERT INTO orders (order_id, machine_used, test_type, results, result_status_as_sent, lims_sync_status, added_on) VALUES (?, 'HL7-9', ?, ?, ?, ?, ?)`;
-    await service.execSqlite(add, ['A', 'HIVVL', '120', 'F', '1', '2026-01-02 09:00:00']);
-    await service.execSqlite(add, ['B', 'HIVVL', 'Target Not Detected', 'F', '0', '2026-01-02 23:59:59']);
-    await service.execSqlite(add, ['C', 'HBVDNA', 'Failed', 'F', '2', '2026-01-03 00:00:00']);
-    await service.execSqlite(add, ['D', 'HIVVL', '75', 'F', '0', '2026-01-01 23:59:59']);
+    const add = `INSERT INTO orders (order_id, machine_used, test_type, results, result_status_as_sent, lims_sync_status, added_on, results_as_sent) VALUES (?, 'HL7-9', ?, ?, ?, ?, ?, ?)`;
+    await service.execSqlite(add, ['A', 'HIVVL', '120', 'F', '1', '2026-01-02 09:00:00', '120']);
+    await service.execSqlite(add, ['B', 'HIVVL', 'Target Not Detected', 'F', '0', '2026-01-02 23:59:59', null]);
+    await service.execSqlite(add, ['C', 'HBVDNA', 'Failed', 'F', '2', '2026-01-03 00:00:00', 'Failed']);
+    // A result rule replaced the word
+    await service.execSqlite(add, ['E', 'HBVDNA', '999', 'F', '2', '2026-01-03 01:00:00', 'ERROR']);
+    // The LIS could not take this one, so it does not wait
+    await service.execSqlite(add, ['F', 'HIVVL', '80', 'F', '2', '2026-01-01 08:00:00', null]);
+    // Saved with a time after the period
+    await service.execSqlite(add, ['G', 'HIVVL', 'Failed', 'F', '1', '2026-01-04 00:00:00', null]);
+    await service.execSqlite(add, ['D', 'HIVVL', '75', 'F', '0', '2026-01-01 23:59:59', null]);
 
-    const activity = await service.readResultActivity('2026-01-02', false, '2026-01-02 12:00:00');
+    const activity = await service.readResultActivity('2026-01-02', '2026-01-04', false, '2026-01-02 12:00:00');
 
     expect(activity).toEqual({
       groups: [
         { name: 'HL7-9', date: '2026-01-02', test: 'HIVVL', status: 'waiting', count: 1 },
         { name: 'HL7-9', date: '2026-01-02', test: 'HIVVL', status: 'synced', count: 1 },
-        { name: 'HL7-9', date: '2026-01-03', test: 'HBVDNA', status: 'notSynced', count: 1 }
+        { name: 'HL7-9', date: '2026-01-03', test: 'HBVDNA', status: 'notSynced', count: 2 }
       ],
-      noResult: { 'HL7-9': 1 },
-      // Only the oldest waited too long. The one the LIS could not take does not wait
+      noResult: { 'HL7-9': 2 },
       waiting: { count: 1, oldest: '2026-01-01 23:59:59' }
     });
-    expect((await service.readResultActivity('2026-01', true, '2026-01-01')).groups.map((group: any) => group.date))
-      .toEqual(['2026-01', '2026-01', '2026-01']);
+    expect((await service.readResultActivity('2026-01', '2026-02', true, '2026-01-01')).groups.every((group: any) => group.date === '2026-01'))
+      .toBe(true);
   });
 
   it('reads the newest result with its unit for the console', async () => {

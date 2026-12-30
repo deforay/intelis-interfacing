@@ -2105,28 +2105,32 @@ export class DatabaseService {
   }
 
   /**
-   * What arrived since a time, for the Dashboard: results per instrument, test
+   * What arrived from one day up to another, for the Dashboard: results per instrument, test
    * type and day (or month), the ones without a result value, and the ones the
    * LIS has not taken since before `waitingSince`.
    */
-  public async readResultActivity(from: string, perMonth: boolean, waitingSince: string): Promise<ResultActivity> {
+  public async readResultActivity(from: string, before: string, perMonth: boolean, waitingSince: string): Promise<ResultActivity> {
     const name = `COALESCE(NULLIF(machine_used, ''), 'No instrument name')`;
     const [groups, texts, waiting] = await Promise.all([
       this.execSqlite(
         `SELECT ${name} AS name, substr(added_on, 1, ${perMonth ? 7 : 10}) AS date, COALESCE(TRIM(test_type), '') AS test,
            CAST(lims_sync_status AS INTEGER) AS status, COUNT(*) AS count
-         FROM orders WHERE added_on >= ? GROUP BY 1, 2, 3, 4`, [from]),
-      // Few results are words, so the same rule as on the Results page can judge each one
+         FROM orders WHERE added_on >= ? AND added_on < ? GROUP BY 1, 2, 3, 4`, [from, before]),
+      // Few results are words, so the rule of the Results page can judge each one. A result
+      // rule can replace the word of a failed run, so the result as sent counts too
       this.execSqlite(
-        `SELECT ${name} AS name, results, result_status_as_sent, COUNT(*) AS count
-         FROM orders WHERE added_on >= ? AND (results NOT GLOB '*[0-9]*' OR result_status_as_sent = 'X') GROUP BY 1, 2, 3`, [from]),
+        `SELECT ${name} AS name, results, results_as_sent, result_status_as_sent, COUNT(*) AS count
+         FROM orders WHERE added_on >= ? AND added_on < ?
+           AND (results NOT GLOB '*[0-9]*' OR results_as_sent NOT GLOB '*[0-9]*' OR result_status_as_sent = 'X')
+         GROUP BY 1, 2, 3, 4`, [from, before]),
       this.execSqlite(
         `SELECT COUNT(*) AS count, MIN(added_on) AS oldest
          FROM orders WHERE added_on < ? AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince])
     ]);
     const noResult: Record<string, number> = {};
     for (const row of texts) {
-      if (resultStatusDisplay(row).tone === 'failed') noResult[row.name] = (noResult[row.name] ?? 0) + Number(row.count);
+      const failed = [row, { ...row, results: row.results_as_sent }].some(item => resultStatusDisplay(item).tone === 'failed');
+      if (failed) noResult[row.name] = (noResult[row.name] ?? 0) + Number(row.count);
     }
     return {
       groups: groups.map((row: any) => ({
