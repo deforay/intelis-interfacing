@@ -27,6 +27,11 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   @Input() logId = '';
   @ViewChild('lines', { static: true }) lines: ElementRef<HTMLElement>;
 
+  /**
+   * How many of the latest lines are drawn while the log is live. Each new line
+   * costs more with every line on the page, and only about 25 can be seen.
+   */
+  private static readonly LIVE_LINES = 250;
   readonly levels = LogBufferService.LEVELS;
   following = true;
   private subscription: Subscription | null = null;
@@ -59,6 +64,11 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
 
   get view(): LogView {
     return this.logBuffer.view(this.logId);
+  }
+
+  /** Every line, once the user reads further up. */
+  get drawn(): LogEntry[] {
+    return this.following ? this.view.shown.slice(0, LogPanelComponent.LIVE_LINES) : this.view.shown;
   }
 
   trackLine(_index: number, entry: LogEntry): LogEntry {

@@ -117,6 +117,17 @@ test.describe('Console', () => {
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
     await expect(lines.locator('.line', { hasText: 'Sent HL7 ACK for message: M-LATER-2' })).toBeInViewport();
 
+    // A long live log draws only its latest lines, and every line once it is read
+    const more = Array.from({ length: 20 }, (_, index) => `MORE-${index + 1}`);
+    await send(wire, more);
+    await expect(lines).toContainText('M-MORE-20');
+    await expect(lines.locator('.line')).toHaveCount(250);
+    await expect(lines).not.toContainText('M-FIRST-1|');
+    await lines.evaluate(element => { element.scrollTop = -600; });
+    await expect(lines).toContainText('M-FIRST-1|');
+    await page.getByRole('button', { name: 'Go to Latest' }).click();
+    await expect(lines.locator('.line')).toHaveCount(250);
+
     // Analyzers close the connection between runs. The tool still waits.
     wire.destroy();
     await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument to connect');
