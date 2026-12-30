@@ -125,12 +125,12 @@ export class ConsoleComponent implements OnInit, OnDestroy {
 
   icon(state: ConnectionState): string {
     switch (state) {
-      case 'connected': return 'ph-check-circle';
+      case 'connected': return 'ph-plugs-connected';
       case 'receiving': return 'ph-download-simple';
       case 'waiting': return 'ph-clock';
-      case 'starting': return 'ph-spinner';
+      case 'starting': return 'ph-circle-notch';
       case 'failing': return 'ph-warning-circle';
-      default: return 'ph-plug';
+      default: return 'ph-plugs';
     }
   }
 
