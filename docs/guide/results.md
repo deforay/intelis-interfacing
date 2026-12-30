@@ -1,24 +1,27 @@
 # Results
 
-The Results page lists the 1,000 most recent results the tool has stored, newest
-first:
+The Results page shows the newest 1,000 results that the tool saved. The newest
+result is first.
 
 | Column | What it is |
 |--------|------------|
-| **Instrument** | Which analyzer sent it. The test type is below it. |
-| **Sample ID** | The sample identifier, as the analyzer sent it |
-| **Result** | The result as stored, followed by its unit. The result is as the analyzer sent it, unless a [result rule](settings.md#result-rules) replaced it. |
-| **Tested On** | When the analyzer ran the test. The operator the analyzer recorded is below it. |
-| **Received On** | When this tool received it |
-| **Result Status** | What the analyzer said about the result: `Final`, `Corrected`, `Preliminary`, `Incomplete`, `Cannot be done` or `Failed`. A dash means the analyzer status is not known for a result captured before 4.8.4. |
-| **Synced to LIS** | `Yes` when the LIS has the result. `Not yet` while the result waits. `Could not sync` when the LIS did not take it. Hover over the value to see when the LIS answered. None of these values describes the test. |
+| **Instrument** | The instrument that sent the result. The test type is below it. |
+| **Sample ID** | The ID of the sample, as the instrument sent it. |
+| **Result** | The result and its unit. It is as the instrument sent it, unless a [result rule](settings.md#result-rules) changed it. |
+| **Tested On** | The time when the instrument did the test. The operator is below it. |
+| **Received On** | The time when the tool received the result. |
+| **Result Status** | What the instrument said about the result: `Final`, `Corrected`, `Preliminary`, `Incomplete`, `Cannot be done` or `Failed`. A dash means that the status is not known. This is normal for results from before version 4.8.4. |
+| **Synced to LIS** | `Yes`: the LIS has the result. `Not yet`: the result waits for the LIS. `Could not sync`: the LIS did not take the result. Move the pointer over the value to see the time. These values say nothing about the test itself. |
 
-To find a result, search by instrument, sample ID or test type. When results came
-from more than one instrument, you can also choose the instrument. To reload the
-list, press **Refresh**. A **Notes** column appears when a listed result has notes.
+A **Notes** column shows if a result in the list has notes.
 
-To see only the results in one state, choose it in the list that shows
-**All results**:
+## Find a result
+
+- Type a sample ID, a test type or an instrument in the search field.
+- If results come from more than one instrument, you can choose the instrument.
+- To load the list again, press **Refresh**.
+
+To see only the results in one state, open the list that shows **All results**:
 
 | Choice | Results that it shows |
 |--------|-----------------------|
@@ -27,18 +30,39 @@ To see only the results in one state, choose it in the list that shows
 | **Not Yet Synced for One Day** | They have waited for the LIS for more than one day. |
 | **Could Not Sync** | The LIS did not take them. |
 
-To send results to the LIS again, select them and press **Re-sync Selected**.
-This works only when the tool uses a MySQL database.
+## Send results to the LIS again
 
-The file icon at the end of a row, **Show original data**, shows the result's own
-records and the whole transmission they arrived in.
+This works only if the tool uses a MySQL database.
 
-!!! info "Why a result can look odd"
+<figure markdown>
+  <video controls muted playsinline preload="metadata" width="100%" poster="../../assets/guides/sync-results-again-poster.jpg">
+    <source src="../../assets/guides/sync-results-again.mp4" type="video/mp4">
+  </video>
+  <figcaption>Two results that the LIS did not take are sent again.</figcaption>
+</figure>
 
-    Results are stored exactly as the analyzer reported them, unless a result
-    rule replaces them. An analyzer set to French sends `NON DÉTECTÉ` and writes
-    numbers with a decimal comma (`1420403,41`). An Abbott m2000 sends `< 40`. A
-    Roche 6800 sends a mantissa with a power-of-ten unit. None of that is corrected on the way in, because
-    correcting it would mean guessing, and a guess about a viral load is not
-    something a laboratory can check afterwards. If the LIS needs another form,
-    that conversion belongs in the LIS.
+1. Choose **Could Not Sync** in the list that shows **All results**.
+2. Select the results.
+3. Press **Re-sync Selected**.
+4. Choose **All results** and press **Refresh**. The results now show `Not yet`.
+5. Press **Refresh** again after some time. When the LIS has the results, they show
+   `Yes`.
+
+## See what the instrument sent
+
+Press the file icon at the end of a row, **Show original data**. The window shows
+the data of this result, and the whole transmission that it came with.
+
+!!! info "Why a result can look unusual"
+
+    The tool saves each result as the instrument sent it, unless a result rule
+    changes it. Some examples:
+
+    - An instrument set to French sends `NON DÉTECTÉ`. It writes numbers with a
+      decimal comma, such as `1420403,41`.
+    - An Abbott m2000 sends `< 40`.
+    - A Roche 6800 sends a number together with a power of ten.
+
+    The tool does not correct these values, because a wrong guess can change a
+    result. If your LIS needs another form, change it in the LIS, or add a
+    [result rule](settings.md#result-rules).
