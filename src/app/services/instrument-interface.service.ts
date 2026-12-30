@@ -526,7 +526,7 @@ export class InstrumentInterfaceService {
         try {
           const saving = queue.shift()();
           if (saving) {
-            saving.catch(error => this.reportASTMError(error, instrumentId)).then(next);
+            void saving.catch(error => this.reportASTMError(error, instrumentId)).then(next);
             return;
           }
         } catch (error) {
@@ -539,7 +539,7 @@ export class InstrumentInterfaceService {
   }
 
   private reportASTMError(error: unknown, instrumentId: string): void {
-    this.utilitiesService.logger('error', 'Failed to process ASTM data: ' + error, instrumentId);
+    this.utilitiesService.logger('error', 'Failed to process ASTM data: ' + ((error as Error)?.message ?? 'unknown error'), instrumentId);
   }
 
   private handleASTMToken(astmProtocolType: string, instrumentConnectionData: InstrumentConnectionStack, token: ASTMFrameToken): void | Promise<void> {
