@@ -111,7 +111,21 @@ test.describe('Console', () => {
     // Analyzers close the connection between runs. The tool still waits.
     wire.destroy();
     await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible();
-    await expect(page.locator('.facts')).toContainText('last connected until', { timeout: 15000 });
+    await expect(page.locator('.facts')).toContainText('last connected until');
+
+    // Removing the instrument asks to be saved, then closes its port
+    await open('Settings');
+    await page.getByText('Instruments', { exact: true }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('app-settings .btn-danger').click();
+    await open('Results');
+    await expect(page.getByText('Your changes are not saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(page.getByRole('heading', { name: 'No Instruments Configured' })).toBeVisible({ timeout: 15000 });
+    await expect.poll(() => new Promise<boolean>(resolve => {
+      const socket = net.connect(PORT, '127.0.0.1', () => { socket.destroy(); resolve(true); });
+      socket.on('error', () => resolve(false));
+    }), { timeout: 15000 }).toBe(false);
   });
 
   test('lists several instruments, and a long laboratory name does not move the menu', async () => {

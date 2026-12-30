@@ -1040,6 +1040,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
 
     this.instrumentsSettings.push(newInstrument);
+    this.instrumentsSettings.markAsDirty();
   }
 
   confirmRemoval(index: number, analyzerMachineName: string, event: Event): void {
@@ -1053,6 +1054,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   removeInstrument(index: number): void {
     this.instrumentsSettings.removeAt(index);
+    this.instrumentsSettings.markAsDirty();
   }
 
   resetInstrumentVariables(): void {

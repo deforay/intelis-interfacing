@@ -90,21 +90,17 @@ export class LogBufferService implements OnDestroy {
     const isSystem = entry.category === 'system' || entry.category === 'database' || entry.category === 'migration';
     const id = isSystem || !entry.instrumentId ? LogBufferService.SYSTEM_LOG_ID : entry.instrumentId;
     const view = this.view(id);
-    LogBufferService.prepend(view.logs, entry);
-    if (view.shown !== view.logs && LogBufferService.matches(entry, view)) {
-      LogBufferService.prepend(view.shown, entry);
+    const filtered = view.shown !== view.logs;
+    view.logs.unshift(entry);
+    const dropped = view.logs.length > LogBufferService.MAX_ENTRIES ? view.logs.pop() : null;
+    if (filtered) {
+      if (LogBufferService.matches(entry, view)) view.shown.unshift(entry);
+      if (dropped && view.shown.at(-1) === dropped) view.shown.pop();
     }
     if (id === LogBufferService.SYSTEM_LOG_ID && (entry.type === 'error' || entry.type === 'warn')) {
       this.unseenAlerts++;
     }
     this.changes.next(id);
-  }
-
-  private static prepend(logs: LogEntry[], entry: LogEntry): void {
-    logs.unshift(entry);
-    if (logs.length > LogBufferService.MAX_ENTRIES) {
-      logs.length = LogBufferService.MAX_ENTRIES;
-    }
   }
 
   private static matches(entry: LogEntry, view: LogView): boolean {

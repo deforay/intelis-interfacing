@@ -59,6 +59,16 @@ describe('LogBufferService', () => {
     expect(messages()[0]).toBe(`line ${LogBufferService.MAX_ENTRIES}`);
   });
 
+  it('drops the oldest lines from a filtered view too', () => {
+    const { service, log$, messages } = setup();
+    service.setFilter('HL7-1', { level: 'error' });
+    log$.next(line('old error', 0, 'error'));
+    log$.next(line('later error', 0, 'error'));
+    for (let index = 1; index < LogBufferService.MAX_ENTRIES; index++) log$.next(line(`line ${index}`));
+
+    expect(messages()).toEqual(['later error']);
+  });
+
   it('counts system problems until the System Logs are opened', () => {
     const { service, log$ } = setup();
     log$.next(line('MySQL is away', 0, 'error', ''));

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { merge, Subscription } from 'rxjs';
-import { debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
+import { EMPTY, merge, Subscription } from 'rxjs';
+import { catchError, debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
 import { analyzerTypeLabel, CONNECTION_MODE, protocolLabel } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
 import { ConnectionManagerService, ConnectionState } from '../../services/connection-manager.service';
@@ -59,15 +59,18 @@ export class ConsoleComponent implements OnInit, OnDestroy {
       .subscribe(() => this.cdRef.detectChanges()));
 
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
-      .pipe(debounceTime(250), startWith(null), switchMap(() => this.utilitiesService.fetchLastSyncTimes()))
-      .subscribe({
-        next: times => {
-          this.latestResult = times.latestResult;
-          this.lastReceived = this.utilitiesService.humanReadableDateTime(times.lastResultReceived);
-          this.lastSynced = this.utilitiesService.humanReadableDateTime(times.lastLimsSync);
-          this.cdRef.detectChanges();
-        },
-        error: error => console.error('Could not read the last sync times:', error)
+      .pipe(debounceTime(250), startWith(null), switchMap(() => this.utilitiesService.fetchLastSyncTimes().pipe(
+        // One failed read must not stop the reads after it
+        catchError(error => {
+          console.error('Could not read the last sync times:', error);
+          return EMPTY;
+        })
+      )))
+      .subscribe(times => {
+        this.latestResult = times.latestResult;
+        this.lastReceived = this.utilitiesService.humanReadableDateTime(times.lastResultReceived);
+        this.lastSynced = this.utilitiesService.humanReadableDateTime(times.lastLimsSync);
+        this.cdRef.detectChanges();
       }));
   }
 
