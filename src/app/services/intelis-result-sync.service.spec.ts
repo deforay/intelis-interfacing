@@ -114,6 +114,7 @@ describe('IntelisResultSyncService', () => {
     busy = false;
     waiting.push({ ...pendingRow, id: 502, order_id: 'S-NEW', test_id: 'S-NEW' });
     await (service as any).synchronize();
+    expect(waiting.map(row => row.id)).toEqual([502]);
     expect(await (service as any).synchronize()).toBe(true);
     expect(waiting).toEqual([]);
   });
