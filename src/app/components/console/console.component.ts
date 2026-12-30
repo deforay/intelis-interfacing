@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, merge, Subscription } from 'rxjs';
 import { catchError, debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
 import { analyzerTypeLabel, CONNECTION_MODE, protocolLabel } from '../../constants/domain.constants';
@@ -40,11 +40,14 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     private readonly backgroundSync: BackgroundSyncService,
     private readonly logBuffer: LogBufferService,
     private readonly utilitiesService: UtilitiesService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly route: ActivatedRoute
   ) { }
 
   ngOnInit(): void {
     document.addEventListener('visibilitychange', this.visibilityChangeHandler);
+    // The Dashboard links to one instrument: ?instrument=<name>
+    ConsoleComponent.chosenId = this.route.snapshot.queryParamMap.get('instrument') ?? ConsoleComponent.chosenId;
 
     this.subscriptions.add(this.connectionManager.getActiveInstruments().subscribe(instruments => {
       this.instruments = instruments;

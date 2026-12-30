@@ -1,55 +1,120 @@
-<div class="head">
-  <h1>Dashboard</h1>
-  <span>All results saved on this computer</span>
-</div>
-
+@let attention = problems;
 @if (counted === 'failed') {
-  <p class="problem">The tool could not count the results. Open this page again. If you see this message again, open Settings, Troubleshooting, and press Repair and Restart.</p>
-} @else if (counted === 'yes') {
-<dl class="totals">
-  <div><dt>Results Received</dt><dd class="received">{{ totals.received | number }}</dd></div>
-  <div><dt>Synced to LIS</dt><dd>{{ totals.synced | number }}</dd></div>
-  <div><dt>Not Yet Synced</dt><dd>{{ totals.waiting | number }}</dd></div>
-  <div [class.problem]="totals.notSynced > 0"><dt>Could Not Sync</dt><dd>{{ totals.notSynced | number }}</dd></div>
-</dl>
+  <p class="failed">The tool could not count the results. Open this page again. If you see this message again, open Settings, Troubleshooting, and press Repair and Restart.</p>
+}
 
-<div class="instruments">
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">Instrument</th>
-        <th scope="col">Connection</th>
-        <th scope="col" class="number">Received</th>
-        <th scope="col" class="number">Synced to LIS</th>
-        <th scope="col" class="number">Not Yet Synced</th>
-        <th scope="col" class="number">Could Not Sync</th>
-        <th scope="col">Last Result Received</th>
-        <th scope="col">Last Synced to LIS</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (row of rows; track row.name) {
-        <tr>
-          <th scope="row">{{ row.name }}</th>
-          <td>
-            @if (row.instrument) {
-              @let state = stateOf(row.instrument);
-              <span class="ui-dot" [class]="'ui-dot ' + tone(state)"></span> {{ label(row.instrument, state) }}
-            } @else {
-              Not in Settings
-            }
-          </td>
-          <td class="number">{{ row.received | number }}</td>
-          <td class="number">{{ row.synced | number }}</td>
-          <td class="number">{{ row.waiting | number }}</td>
-          <td class="number" [class.problem]="row.notSynced > 0">{{ row.notSynced | number }}</td>
-          <td>{{ (row.lastReceived | displayDateTime) || 'None yet' }}</td>
-          <td>{{ (row.lastSynced | displayDateTime) || 'Never' }}</td>
-        </tr>
-      } @empty {
-        <tr><td colspan="8">No instruments yet. Add an instrument in Settings.</td></tr>
+<section class="attention" aria-label="Needs attention">
+  @for (problem of attention; track problem.title) {
+    <div class="problem" [class]="'problem ' + problem.tone">
+      <i class="ph ph-warning-circle" aria-hidden="true"></i>
+      <p><strong>{{ problem.title }}</strong> <span>{{ problem.text }}</span></p>
+      <a class="ui-btn" [routerLink]="problem.link" [queryParams]="problem.params">{{ problem.button }}</a>
+    </div>
+  } @empty {
+    @if (counted === 'yes') {
+      <div class="problem ok">
+        <i class="ph ph-check-circle" aria-hidden="true"></i>
+        <p><strong>No problems found</strong> <span>No instrument has a connection problem, and no result waits longer than one day for the LIS.</span></p>
+      </div>
+    }
+  }
+</section>
+
+@if (counted === 'yes') {
+  <div class="head">
+    <h1>Results Received</h1>
+    <div class="periods" role="group" aria-label="Period">
+      @for (item of periods; track item) {
+        <button type="button" [class.chosen]="item === period" [attr.aria-pressed]="item === period" (click)="choose(item)">Last {{ item }}</button>
       }
-    </tbody>
-  </table>
-</div>
+    </div>
+  </div>
+
+  <dl class="totals">
+    <div><dt>Received</dt><dd class="received">{{ totals.received | number }}</dd></div>
+    <div><dt>Synced to LIS</dt><dd>{{ totals.synced | number }}</dd></div>
+    <div><dt>Not Yet Synced</dt><dd>{{ totals.waiting | number }}</dd></div>
+    <div><dt>Could Not Sync</dt><dd>{{ totals.notSynced | number }}</dd></div>
+    <div title="The instrument reported a failed or invalid run"><dt>Failed Runs</dt><dd class="no-result">{{ totals.noResult | number }}</dd></div>
+  </dl>
+
+  <div class="charts">
+    <section>
+      <h2>{{ period === '12 months' ? 'Results Each Month' : 'Results Each Day' }}</h2>
+      @if (totals.received === 0) {
+        <p class="none">No results in the last {{ period }}.
+          @if (lastReceived) { The last result arrived on {{ lastReceived | displayDateTime }}. }</p>
+      } @else {
+        <div class="chart">
+          <div class="scale" aria-hidden="true"><span>{{ top | number }}</span><span>{{ top / 2 | number }}</span><span>0</span></div>
+          <ol class="bars">
+            @for (bar of bars; track bar.title) {
+              <li [attr.aria-label]="bar.title + ': ' + bar.count">
+                <span class="bar" [style.height.%]="bar.count / top * 100"></span>
+                @if (bars.length < 30 || (bars.length - 1 - $index) % 7 === 0) { <span class="date" aria-hidden="true">{{ bar.label }}</span> }
+                <span class="tip" aria-hidden="true"><strong>{{ bar.count | number }}</strong> {{ bar.title }}</span>
+              </li>
+            }
+          </ol>
+        </div>
+      }
+    </section>
+
+    @if (tests.length > 0) {
+      <section>
+        <h2>Test Types</h2>
+        <ul class="tests">
+          @for (test of tests; track test.name) {
+            <li>
+              <span class="name" [title]="test.name">{{ test.name }}</span><span class="number">{{ test.count | number }}</span>
+              <span class="share" [style.width.%]="test.count / totals.received * 100"></span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+
+  <h2>Instruments</h2>
+  <div class="instruments">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Instrument</th>
+          <th scope="col">Connection</th>
+          <th scope="col" class="number">Received</th>
+          <th scope="col" class="number">Synced to LIS</th>
+          <th scope="col" class="number">Not Yet Synced</th>
+          <th scope="col" class="number">Could Not Sync</th>
+          <th scope="col" class="number">Failed Runs</th>
+          <th scope="col">Last Result Received</th>
+          <th scope="col">Last Synced to LIS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.name) {
+          <tr>
+            <th scope="row">{{ row.name }}</th>
+            <td>
+              @if (row.instrument) {
+                @let state = stateOf(row.instrument);
+                <span class="ui-dot" [class]="'ui-dot ' + tone(state)"></span> {{ label(row.instrument, state) }}
+              } @else {
+                Not in Settings
+              }
+            </td>
+            <td class="number">{{ row.received | number }}</td>
+            <td class="number">{{ row.synced | number }}</td>
+            <td class="number">{{ row.waiting | number }}</td>
+            <td class="number">{{ row.notSynced | number }}</td>
+            <td class="number">{{ row.noResult | number }}</td>
+            <td>{{ (row.lastReceived | displayDateTime) || 'None yet' }}</td>
+            <td>{{ (row.lastSynced | displayDateTime) || 'Never' }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="9">No instruments yet. Add an instrument in Settings.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
 }

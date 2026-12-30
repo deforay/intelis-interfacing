@@ -1054,6 +1054,30 @@ describe('DatabaseService recent results', () => {
     });
   });
 
+  it('reads what arrived in a period, the failed runs and the results that wait too long', async () => {
+    const service = createService();
+    const add = `INSERT INTO orders (order_id, machine_used, test_type, results, result_status_as_sent, lims_sync_status, added_on) VALUES (?, 'HL7-9', ?, ?, ?, ?, ?)`;
+    await service.execSqlite(add, ['A', 'HIVVL', '120', 'F', '1', '2026-01-02 09:00:00']);
+    await service.execSqlite(add, ['B', 'HIVVL', 'Target Not Detected', 'F', '0', '2026-01-02 23:59:59']);
+    await service.execSqlite(add, ['C', 'HBVDNA', 'Failed', 'F', '2', '2026-01-03 00:00:00']);
+    await service.execSqlite(add, ['D', 'HIVVL', '75', 'F', '0', '2026-01-01 23:59:59']);
+
+    const activity = await service.readResultActivity('2026-01-02', false, '2026-01-02 12:00:00');
+
+    expect(activity).toEqual({
+      groups: [
+        { name: 'HL7-9', date: '2026-01-02', test: 'HIVVL', status: 'waiting', count: 1 },
+        { name: 'HL7-9', date: '2026-01-02', test: 'HIVVL', status: 'synced', count: 1 },
+        { name: 'HL7-9', date: '2026-01-03', test: 'HBVDNA', status: 'notSynced', count: 1 }
+      ],
+      noResult: { 'HL7-9': 1 },
+      // Only the oldest waited too long. The one the LIS could not take does not wait
+      waiting: { count: 1, oldest: '2026-01-01 23:59:59' }
+    });
+    expect((await service.readResultActivity('2026-01', true, '2026-01-01')).groups.map((group: any) => group.date))
+      .toEqual(['2026-01', '2026-01', '2026-01']);
+  });
+
   it('reads the newest result with its unit for the console', async () => {
     const service = createService();
     service.checkMysqlConnection = vi.fn((_params, _success, failed) => failed());

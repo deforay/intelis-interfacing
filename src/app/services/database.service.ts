@@ -1,3 +1,4 @@
+import { resultStatusDisplay } from '../../../shared/result-status';
 import { Injectable, } from '@angular/core';
 import { ElectronService } from '../core/services';
 import { ElectronStoreService } from './electron-store.service';
@@ -77,6 +78,13 @@ export interface ApplicationLogCleanupResult {
   localDeletedRows: number;
   mysqlDeletedRows: number;
   mysqlAvailable: boolean;
+}
+
+export interface ResultActivity {
+  groups: { name: string; date: string; test: string; status: 'synced' | 'waiting' | 'notSynced'; count: number }[];
+  /** Per instrument: runs that failed, so there is no result to use. */
+  noResult: Record<string, number>;
+  waiting: { count: number; oldest: string | null };
 }
 
 export interface ResultCounts {
@@ -2094,6 +2102,43 @@ export class DatabaseService {
       lastReceived: row.lastReceived ?? null,
       lastSynced: row.lastSynced ?? null
     }));
+  }
+
+  /**
+   * What arrived since a time, for the Dashboard: results per instrument, test
+   * type and day (or month), the ones without a result value, and the ones the
+   * LIS has not taken since before `waitingSince`.
+   */
+  public async readResultActivity(from: string, perMonth: boolean, waitingSince: string): Promise<ResultActivity> {
+    const name = `COALESCE(NULLIF(machine_used, ''), 'No instrument name')`;
+    const [groups, texts, waiting] = await Promise.all([
+      this.execSqlite(
+        `SELECT ${name} AS name, substr(added_on, 1, ${perMonth ? 7 : 10}) AS date, COALESCE(TRIM(test_type), '') AS test,
+           CAST(lims_sync_status AS INTEGER) AS status, COUNT(*) AS count
+         FROM orders WHERE added_on >= ? GROUP BY 1, 2, 3, 4`, [from]),
+      // Few results are words, so the same rule as on the Results page can judge each one
+      this.execSqlite(
+        `SELECT ${name} AS name, results, result_status_as_sent, COUNT(*) AS count
+         FROM orders WHERE added_on >= ? AND (results NOT GLOB '*[0-9]*' OR result_status_as_sent = 'X') GROUP BY 1, 2, 3`, [from]),
+      this.execSqlite(
+        `SELECT COUNT(*) AS count, MIN(added_on) AS oldest
+         FROM orders WHERE added_on < ? AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince])
+    ]);
+    const noResult: Record<string, number> = {};
+    for (const row of texts) {
+      if (resultStatusDisplay(row).tone === 'failed') noResult[row.name] = (noResult[row.name] ?? 0) + Number(row.count);
+    }
+    return {
+      groups: groups.map((row: any) => ({
+        name: String(row.name),
+        date: String(row.date),
+        test: String(row.test),
+        status: Number(row.status) === 1 ? 'synced' : Number(row.status) === 2 ? 'notSynced' : 'waiting',
+        count: Number(row.count)
+      })),
+      noResult,
+      waiting: { count: Number(waiting[0].count), oldest: waiting[0].oldest ?? null }
+    };
   }
 
   /** The records of the transmission that one result was read from. */
