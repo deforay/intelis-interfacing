@@ -2166,13 +2166,14 @@ export class DatabaseService {
     return row?.raw_text ?? null;
   }
 
-  reSyncRecord(orderId: string): Observable<any> {
+  /** Without MySQL, `id` is the one result to send. MySQL has no local row id, so it takes the sample ID. */
+  reSyncRecord(orderId: string, id: number): Observable<any> {
     // WHY a ReplaySubject: the query starts before anyone subscribes, so a
     // quick answer must still reach a subscriber that arrives after it.
     const subject = new ReplaySubject<any>(1);
     if (!this.commonSettings?.mysqlHost) {
       // Without MySQL, results go to InteLIS from this computer, which sends every row with status 0
-      this.execSqlite('UPDATE orders SET lims_sync_status = 0 WHERE order_id = ?', [orderId])
+      this.execSqlite('UPDATE orders SET lims_sync_status = 0 WHERE id = ?', [id])
         .then(result => {
           subject.next(result);
           subject.complete();

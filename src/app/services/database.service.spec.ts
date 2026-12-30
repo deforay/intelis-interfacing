@@ -1050,11 +1050,13 @@ describe('DatabaseService recent results', () => {
     expect(await samples('waiting')).toEqual(['SAMPLE-002', 'SAMPLE-001']);
 
     // Only results from more than one day ago
-    const addOn = `INSERT INTO orders (order_id, machine_used, lims_sync_status, added_on) VALUES (?, 'HL7-9', '0', ?)`;
+    const addOn = `INSERT INTO orders (order_id, machine_used, lims_sync_status, added_on) VALUES (?, 'HL7-9', ?, ?)`;
     const hoursAgo = (hours: number) => formatInTimeZone(new Date(Date.now() - hours * 3_600_000), undefined);
     await service.execSqlite('DELETE FROM orders', []);
-    await service.execSqlite(addOn, ['OLD', hoursAgo(25)]);
-    await service.execSqlite(addOn, ['NEW', hoursAgo(23)]);
+    await service.execSqlite(addOn, ['OLD', '0', hoursAgo(25)]);
+    await service.execSqlite(addOn, ['OLD-TAKEN', '1', hoursAgo(25)]);
+    await service.execSqlite(addOn, ['OLD-REFUSED', '2', hoursAgo(25)]);
+    await service.execSqlite(addOn, ['NEW', '0', hoursAgo(23)]);
     expect(await samples('overdue')).toEqual(['OLD']);
   });
 
@@ -1062,12 +1064,16 @@ describe('DatabaseService recent results', () => {
     const service = createService();
     const add = `INSERT INTO orders (order_id, machine_used, lims_sync_status) VALUES (?, 'HL7-9', '2')`;
     await service.execSqlite('DELETE FROM orders', []);
-    await service.execSqlite(add, ['AGAIN']);
-    await service.execSqlite(add, ['REFUSED']);
+    // Two results of one sample. Only the selected one is sent
+    await service.execSqlite(add, ['SAMPLE-A']);
+    await service.execSqlite(add, ['SAMPLE-A']);
+    const [first, second] = await service.execSqlite('SELECT id FROM orders ORDER BY id', []);
 
-    await firstValueFrom(service.reSyncRecord('AGAIN'));
+    await firstValueFrom(service.reSyncRecord('SAMPLE-A', second.id));
 
-    expect((await service.fetchPendingIntelisResults(10)).rows.map((row: any) => row.order_id)).toEqual(['AGAIN']);
+    const pending = (await service.fetchPendingIntelisResults(10)).rows.map((row: any) => row.id);
+    expect(pending).toEqual([second.id]);
+    expect(pending).not.toContain(first.id);
   });
 
   it('counts failed runs as the instrument sent them, for any instrument name', async () => {
