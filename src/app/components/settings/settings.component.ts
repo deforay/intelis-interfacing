@@ -1110,6 +1110,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
     return !!saved && saved !== '0.0.0.0' && !saved.startsWith('127.') && !this.machineIps.includes(saved);
   }
 
+  /**
+   * Ends all work on the old database before the new one is used. What an
+   * instrument has sent is stored first: loading again would lose it.
+   */
+  private async loadAgainForNewDatabase(): Promise<void> {
+    await this.connectionManagerService.waitForSaves();
+    window.location.hash = '#/console';
+    window.location.reload();
+  }
+
   updateSettings(): void {
     if (this.settingsForm.valid) {
       // From here an Undo of a removed instrument would change only the page
@@ -1179,11 +1189,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         setTimeout(async () => {
           // A failed question must not leave the page on the old database
           if (await this.electronService.isMysqlOutdated().catch(() => true)) {
-            // Ends all work on the old database before the new one is used. What
-            // an instrument has sent is stored first: loading again would lose it.
-            await this.connectionManagerService.waitForSaves();
-            window.location.hash = '#/console';
-            window.location.reload();
+            await this.loadAgainForNewDatabase();
             return;
           }
           this.mayLeave = true;
@@ -1191,9 +1197,15 @@ export class SettingsComponent implements OnInit, OnDestroy {
             state: { returnFromSettings: true }
           });
         }, 500);
-      }).catch(error => {
+      }).catch(async error => {
         savingNotification.remove();
         console.error('Could not save settings:', error);
+        // The MySQL settings can be saved although a later part is not
+        if (await this.electronService.isMysqlOutdated().catch(() => false)) {
+          new window.Notification('Not all settings are saved', { body: 'Open Settings, check them, and save again.' });
+          await this.loadAgainForNewDatabase();
+          return;
+        }
         connectedInstruments.forEach(instrument => this.connectionManagerService.reconnect(instrument));
         this.snackBar.open('The settings are not saved. Try again. If this happens again, restart the computer or contact support.', 'OK');
       });

@@ -545,6 +545,17 @@ describe('HL7 over the wire', () => {
       });
     }
 
+    it('does not count the time of a run as a result', async () => {
+      const wire = harness();
+      await wire.receive(mllp([
+        msh('Other', 'MSG-RANGE'), 'SPM|1|S-001', 'SPM|2|S-002',
+        obxSegment(1, { 2: 'DR', 3: 'RunTimeRange^Run Execution Time Range^99ROC', 4: '1', 5: '20260714100000^20260714113000', 11: 'F' }),
+        obxSegment(2, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: '1', 5: '222', 11: 'F', 19: '20260714113000' })
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-002', '222']]);
+    });
+
     it('gives the only result of a message to the specimen before it, also when no specimen has an order', async () => {
       const wire = harness();
 
