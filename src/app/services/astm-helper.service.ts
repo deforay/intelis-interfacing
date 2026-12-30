@@ -79,8 +79,6 @@ export class ASTMHelperService {
   private readonly NAK_BUFFER = Buffer.from('\x15', 'binary');
   // E1381 frame numbers run 1..7 then 0, and restart at 1 for each message.
   private static readonly FRAME_NUMBER_MODULUS = 8;
-  // What can arrive late of a frame: its ETX, a checksum and line ends
-  private static readonly FRAME_END = /^\x03?[0-9A-Fa-f]{0,2}[\r\n]*$/;
 
   // Track sequence numbers for different instruments
   private readonly astmSequenceNumbers: Map<string, number> = new Map();
@@ -305,10 +303,21 @@ export class ASTMHelperService {
     this.astmBuffers.set(instrumentId, buffered + trailer);
   }
 
+  /** True for what can arrive late of a frame: its ETX, a checksum and line ends. */
+  private isFrameEnd(text: string): boolean {
+    return /^[0-9A-Fa-f]{0,2}[\r\n]*$/.test(text.startsWith(this.ETX) ? text.slice(1) : text);
+  }
+
+  /** True when the text ends in the mark, with or without a checksum after it. */
+  private endsInMark(text: string, mark: string): boolean {
+    const markIndex = text.lastIndexOf(mark);
+    return markIndex !== -1 && /^[0-9A-Fa-f]{0,2}$/.test(text.slice(markIndex + 1));
+  }
+
   /** Keeps the late end of a refused frame with that frame. False when there is none. */
   private keepWithRefused(instrumentId: string, text: string): boolean {
     const refused = this.refusedEnds.get(instrumentId);
-    if (!refused || !ASTMHelperService.FRAME_END.test(text)) {
+    if (!refused || !this.isFrameEnd(text)) {
       return false;
     }
     this.refusedEnds.set(instrumentId, refused + text);
@@ -480,17 +489,19 @@ export class ASTMHelperService {
   completeMessage(instrumentConnectionData: any, protocolType: string): ASTMProcessingResult | null {
     const payload = this.astmBuffers.get(instrumentConnectionData?.instrumentId) ?? '';
     // ETB says that the record goes on in the next frame
-    if (!/[\x03\r\n][0-9A-Fa-f]{0,2}[\r\n]*$/.test(payload.slice(-8)) || /\x17[0-9A-Fa-f]{0,2}[\r\n]*$/.test(payload.slice(-8))) {
+    const lastBytes = payload.slice(-8);
+    const lastText = lastBytes.replace(/[\r\n]+$/, '');
+    if (this.endsInMark(lastText, this.ETB) || (lastText === lastBytes && !this.endsInMark(lastText, this.ETX))) {
       return null;
     }
     // The terminator is short, so the end of a long message is enough to look
     // at. An analyzer can send checksums also when it is set to none here.
-    const end = payload.slice(-1024).replace(/\x03[0-9A-Fa-f]{2}(?=[\r\n\x02]|$)/g, '\x03');
+    const end = payload.slice(-1024).replace(new RegExp(`${this.ETX}[0-9A-Fa-f]{2}(?=[\\r\\n${this.STX}]|$)`, 'g'), this.ETX);
     const records = this.utilitiesService.removeControlCharacters(end, false)
       .split(this.START).join('<CR>').split('<CR>').filter(Boolean);
     // A header cut by the network has no start marker
     if (records.length < 2 || !/^\d*L(\||$)/.test(records.at(-1))
-      || !(payload.includes(this.START) || /(^|[\x02\r\n])\d?H\|/.test(payload))) {
+      || !(payload.includes(this.START) || payload.split(this.STX).some(text => /(^|[\r\n])\d?H\|/.test(text)))) {
       return null;
     }
     return this.readTransmission(payload, protocolType, instrumentConnectionData.instrumentId);
@@ -597,7 +608,7 @@ export class ASTMHelperService {
 
   /** True for a terminator record alone, or no record at all. Anything else is kept. */
   private isRepeatedTerminator(payload: string): boolean {
-    if (ASTMHelperService.FRAME_END.test(payload)) {
+    if (this.isFrameEnd(payload)) {
       return true;
     }
     const records = this.utilitiesService.removeControlCharacters(payload, true).split(this.START).join('<CR>').split('<CR>').filter(Boolean);

@@ -734,6 +734,16 @@ describe('ASTM over the wire (without checksum)', () => {
     expect(wire.saved().map(saved => saved.results)).toEqual(['1250']);
   });
 
+  it('waits for the end of a terminator that is padded with a space', async () => {
+    const wire = harness();
+
+    await wire.receive(ABBOTT_M2000_HIV_VL.join(CR) + ' ');
+    expect(wire.saved()).toHaveLength(0);
+
+    await wire.receive(CR);
+    expect(wire.saved()).toHaveLength(1);
+  });
+
   it('saves before EOT also when the header is cut across two reads', async () => {
     const wire = harness();
     const stream = ENQ + astmFrames(ABBOTT_M2000_HIV_VL).join('');
