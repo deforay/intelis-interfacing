@@ -74,7 +74,7 @@ function hl7(sample: string, value: string): string {
 
 /** The part of the InteLIS API that takes results. */
 function startLis(keyFile: string, certificateFile: string) {
-  const lis = { available: true, refused: 0, received: [] as any[], server: null as https.Server };
+  const lis = { available: true, refused: 0, held: null as (() => void)[],  received: [] as any[], server: null as https.Server };
   lis.server = https.createServer({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certificateFile) }, (request, response) => {
     let body = '';
     request.on('data', chunk => { body += chunk; });
@@ -109,8 +109,9 @@ function startLis(keyFile: string, certificateFile: string) {
       }
       const { results } = JSON.parse(body);
       lis.received.push(...results);
-      return answer(200, { status: 'success', imported: results.length, results: results.map((result: any) =>
+      const accept = () => answer(200, { status: 'success', imported: results.length, results: results.map((result: any) =>
         ({ id: result.id, outcome: 'accepted', limsSyncStatus: 1, reason: '' })) });
+      return lis.held ? lis.held.push(accept) : accept();
     });
   }).listen(LIS_PORT, '127.0.0.1');
   return lis;
@@ -231,6 +232,16 @@ test('receives, saves and sends each result once, through forced stops and a LIS
     expect(sent).toEqual([
       'ASTM-ANSWERED 910 copies/mL', 'ASTM-RESULT 1250 copies/mL', "CLIENT-RESULT 1'2\\3 copies/mL", 'HL7-RESULT 820 copies/mL', 'INTERRUPTED 333 copies/mL'
     ]);
+
+    // Forgotten while a result is on its way: the answer must not bring the connection back
+    lis.held = [];
+    await sendAstm(await connect(ASTM_PORT), 'LAST-SENT', '444');
+    await expect.poll(() => lis.held.length, { timeout: 30000 }).toBeGreaterThan(0);
+    const ask = (channel: string) => page.evaluate(name => (window as any).require('electron').ipcRenderer.invoke(name), channel);
+    await ask('intelis-connection-forget');
+    lis.held.forEach(accept => accept());
+    await expect.poll(async () => (await stored()).find(row => row.order_id === 'LAST-SENT')?.lims_sync_status).toBe(1);
+    expect((await ask('intelis-connection-get')).data.configured).toBe(false);
   } finally {
     await app?.close().catch(() => { /* already stopped */ });
     instrumentServer.close();

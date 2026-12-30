@@ -29,6 +29,7 @@ The same shape in SQLite and, when configured, MySQL.
 | `results` | The result as stored: as sent, unless one of the instrument's result rules replaced it |
 | `results_as_sent` | The result as read from the transmission, before result rules. `Failed` or `Incomplete` when the analyzer marked the run so, with its own text in `notes`. `NULL` on results stored before 4.5.0. |
 | `tested_by` | Operator recorded by the analyzer |
+| `machine_used`, `test_location` | Instrument name and laboratory name from Settings. MySQL keeps the first 40 characters. SQLite keeps the whole name. |
 | `analysed_date_time`, `specimen_date_time`, `authorised_date_time` | As reported |
 | `result_status` | `1` final, `0` not. Every HL7 result is stored as `1`. |
 | `result_status_as_sent` | The status letter the analyzer sent: ASTM O.26 or HL7 OBX.11, such as `F`, `C`, `P`, `X` or `I`. Results stored before 4.8.4 are filled in after start from their `raw_text`, in SQLite only, when the letter is certain. Otherwise `NULL`. |

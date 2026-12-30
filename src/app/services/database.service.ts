@@ -1272,9 +1272,18 @@ export class DatabaseService {
     return ['failed', 'error', 'invalid', 'incomplete'].includes(String(value ?? '').trim().toLowerCase());
   }
 
+  /**
+   * MySQL has room for 40 characters in these two columns, and refuses a
+   * result with more. SQLite keeps the whole name.
+   */
+  private fitForMySQL(record: any): any {
+    const cut = (value: unknown) => typeof value === 'string' ? [...value].slice(0, 40).join('') : value;
+    return { ...record, machine_used: cut(record.machine_used), test_location: cut(record.test_location) };
+  }
+
   private replicateOrderToMySQL(record: any): void {
     this.checkMysqlConnection(null, () => {
-      const mysqlRecord = this.filterRecordColumns(record, DatabaseService.MYSQL_ORDER_COLUMNS);
+      const mysqlRecord = this.filterRecordColumns(this.fitForMySQL(record), DatabaseService.MYSQL_ORDER_COLUMNS);
       const mysqlInsert = this.buildInsertQuery('orders', mysqlRecord);
       const idempotentInsert = `${mysqlInsert.query} ON DUPLICATE KEY UPDATE ingestion_id = VALUES(ingestion_id)`;
 
@@ -1383,7 +1392,7 @@ export class DatabaseService {
         const firstInstrumentId = batch.find(r => !!r.instrument_id)?.instrument_id ?? null;
         // Normalize each record to the full column set, nulls for missing
         // fields. Required for the bulk-insert `VALUES ?` shape.
-        const mysqlValues = batch.map(record =>
+        const mysqlValues = batch.map(record => this.fitForMySQL(record)).map(record =>
           columns.map(col => record[col] ?? null)
         );
 
@@ -1412,6 +1421,11 @@ export class DatabaseService {
               'database',
               firstInstrumentId
             );
+            // MySQL refuses a value of one result: send each one alone, so
+            // that the others do not wait for it.
+            if (batch.length > 1 && /for column/i.test(batchError?.message ?? String(batchError))) {
+              batches.splice(batchIndex, 0, ...batch.map(record => [record]));
+            }
             processNextBatch();
           }
         );
@@ -1443,7 +1457,8 @@ export class DatabaseService {
     });
   }
 
-  public async fetchPendingIntelisResults(maxItems: number): Promise<{
+  /** @param skip results that are left out, because the server asked to send them later */
+  public async fetchPendingIntelisResults(maxItems: number, skip: number[] = []): Promise<{
     rows: IntelisResultRow[];
     hasMore: boolean;
     oversizedResultCount: number;
@@ -1453,10 +1468,10 @@ export class DatabaseService {
               instrument_id, tested_by, authorised_date_time,
               result_accepted_date_time, raw_text
        FROM orders
-       WHERE lims_sync_status = 0
+       WHERE lims_sync_status = 0 AND id NOT IN (SELECT value FROM json_each(?))
        ORDER BY id
        LIMIT ?`,
-      [maxItems + 1]
+      [JSON.stringify(skip), maxItems + 1]
     );
 
     const hasMore = records.length > maxItems;
@@ -1520,7 +1535,8 @@ export class DatabaseService {
     }
   }
 
-  public async fetchPendingResultWebhookResults(maxItems: number): Promise<{
+  /** @param skip results that are left out, because the receiver refused them */
+  public async fetchPendingResultWebhookResults(maxItems: number, skip: number[] = []): Promise<{
     results: ResultWebhookResult[];
     hasMore: boolean;
   }> {
@@ -1528,10 +1544,10 @@ export class DatabaseService {
     const records = await this.execSqlite(
       `SELECT ${columns}
        FROM orders
-       WHERE result_webhook_status = ?
+       WHERE result_webhook_status = ? AND id NOT IN (SELECT value FROM json_each(?))
        ORDER BY id
        LIMIT ?`,
-      [RESULT_WEBHOOK_STATUS.PENDING, maxItems + 1]
+      [RESULT_WEBHOOK_STATUS.PENDING, JSON.stringify(skip), maxItems + 1]
     );
     const hasMore = records.length > maxItems;
     // The ingestion ID is the receiver's duplicate key, so a row never leaves
@@ -1849,14 +1865,15 @@ export class DatabaseService {
   /**
    * The condition that a stored result is the one in `record`: same sample,
    * test, value, unit, notes, status, operator and times, from the same
-   * instrument or from a row that never recorded its instrument. A value
+   * instrument or from a row that never recorded its instrument. SQLite keeps
+   * the instrument_id `001` as the number 1, and machine_used as text. A value
    * stored before results_as_sent existed is compared as stored. The sample
    * ID is compared again exactly once read, since MySQL's usual collations
    * ignore case and trailing spaces.
    */
   private static readonly IDENTICAL_RESULT_SQL = `SELECT order_id FROM orders
     WHERE order_id = ?
-      AND (COALESCE(instrument_id, machine_used) = ? OR COALESCE(instrument_id, machine_used) IS NULL)
+      AND (instrument_id = ? OR machine_used = ? OR COALESCE(instrument_id, machine_used) IS NULL)
       AND COALESCE(test_id, '') = COALESCE(?, '')
       AND COALESCE(test_type, '') = COALESCE(?, '')
       AND COALESCE(results, '') = COALESCE(?, '')
@@ -1873,8 +1890,9 @@ export class DatabaseService {
 
   /** True when a result exactly like this one is already stored. */
   public async findIdenticalResult(record: any): Promise<boolean> {
+    const instrument = record.instrument_id ?? record.machine_used ?? null;
     const params = [
-      record.order_id, record.instrument_id ?? record.machine_used ?? null, record.test_id ?? null, record.test_type ?? null,
+      record.order_id, instrument, instrument, record.test_id ?? null, record.test_type ?? null,
       record.results ?? null, record.results_as_sent ?? null, record.test_unit ?? null, record.notes ?? null,
       record.tested_by ?? null, record.analysed_date_time ?? null, record.specimen_date_time ?? null,
       record.authorised_date_time ?? null, record.result_accepted_date_time ?? null, Number(record.result_status ?? 0),
@@ -1885,11 +1903,12 @@ export class DatabaseService {
 
   /** True when any result is already stored for this sample and test. */
   public async hasEarlierResult(record: any): Promise<boolean> {
+    const instrument = record.instrument_id ?? record.machine_used ?? null;
     const sql = `SELECT order_id FROM orders
       WHERE order_id = ?
-        AND (COALESCE(instrument_id, machine_used) = ? OR COALESCE(instrument_id, machine_used) IS NULL)
+        AND (instrument_id = ? OR machine_used = ? OR COALESCE(instrument_id, machine_used) IS NULL)
         AND COALESCE(test_type, '') = COALESCE(?, '')`;
-    return this.foundInEitherStore(sql, [record.order_id, record.instrument_id ?? record.machine_used ?? null, record.test_type ?? null], record.order_id);
+    return this.foundInEitherStore(sql, [record.order_id, instrument, instrument, record.test_type ?? null], record.order_id);
   }
 
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {
@@ -2189,17 +2208,19 @@ export class DatabaseService {
     return row?.raw_text ?? null;
   }
 
-  reSyncRecord(orderId: string): Observable<any> {
+  /** Marks one result in MySQL to be sent to the LIS again, and no other result of its sample. */
+  reSyncRecord(result: { order_id: string; ingestion_id?: string | null }): Observable<any> {
     // WHY a ReplaySubject: the query starts before anyone subscribes, so a
     // quick answer must still reach a subscriber that arrives after it.
     const subject = new ReplaySubject<any>(1);
-    const updateQuery = `UPDATE orders SET lims_sync_status = '0', lims_sync_date_time = CURRENT_TIMESTAMP WHERE order_id = ?`;
+    const updateQuery = `UPDATE orders SET lims_sync_status = '0', lims_sync_date_time = CURRENT_TIMESTAMP
+      WHERE ingestion_id = ? OR (ingestion_id IS NULL AND order_id = ?)`;
     this.execQuery(
       updateQuery,
-      [orderId],
-      (result) => {
-        console.log('Record re-synced successfully:', result);
-        subject.next(result);
+      [result.ingestion_id ?? null, result.order_id],
+      (answer) => {
+        console.log('Record re-synced successfully:', answer);
+        subject.next(answer);
         subject.complete();
       },
       (error) => {

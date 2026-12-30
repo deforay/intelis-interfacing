@@ -59,6 +59,7 @@ origin (scheme, host and port). A new origin requires the secret again, for
       "results_as_sent": "<20",
       "test_unit": "cp/mL",
       "result_status": 1,
+      "result_status_as_sent": "F",
       "notes": null,
       "tested_by": "labtech1",
       "repeated": 0,
@@ -90,7 +91,7 @@ origin (scheme, host and port). A new origin requires the secret again, for
 
 ### Result
 
-Every value is the value stored in the `orders` table, unchanged. `results_as_sent` was added in 4.5.0 without changing `schemaVersion`: a receiver that ignores unknown fields is unaffected. Text fields
+Every value is the value stored in the `orders` table, unchanged. `results_as_sent` was added in 4.5.0 and `result_status_as_sent` in 5.0.0, without changing `schemaVersion`: a receiver that ignores unknown fields is unaffected. Text fields
 are strings even when they look numeric. See
 [what is stored, and where](storage.md) for each column.
 
@@ -108,7 +109,8 @@ are strings even when they look numeric. See
 | `results` | string or null | The result as stored: what the analyzer sent, unless one of the laboratory's [result rules](../guide/settings.md#result-rules) replaced it. |
 | `results_as_sent` | string or null | The result as read from the transmission, before result rules, for example `<20`, `Target Not Detected`, `1,25E+03`. `Failed` or `Incomplete` for a run the analyzer marked so, with its own text in `notes`. Null for results stored before 4.5.0. |
 | `test_unit` | string or null | Unit as sent. |
-| `result_status` | integer or null | `1` final, `0` not final. |
+| `result_status` | integer or null | `1` final, `0` not final. Every HL7 result has `1`, also a preliminary one. Read `result_status_as_sent` for HL7. |
+| `result_status_as_sent` | string or null | The status letter the analyzer sent, such as `F` final, `C` corrected, `P` preliminary, `I` incomplete or `X` cannot be done. Null when it is not known. Added in 5.0.0. |
 | `notes` | string or null | Comment records. An errored run carries its explanation here. |
 | `tested_by` | string or null | Operator recorded by the analyzer. |
 | `repeated` | integer or null | Repeat flag. |
@@ -131,7 +133,9 @@ are strings even when they look numeric. See
 When results are sent one at a time, each accepted result is delivered. A
 refused result stays queued and is retried. If the first three single-result
 requests are all refused, the remaining results in that request wait for the
-next retry.
+next retry. The next retry starts with the results after the refused ones, so
+refused results do not hold back later ones. When every other result had its
+turn, the refused ones are sent again.
 
 A failed request is retried after 30 seconds. Each further failure doubles the
 wait, up to 15 minutes. While results are being delivered, the next page of

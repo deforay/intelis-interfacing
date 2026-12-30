@@ -186,7 +186,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     const rows = [...this.selection.selected];
     if (rows.length === 0) return;
 
-    forkJoin(rows.map(row => this.utilitiesService.reSyncRecord(row.order_id).pipe(
+    forkJoin(rows.map(row => this.utilitiesService.reSyncRecord(row).pipe(
       map(() => true),
       catchError(error => {
         console.error('Error during re-sync:', error);
