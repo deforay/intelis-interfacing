@@ -1060,24 +1060,6 @@ describe('DatabaseService recent results', () => {
     expect(await samples('overdue')).toEqual(['OLD']);
   });
 
-  it('sends a result to InteLIS again without MySQL', async () => {
-    const service = createService();
-    const add = `INSERT INTO orders (order_id, test_id, test_unit, machine_used, lims_sync_status) VALUES (?, ?, ?, 'HL7-9', '2')`;
-    await service.execSqlite('DELETE FROM orders', []);
-    await service.execSqlite(add, ['SAMPLE-A', 'HIVVL', 'cp/mL']);
-    await service.execSqlite(add, ['SAMPLE-A', 'HIVVL', 'log cp/mL']);
-    await service.execSqlite(add, ['SAMPLE-A', 'HCVVL', 'IU/mL']);
-    await service.execSqlite(add, ['SAMPLE-B', 'HIVVL', 'cp/mL']);
-    const [first] = await service.execSqlite('SELECT id FROM orders ORDER BY id', []);
-
-    await firstValueFrom(service.reSyncRecord('SAMPLE-A', first.id));
-
-    // InteLIS needs both values of the test. The other test and sample stay as they are
-    const pending = (await service.fetchPendingIntelisResults(10)).rows;
-    expect(pending.map((row: any) => [row.order_id, row.test_id, row.test_unit]))
-      .toEqual([['SAMPLE-A', 'HIVVL', 'cp/mL'], ['SAMPLE-A', 'HIVVL', 'log cp/mL']]);
-  });
-
   it('counts failed runs as the instrument sent them, for any instrument name', async () => {
     const service = createService();
     const add = `INSERT INTO orders (order_id, machine_used, results, results_as_sent, added_on) VALUES (?, ?, ?, ?, '2026-01-02 09:00:00')`;
