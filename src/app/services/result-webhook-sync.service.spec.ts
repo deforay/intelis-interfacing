@@ -149,6 +149,22 @@ describe('ResultWebhookSyncService', () => {
     for (let retry = 0; retry < 4; retry++) await (service as any).synchronize();
     const tried = webhook.submit.mock.calls.filter(([batch]: any[]) => batch.length === 1).map(([[row]]: any[]) => row.id);
     expect(new Set(tried)).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8]));
+
+    // Also when another one arrives during each run
+    let newest = 8;
+    let arrives = false;
+    webhook.submit.mockClear();
+    webhook.submit.mockImplementation(async () => {
+      if (arrives) waiting.push({ id: ++newest });
+      arrives = false;
+      return { ok: false, error: { code: 'http_422', message: 'Unprocessable', httpStatus: 422 } };
+    });
+    for (let retry = 0; retry < 20; retry++) {
+      arrives = true;
+      await (service as any).synchronize();
+    }
+    const triedAgain = webhook.submit.mock.calls.filter(([batch]: any[]) => batch.length === 1 && batch[0].id === 1);
+    expect(triedAgain.length).toBeGreaterThan(1);
   });
 
   it('backs off without splitting when the receiver rejects the credentials', async () => {
