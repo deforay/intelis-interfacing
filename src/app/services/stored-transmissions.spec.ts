@@ -200,6 +200,33 @@ describe('the records a result keeps', () => {
   });
 });
 
+describe('an ASTM save that takes too long', () => {
+  // The page stops waiting after two minutes, and the database can still finish
+  it('stores each result once when the save succeeds after all', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    const write = s.dbService.execSqlite;
+    let late = true;
+    s.dbService.execSqlite = async (sql: string, params: any[]) => {
+      const result = await write(sql, params);
+      if (late && /INSERT INTO `?orders/i.test(sql)) {
+        late = false;
+        throw new Error('SQLite query timed out after 120000ms');
+      }
+      return result;
+    };
+
+    await s.receive(m2000Session(M2000_RUN_SAMPLES));
+
+    expect(late).toBe(false);
+    const stored = s.rows('SELECT order_id, ingestion_id FROM orders');
+    expect(stored).toHaveLength(M2000_RUN_SAMPLES.length);
+    expect(new Set(stored.map(result => result.ingestion_id)).size).toBe(M2000_RUN_SAMPLES.length);
+    expect(s.dbService.recordTelemetryEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ failureCode: 'result_persistence_failed' })
+    );
+  });
+});
+
 describe('reading an HL7 message', () => {
   it('keeps the other specimens when one cannot be read', async () => {
     const s = setup('hl7', 'roche-cobas-4800');

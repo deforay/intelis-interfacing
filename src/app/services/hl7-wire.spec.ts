@@ -5,7 +5,8 @@ import {
   ALINITY_M_QUANTIFIED, GENERIC_BATCH, GENERIC_ENCODED_VALUE, GENERIC_ERROR, GENERIC_HIV_VL,
   GENERIC_INCOMPLETE, GENERIC_TESTER_ON_OBR, MISSING_OBX, MISSING_SPM, ROCHE_5800_NOT_DETECTED_FLAG,
   ROCHE_5800_QUANTIFIED, ROCHE_6800_ABOVE_RANGE, ROCHE_6800_BELOW_RANGE, ROCHE_6800_INSTRUMENT_ERROR,
-  ROCHE_6800_QUANTIFIED, ROCHE_6800_TARGET_NOT_DETECTED_FLAG, ROCHE_6800_TITER, RUN_DATE_FORMATTED, msh, obx as obxSegment
+  ROCHE_6800_QUANTIFIED, ROCHE_6800_TARGET_NOT_DETECTED_FLAG, ROCHE_6800_TITER, RUN_DATE_FORMATTED, msh, obx as obxSegment,
+  roche6800
 } from '../testing/fixtures/hl7.fixtures';
 
 describe('HL7 over the wire', () => {
@@ -513,6 +514,34 @@ describe('HL7 over the wire', () => {
       });
     }
 
+    for (const machineType of parsers) {
+      it(`never gives a first specimen without a result the result of the next one (${machineType})`, async () => {
+        const wire = harness(machineType);
+
+        await wire.receive(mllp(batch([
+          specimen(1, 'S-001', 'S-001', '0BHIV1', '').slice(0, 3),
+          specimen(2, 'S-002', 'S-002', '0BHIV1', '4.12E+03 cp/mL')
+        ])));
+
+        expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-002', '4.12E+03 cp/mL']]);
+        expect(wire.failures()).toEqual(['result_parsing_failed']);
+      });
+    }
+
+    it('gives the only result of a message to the specimen before it, also when no specimen has an order', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-ONE-RESULT'),
+        'SPM|1|S-001',
+        'SPM|2|S-002',
+        obxSegment(1, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: '1', 5: '222', 11: 'F', 19: '20260714113000' })
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-002', '222']]);
+      expect(wire.failures()).toEqual(['result_parsing_failed']);
+    });
+
     it('reads specimens listed before all of their results as a whole, as before', async () => {
       const wire = harness();
 
@@ -589,6 +618,67 @@ describe('HL7 over the wire', () => {
         ['SAMPLE-ORU-002', '820']
       ]);
     });
+  });
+
+  describe('never stores a failed run as a negative result', () => {
+    const outcome = async (fields: Record<number, string>) => {
+      const wire = harness('roche-cobas-6800');
+      await wire.receive(mllp(roche6800('SAMPLE-ERR', 'MSG-ERR', fields)));
+      const [{ results, notes }] = wire.saved();
+      return [results, notes];
+    };
+
+    it('stores Failed and keeps the reason of the instrument in the notes', async () => {
+      expect(await outcome({ 5: 'Target Not Detected', 8: 'U06T^Clot detected^99ROC', 11: 'X' }))
+        .toEqual(['Failed', 'Clot detected (Target Not Detected)']);
+      expect(await outcome({ 5: 'Not Detected', 8: 'U06T^Clot detected^99ROC', 11: 'F' }))
+        .toEqual(['Failed', 'Clot detected (Not Detected)']);
+      expect(await outcome({ 5: 'Target Not Detected', 11: 'X' })).toEqual(['Failed', 'Target Not Detected']);
+    });
+
+    it('still stores a negative result of a good run as sent', async () => {
+      expect(await outcome({ 5: 'Target Not Detected', 11: 'F' })).toEqual(['Target Not Detected', '']);
+      expect(await outcome({ 5: 'Target Not Detected', 11: 'P' })).toEqual(['Target Not Detected', '']);
+      expect(await outcome({ 5: '', 8: 'BT^^99ROC', 11: 'F' })).toEqual(['Target Not Detected', '']);
+    });
+  });
+
+  describe('reads accented text', () => {
+    const accented = mllp(GENERIC_HIV_VL.replace('|1250|', '|NON D\u00c9TECT\u00c9 \u2265 20|'));
+    const latin1 = mllp(GENERIC_HIV_VL.replace('|1250|', '|NON D\u00c9TECT\u00c9|'));
+
+    it('reads UTF-8, also when a letter arrives in two parts', async () => {
+      const bytes = Buffer.from(accented, 'utf8').toString('binary');
+      const whole = harness();
+      await whole.receive(bytes);
+      const split = harness();
+      await split.receiveInChunks(bytes, 1);
+
+      for (const wire of [whole, split]) {
+        expect(wire.saved().map(result => result.results)).toEqual(['NON D\u00c9TECT\u00c9 \u2265 20']);
+        expect(wire.raw()).toEqual([accented]);
+      }
+    });
+
+    it('still reads ISO 8859-1, whatever character set the message names', async () => {
+      const wire = harness();
+      await wire.receive(latin1);
+
+      expect(wire.saved().map(result => result.results)).toEqual(['NON D\u00c9TECT\u00c9']);
+      expect(wire.raw()).toEqual([latin1]);
+    });
+  });
+
+  it('keeps the name that a message arrived under when the instrument is renamed during its save', async () => {
+    const wire = harness();
+    const save = wire.dbService.recordRawData.getMockImplementation();
+    wire.dbService.recordRawData.mockImplementationOnce((data: any, success: any, failure: any) => {
+      wire.connection.instrumentId = 'NEW-NAME';
+      save(data, success, failure);
+    });
+    await wire.receive(mllp(GENERIC_HIV_VL));
+
+    expect(wire.saved().map(result => result.instrument_id)).toEqual(['ANALYZER-1']);
   });
 
   describe('isolates instruments', () => {
