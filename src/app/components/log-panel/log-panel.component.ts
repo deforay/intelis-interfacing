@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnChanges, OnDestroy, OnInit, ViewChild
+  ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, ViewChild
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription } from 'rxjs';
@@ -27,6 +27,8 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
 
   @Input() heading = '';
   @Input() logId = '';
+  /** What an empty log says about the next line. */
+  @Input() nextLine = 'New lines show here.';
   @ViewChild('lines', { static: true }) lines: ElementRef<HTMLElement>;
 
   /**
@@ -36,6 +38,7 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   private static readonly LIVE_LINES = 250;
   readonly levels = LogBufferService.LEVELS;
   following = true;
+  private cleared = false;
   private subscription: Subscription | null = null;
   private renderTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -59,13 +62,31 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
     });
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    // The state of the connection can change the text while a line is read
+    if (!changes['logId']) return;
+    this.cleared = false;
     this.jumpToLatest();
   }
 
   ngOnDestroy(): void {
     this.subscription?.unsubscribe();
     if (this.renderTimer) clearTimeout(this.renderTimer);
+  }
+
+  /** Why no line shows. Text and one icon only, so an empty log costs nothing. */
+  get empty(): { icon: string; title: string; text: string } {
+    if (this.view.logs.length > 0) {
+      return { icon: 'ph-magnifying-glass', title: 'No lines found', text: 'No line fits this search or filter.' };
+    }
+    return this.cleared
+      ? { icon: 'ph-eraser', title: 'The screen is cleared', text: 'New lines show here. The log files are not changed.' }
+      : { icon: 'ph-terminal-window', title: 'No messages yet', text: this.nextLine };
+  }
+
+  showAll(): void {
+    this.logBuffer.setFilter(this.logId, { searchText: '', level: LogBufferService.LEVELS[0].value });
+    this.jumpToLatest();
   }
 
   get view(): LogView {
@@ -119,7 +140,7 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   /** Empties this view. The log files and the stored log are unchanged. */
   clearView(): void {
     this.logBuffer.clear(this.logId);
-    this.say('The screen is cleared. The log files are not changed.');
+    this.cleared = true;
   }
 
   private render(): void {
