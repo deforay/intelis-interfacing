@@ -1201,7 +1201,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         savingNotification.remove();
         console.error('Could not save settings:', error);
         // The MySQL settings can be saved although a later part is not
-        if (await this.electronService.isMysqlOutdated().catch(() => false)) {
+        if (await this.electronService.isMysqlOutdated().catch(() => true)) {
           new window.Notification('Not all settings are saved', { body: 'Open Settings, check them, and save again.' });
           await this.loadAgainForNewDatabase();
           return;

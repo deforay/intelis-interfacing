@@ -187,6 +187,21 @@ describe('ASTM over the wire (with checksum)', () => {
     });
   });
 
+  it('reads accented UTF-8 text, also when a letter arrives in two parts, and still reads ISO 8859-1', async () => {
+    const records = ABBOTT_M2000_HIV_VL.map(record => record.replace(/^(R\|1\|[^|]*\|)[^|]*/, '$1NON D\u00c9TECT\u00c9'));
+    const latin1 = harness();
+    await latin1.receive(astmSession(astmFrames(records)));
+    const utf8 = harness();
+    // One character for each byte, so that the checksums are those of the bytes
+    await utf8.receiveInChunks(astmSession(astmFrames(records.map(record => Buffer.from(record, 'utf8').toString('binary')))), 1);
+
+    for (const wire of [latin1, utf8]) {
+      expect(wire.saved().map(result => result.results)).toEqual(['NON D\u00c9TECT\u00c9']);
+      expect(wire.raw()[0]).toContain('NON D\u00c9TECT\u00c9');
+      expect(wire.sent()).not.toContain(NAK);
+    }
+  });
+
   describe('rejects or contains non-conforming transmissions', () => {
     it('NAKs a frame whose checksum does not match and never stores it', async () => {
       const wire = harness();

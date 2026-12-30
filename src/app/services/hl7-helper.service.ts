@@ -362,7 +362,12 @@ export class HL7HelperService {
    * @returns Test type string
    */
   extractHL7TestType(message: any): string {
-    return message.get('OBR.4.2')?.toString() ?? message.get('OBX.3.2')?.toString() ?? 'HIVVL';
+    const ordered = message.get('OBR.4.2')?.toString();
+    if (ordered !== undefined && ordered !== null) {
+      return ordered;
+    }
+    const result = message.get('OBX')?.toArray().find((obx: any) => !HL7HelperService.isRunTimeRange(obx));
+    return result?.get('OBX.3.2')?.toString() ?? 'HIVVL';
   }
 
   /**

@@ -553,7 +553,7 @@ describe('HL7 over the wire', () => {
         obxSegment(2, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: '1', 5: '222', 11: 'F', 19: '20260714113000' })
       ].join(CR)));
 
-      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-002', '222']]);
+      expect(wire.saved().map(result => [result.order_id, result.results, result.test_type])).toEqual([['S-002', '222', 'HIV-1 Viral Load']]);
     });
 
     it('gives the only result of a message to the specimen before it, also when no specimen has an order', async () => {
