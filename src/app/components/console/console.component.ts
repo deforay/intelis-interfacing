@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, merge, Subscription } from 'rxjs';
 import { catchError, debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
@@ -27,6 +27,10 @@ export class ConsoleComponent implements OnInit, OnDestroy {
   latestResult: { order_id: string; results: string; test_unit: string } | null = null;
   lastReceived = '';
   lastSynced = '';
+  /** When the user pressed Try Again Now, for each instrument. */
+  private readonly triedAt = new Map<string, number>();
+  private tryTimer: ReturnType<typeof setInterval> | null = null;
+  private pulseTimer: ReturnType<typeof setInterval> | null = null;
   private readonly subscriptions = new Subscription();
   private readonly visibilityChangeHandler = () => {
     if (document.visibilityState === 'visible') this.verifyConnections();
@@ -41,10 +45,13 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     private readonly logBuffer: LogBufferService,
     private readonly utilitiesService: UtilitiesService,
     private readonly router: Router,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    private readonly host: ElementRef<HTMLElement>,
+    private readonly zone: NgZone
   ) { }
 
   ngOnInit(): void {
+    this.pulse();
     document.addEventListener('visibilitychange', this.visibilityChangeHandler);
     // The Dashboard links to one instrument: ?instrument=<name>
     ConsoleComponent.chosenId = this.route.snapshot.queryParamMap.get('instrument') ?? ConsoleComponent.chosenId;
@@ -80,6 +87,8 @@ export class ConsoleComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     document.removeEventListener('visibilitychange', this.visibilityChangeHandler);
     this.subscriptions.unsubscribe();
+    clearInterval(this.tryTimer);
+    clearInterval(this.pulseTimer);
   }
 
   select(instrument: any): void {
@@ -125,7 +134,7 @@ export class ConsoleComponent implements OnInit, OnDestroy {
 
   icon(state: ConnectionState): string {
     switch (state) {
-      case 'connected': return 'ph-plugs-connected';
+      case 'connected': return 'ph-check-circle';
       case 'receiving': return 'ph-download-simple';
       case 'waiting': return 'ph-clock';
       case 'starting': return 'ph-circle-notch';
@@ -144,6 +153,30 @@ export class ConsoleComponent implements OnInit, OnDestroy {
 
   connect(instrument: any): void {
     this.connectionManager.reconnect(instrument);
+  }
+
+  /** A second failure of the same kind writes no log line, so the page looks for the end of the try. */
+  tryAgain(instrument: any): void {
+    this.triedAt.set(instrument.connectionParams.instrumentId, Date.now());
+    this.connect(instrument);
+    clearInterval(this.tryTimer);
+    this.tryTimer = setInterval(() => {
+      if (!this.instruments.some(item => this.isTrying(item))) clearInterval(this.tryTimer);
+      this.cdRef.detectChanges();
+    }, 250);
+  }
+
+  isTrying(instrument: any): boolean {
+    const pressed = this.triedAt.get(instrument.connectionParams.instrumentId);
+    return pressed !== undefined && this.connectionManager.connectionState(instrument) === 'failing'
+      && this.tcpService.lastFailedTry(instrument.connectionParams) < pressed;
+  }
+
+  /** The time of the last try that failed, once the user asked for one. */
+  failedAgainAt(instrument: any): string {
+    if (!this.triedAt.has(instrument.connectionParams.instrumentId) || this.isTrying(instrument)) return '';
+    const at = this.tcpService.lastFailedTry(instrument.connectionParams);
+    return at ? this.utilitiesService.humanReadableDateTime(new Date(at)).split(' ').pop() : '';
   }
 
   disconnect(instrument: any): void {
@@ -166,6 +199,17 @@ export class ConsoleComponent implements OnInit, OnDestroy {
       ?? this.instruments.find(instrument => instrument === this.selected)
       ?? this.instruments[0]
       ?? null;
+  }
+
+  /**
+   * Dims the icon of a waiting instrument and lights it again. An instrument
+   * can wait for hours, and a CSS animation draws the page all that time: 4 to
+   * 20 % of a processor without a graphics card, against about 1 % for this.
+   */
+  private pulse(): void {
+    this.zone.runOutsideAngular(() => {
+      this.pulseTimer = setInterval(() => this.host.nativeElement.classList.toggle('dim'), 1200);
+    });
   }
 
   private verifyConnections(): void {

@@ -105,6 +105,11 @@
   > i { flex: none; color: var(--tone); font-size: 1.6rem; }
 }
 
+// The icon pulses while the instrument has not connected. See pulse() in the component.
+@media (prefers-reduced-motion: no-preference) {
+  :host(.dim) .icon-pulse { opacity: 0.35; }
+}
+
 .status-text {
   flex: 1;
   min-width: 18rem;
