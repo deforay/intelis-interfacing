@@ -49,9 +49,9 @@ export interface WireHarness {
   connection: any;
   dbService: any;
   /** Deliver bytes as one TCP chunk. */
-  receive(bytes: string): void;
+  receive(bytes: string): Promise<void>;
   /** Deliver bytes split into chunks of the given size. */
-  receiveInChunks(bytes: string, chunkSize: number): void;
+  receiveInChunks(bytes: string, chunkSize: number): Promise<void>;
   /** Everything written back to the instrument, one entry per socket write. */
   sent(): string[];
   /** Results handed to the database, in order. */
@@ -197,6 +197,15 @@ export function createWireHarness(options: WireHarnessOptions): WireHarness {
       savedResults.push(data);
       success({ lastID: savedResults.length });
     }),
+    // All together or none, as one statement does
+    recordTestResultsTogether: vi.fn((records: any[], success: (row: any) => void, failure: (error: any) => void) => {
+      if (persistenceFails) {
+        failure(new Error('database write failed'));
+        return;
+      }
+      savedResults.push(...records);
+      success({ lastID: savedResults.length });
+    }),
     recordTelemetryEvent: vi.fn((event: any) => {
       telemetry.push(event);
       return Promise.resolve(true);
@@ -250,7 +259,17 @@ export function createWireHarness(options: WireHarnessOptions): WireHarness {
   const key = `${host}:${port}:tcpserver:${options.protocol}`;
   tcpService.connectionStack.set(key, connection);
 
-  const receive = (bytes: string) => service.handleTCPResponse(key, Buffer.from(bytes, 'binary'));
+  // The answer to an HL7 message comes after its save, so a test that looks at
+  // the answer waits for the promise. No timer, for tests with a false clock.
+  const settle = async () => {
+    for (let turn = 0; turn < 200; turn++) {
+      await Promise.resolve();
+    }
+  };
+  const receive = (bytes: string) => {
+    service.handleTCPResponse(key, Buffer.from(bytes, 'binary'));
+    return settle();
+  };
 
   return {
     service,
@@ -262,8 +281,9 @@ export function createWireHarness(options: WireHarnessOptions): WireHarness {
     receive,
     receiveInChunks(bytes: string, chunkSize: number) {
       for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-        receive(bytes.slice(offset, offset + chunkSize));
+        void receive(bytes.slice(offset, offset + chunkSize));
       }
+      return settle();
     },
     sent: () => socket.write.mock.calls.map(call =>
       Buffer.isBuffer(call[0]) ? call[0].toString('binary') : String(call[0])

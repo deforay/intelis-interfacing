@@ -96,7 +96,7 @@ export const REQUIRED = [
     id: 'content-security-policy',
     file: 'src/index.html',
     present: source => /http-equiv="Content-Security-Policy"[^>]*\sscript-src 'self';/.test(withoutComments(source))
-      && !/unsafe-eval|script-src[^;"]*unsafe-inline/.test(source),
+      && !/unsafe-eval|script-src[^;"]*unsafe-inline|script-src-(elem|attr)/i.test(source),
     why: 'The policy stops a script that was written into the page from running.',
     instead: "Keep script-src 'self' in the policy, without 'unsafe-inline' or 'unsafe-eval'.",
   },

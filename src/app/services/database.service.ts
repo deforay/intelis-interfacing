@@ -1044,45 +1044,58 @@ export class DatabaseService {
 
 
   recordTestResults(data: any, success: any, errorf: any) {
-    const orderData = { ...data };
-    // Ensure instrument_id is set if not already present
-    if (!orderData.instrument_id && orderData.machine_used) {
-      orderData.instrument_id = orderData.machine_used;
-    }
+    this.recordTestResultsTogether([data], success, errorf);
+  }
 
-    const sqliteRecord = this.filterRecordColumns({
+  /** Stores results in one statement, so that either all of them are stored or none. */
+  recordTestResultsTogether(results: any[], success: any, errorf: any) {
+    const orders = results.map(data => ({
+      ...data,
+      // Ensure instrument_id is set if not already present
+      ...(!data.instrument_id && data.machine_used ? { instrument_id: data.machine_used } : {})
+    }));
+    const sqliteRecords = orders.map(orderData => this.filterRecordColumns({
       ...orderData,
       added_on: orderData.added_on || this.receivedNow(),
       ingestion_id: orderData.ingestion_id || uuidv4(),
       lims_sync_status: orderData.lims_sync_status ?? 0,
       lims_sync_date_time: orderData.lims_sync_date_time ?? null,
       mysql_inserted: 0,
-    }, DatabaseService.SQLITE_ORDER_COLUMNS);
-    const sqliteInsert = this.buildInsertQuery('orders', sqliteRecord);
+    }, DatabaseService.SQLITE_ORDER_COLUMNS));
+    // The results of one message have the same columns
+    const inserts = sqliteRecords.map(record => this.buildInsertQuery('orders', record));
+    const oneRow = inserts[0].query.slice(inserts[0].query.lastIndexOf('('));
+    const query = inserts[0].query + `,${oneRow}`.repeat(inserts.length - 1);
 
     // SQLite is the durability boundary. Remote availability must never decide
     // whether an instrument result is safely accepted by this application.
-    this.execSqlite(sqliteInsert.query, sqliteInsert.values)
+    this.execSqlite(query, inserts.flatMap(insert => insert.values))
       .then((sqliteResult) => {
-        this.replicateOrderToMySQL({ ...sqliteRecord, id: sqliteResult.lastID });
+        // SQLite numbers the rows of one statement one after another
+        const firstId = sqliteResult.lastID - sqliteRecords.length + 1;
+        sqliteRecords.forEach((record, index) => this.replicateOrderToMySQL({ ...record, id: firstId + index }));
         this.resultRecordedSubject.next();
-        const testOccurredAt = orderData.analysed_date_time
-          || orderData.authorised_date_time
-          || orderData.result_accepted_date_time;
-        void this.recordTelemetryEvent({
-          eventType: 'test.processed',
-          category: 'test',
-          instrumentId: orderData.instrument_id,
-          machineType: orderData.telemetry_machine_type,
-          protocol: orderData.telemetry_protocol,
-          connectionMode: orderData.telemetry_connection_mode,
-          testType: orderData.test_type,
-          outcome: this.isFailedTestResult(orderData.results) ? 'failed' : 'success',
-          ...(testOccurredAt ? { occurredAt: testOccurredAt } : {})
-        });
+        orders.forEach(orderData => this.recordProcessedTest(orderData));
         success(sqliteResult);
       })
       .catch(errorf);
+  }
+
+  private recordProcessedTest(orderData: any): void {
+    const testOccurredAt = orderData.analysed_date_time
+      || orderData.authorised_date_time
+      || orderData.result_accepted_date_time;
+    void this.recordTelemetryEvent({
+      eventType: 'test.processed',
+      category: 'test',
+      instrumentId: orderData.instrument_id,
+      machineType: orderData.telemetry_machine_type,
+      protocol: orderData.telemetry_protocol,
+      connectionMode: orderData.telemetry_connection_mode,
+      testType: orderData.test_type,
+      outcome: this.isFailedTestResult(orderData.results) ? 'failed' : 'success',
+      ...(testOccurredAt ? { occurredAt: testOccurredAt } : {})
+    });
   }
 
   public async recordTelemetryEvent(input: TelemetryEventInput): Promise<boolean> {
@@ -2232,10 +2245,6 @@ export class DatabaseService {
   }
 
 
-  // In database.service.ts, replace the recordRawData method with this version:
-
-  // In database.service.ts, update the recordRawData method:
-
   recordRawData(data, success, errorf) {
     // Every transmission is stored with an identifier, the same in SQLite and
     // MySQL, and a fingerprint of its bytes.
@@ -2246,32 +2255,37 @@ export class DatabaseService {
       added_on: data.added_on || this.receivedNow(),
     };
 
-    const handleSQLiteInsert = (mysqlInserted: boolean) => {
-      const sqliteRecord = this.filterRecordColumns({
-        ...rawData,
-        mysql_inserted: mysqlInserted ? 1 : 0,
-      }, DatabaseService.SQLITE_RAW_DATA_COLUMNS);
-      const sqliteInsert = this.buildInsertQuery('raw_data', sqliteRecord);
-      this.execSqlite(sqliteInsert.query, sqliteInsert.values)
-        .then(success)
-        .catch(errorf);
-    };
+    // SQLite first, as for results: a MySQL server that does not answer must
+    // not hold up the answer to the instrument.
+    const sqliteInsert = this.buildInsertQuery('raw_data',
+      this.filterRecordColumns({ ...rawData, mysql_inserted: 0 }, DatabaseService.SQLITE_RAW_DATA_COLUMNS));
+    this.execSqlite(sqliteInsert.query, sqliteInsert.values)
+      .then((sqliteResult) => {
+        this.replicateRawDataToMySQL({ ...rawData, id: sqliteResult.lastID });
+        success(sqliteResult);
+      }, (error) => {
+        // An ASTM instrument does not send it again, so MySQL is then the only copy
+        this.replicateRawDataToMySQL(rawData);
+        errorf(error);
+      });
+  }
 
+  private replicateRawDataToMySQL(record: any): void {
     this.checkMysqlConnection(null, () => {
-      // MySQL connected
-      const mysqlRecord = this.filterRecordColumns(rawData, DatabaseService.MYSQL_RAW_DATA_COLUMNS);
-      const mysqlInsert = this.buildInsertQuery('raw_data', mysqlRecord);
+      const mysqlInsert = this.buildInsertQuery('raw_data',
+        this.filterRecordColumns(record, DatabaseService.MYSQL_RAW_DATA_COLUMNS));
       this.execQuery(`${mysqlInsert.query} ON DUPLICATE KEY UPDATE transmission_id = VALUES(transmission_id)`, mysqlInsert.values,
-        () => handleSQLiteInsert(true),
+        () => {
+          if (record.id) {
+            this.updateSQLiteAfterMySQLInsertRawData(record);
+          }
+        },
         (mysqlError) => {
-          handleSQLiteInsert(false);
-          this.logCriticalDatabaseIssue(`Error inserting into MySQL raw_data: ${mysqlError?.message ?? mysqlError}`, 'database', rawData.instrument_id);
+          this.logCriticalDatabaseIssue(`Error inserting into MySQL raw_data: ${mysqlError?.message ?? mysqlError}`, 'database', record.instrument_id);
         }
       );
-    }, (err) => {
-      // MySQL connection failed, insert into SQLite
-      console.error('MySQL connection failed, insert into SQLite:', err.message);
-      handleSQLiteInsert(false);
+    }, (error) => {
+      console.error('MySQL connection failed; raw data remains queued in SQLite:', error?.message ?? error);
     });
   }
 

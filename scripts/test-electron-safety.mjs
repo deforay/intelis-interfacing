@@ -84,7 +84,9 @@ const removals = [
   ['content-security-policy', source => source.replace(/<meta http-equiv[^>]*>/, '<!-- $& -->')],
   ['content-security-policy', source => source.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")],
   ['content-security-policy', source => source.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")],
-  ['content-security-policy', source => source.replace("script-src 'self'", 'script-src *')]
+  ['content-security-policy', source => source.replace("script-src 'self'", 'script-src *')],
+  ['content-security-policy', source => source.replace("script-src 'self';", "script-src 'self'; script-src-elem 'self' https:;")],
+  ['content-security-policy', source => source.replace("script-src 'self';", "script-src 'self'; Script-Src-Attr *;")]
 ];
 for (const [id, remove] of removals) {
   const rule = REQUIRED.find(required => required.id === id);

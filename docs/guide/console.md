@@ -33,6 +33,7 @@ regularly:
 | `Client <address> has connected to the Interfacing Server <address>:<port>` | The analyzer opened a connection. |
 | The protocol name, `Receiving....` and the record text (ASTM), or `Receiving HL7 data` | A transmission is arriving. |
 | `Sending ACK` (ASTM), or `Sent HL7 ACK for message:` and the message ID | The tool acknowledged what it received, as the protocol requires. |
+| `Could not save the HL7 message. Send it again from the instrument:` and the message ID | The tool could not store everything in this message. Check that the disk is not full. Then send the result again from the instrument. |
 | `Successfully saved result :` followed by the test and sample IDs | A result was stored. |
 | `Client <address>:<port> disconnected normally` | The analyzer closed the connection, which it does between runs. |
 

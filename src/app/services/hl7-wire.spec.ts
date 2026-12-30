@@ -16,10 +16,10 @@ describe('HL7 over the wire', () => {
   const harness = (machineType = 'generic') => createWireHarness({ protocol: 'hl7', machineType });
 
   describe('accepts conforming messages', () => {
-    it('stores a generic viral load result with every field mapped', () => {
+    it('stores a generic viral load result with every field mapped', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_HIV_VL));
+      await wire.receive(mllp(GENERIC_HIV_VL));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0]).toMatchObject({
@@ -43,10 +43,10 @@ describe('HL7 over the wire', () => {
       expect(wire.saved()[0].raw_text).toContain('MSG-GX-001');
     });
 
-    it('answers with an application-accept ACK that echoes the message ID, version and character set', () => {
+    it('answers with an application-accept ACK that echoes the message ID, version and character set', async () => {
       const wire = harness();
 
-      wire.receive(mllp(msh('GeneXpert', 'MSG-ACK-1', { version: '2.3.1', characterSet: '8859/1' }) + CR + 'SPM|1|S' + CR + 'OBX|1|ST|T|1|5|u|||||F'));
+      await wire.receive(mllp(msh('GeneXpert', 'MSG-ACK-1', { version: '2.3.1', characterSet: '8859/1' }) + CR + 'SPM|1|S' + CR + 'OBX|1|ST|T|1|5|u|||||F'));
 
       expect(wire.sent()).toHaveLength(1);
       const response = wire.sent()[0];
@@ -61,18 +61,18 @@ describe('HL7 over the wire', () => {
       expect(segments.MSA).toEqual(['MSA', 'AA', 'MSG-ACK-1']);
     });
 
-    it('stores the block verbatim as raw data', () => {
+    it('stores the block verbatim as raw data', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_HIV_VL));
+      await wire.receive(mllp(GENERIC_HIV_VL));
 
       expect(wire.raw()).toEqual([mllp(GENERIC_HIV_VL)]);
     });
 
-    it('stores one result per specimen in a batch message', () => {
+    it('stores one result per specimen in a batch message', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_BATCH));
+      await wire.receive(mllp(GENERIC_BATCH));
 
       expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([
         ['SAMPLE-B-001', '820'],
@@ -82,10 +82,10 @@ describe('HL7 over the wire', () => {
       expect(wire.sent()).toHaveLength(1);
     });
 
-    it('processes two blocks that arrive in one chunk and ACKs each', () => {
+    it('processes two blocks that arrive in one chunk and ACKs each', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_HIV_VL) + mllp(GENERIC_BATCH));
+      await wire.receive(mllp(GENERIC_HIV_VL) + mllp(GENERIC_BATCH));
 
       expect(wire.saved()).toHaveLength(4);
       expect(wire.sent()).toHaveLength(2);
@@ -93,21 +93,21 @@ describe('HL7 over the wire', () => {
       expect(parseHL7Response(wire.sent()[1]).MSA[2]).toBe('MSG-GX-BATCH');
     });
 
-    it('handles a block delivered one byte at a time', () => {
+    it('handles a block delivered one byte at a time', async () => {
       const wire = harness();
 
-      wire.receiveInChunks(mllp(GENERIC_HIV_VL), 1);
+      await wire.receiveInChunks(mllp(GENERIC_HIV_VL), 1);
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.sent()).toHaveLength(1);
     });
 
-    it('handles a trailing CR that arrives after the block separator', () => {
+    it('handles a trailing CR that arrives after the block separator', async () => {
       const wire = harness();
 
-      wire.receive(VT + GENERIC_HIV_VL + FS);
-      wire.receive(CR);
-      wire.receive(mllp(GENERIC_BATCH));
+      await wire.receive(VT + GENERIC_HIV_VL + FS);
+      await wire.receive(CR);
+      await wire.receive(mllp(GENERIC_BATCH));
 
       expect(wire.saved()).toHaveLength(4);
       expect((wire.service as any).hl7ReceiveBuffers.has('ANALYZER-1')).toBe(false);
@@ -116,11 +116,11 @@ describe('HL7 over the wire', () => {
       expect(wire.raw()[0]).toBe(mllp(GENERIC_HIV_VL));
     });
 
-    it('stores a block whose analyzer never sends the trailing CR', () => {
+    it('stores a block whose analyzer never sends the trailing CR', async () => {
       vi.useFakeTimers();
       const wire = harness();
 
-      wire.receive(VT + GENERIC_HIV_VL + FS);
+      await wire.receive(VT + GENERIC_HIV_VL + FS);
       expect(wire.saved()).toHaveLength(0);
 
       // Waiting for a byte the analyzer does not send must not cost a result.
@@ -130,11 +130,11 @@ describe('HL7 over the wire', () => {
       expect(wire.raw()[0]).toBe(mllp(GENERIC_HIV_VL, { cr: false }));
     });
 
-    it('stores a block waiting for its CR when the connection goes away first', () => {
+    it('stores a block waiting for its CR when the connection goes away first', async () => {
       vi.useFakeTimers();
       const wire = harness();
 
-      wire.receive(VT + GENERIC_HIV_VL + FS);
+      await wire.receive(VT + GENERIC_HIV_VL + FS);
       wire.disconnect();
 
       // The analyzer finished sending this result. Disconnecting inside the
@@ -143,45 +143,45 @@ describe('HL7 over the wire', () => {
       expect(wire.raw()).toEqual([mllp(GENERIC_HIV_VL, { cr: false })]);
     });
 
-    it('leaves the next block alone when the CR arrives after the grace has passed', () => {
+    it('leaves the next block alone when the CR arrives after the grace has passed', async () => {
       vi.useFakeTimers();
       const wire = harness();
 
-      wire.receive(VT + GENERIC_HIV_VL + FS);
+      await wire.receive(VT + GENERIC_HIV_VL + FS);
       vi.advanceTimersByTime(InstrumentInterfaceService.MLLP_TERMINATOR_GRACE_MS);
       // Past the grace the block has been taken, so this <CR> belongs to a
       // block already stored: it is noise on the wire now, and must not become
       // part of the next one.
-      wire.receive(CR);
-      wire.receive(mllp(GENERIC_BATCH));
+      await wire.receive(CR);
+      await wire.receive(mllp(GENERIC_BATCH));
 
       expect(wire.saved()).toHaveLength(4);
       expect(wire.raw()).toEqual([mllp(GENERIC_HIV_VL, { cr: false }), mllp(GENERIC_BATCH)]);
     });
 
-    it('stores the unit as the analyzer wrote it, padding included', () => {
+    it('stores the unit as the analyzer wrote it, padding included', async () => {
       const wire = harness();
       const padded = GENERIC_HIV_VL.replace('|copies/mL|', '| copies/mL |');
 
-      wire.receive(mllp(padded));
+      await wire.receive(mllp(padded));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0].test_unit).toBe(' copies/mL ');
     });
 
-    it('accepts a block without a start byte and CR LF segment endings', () => {
+    it('accepts a block without a start byte and CR LF segment endings', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_HIV_VL.split(CR).join(CR + LF), { vt: false }));
+      await wire.receive(mllp(GENERIC_HIV_VL.split(CR).join(CR + LF), { vt: false }));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0].results).toBe('1250');
     });
 
-    it('stores an Abbott Alinity m result using the specimen ID from SPM.3', () => {
+    it('stores an Abbott Alinity m result using the specimen ID from SPM.3', async () => {
       const wire = harness('abbott-alinity-m');
 
-      wire.receive(mllp(ALINITY_M_QUANTIFIED));
+      await wire.receive(mllp(ALINITY_M_QUANTIFIED));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0]).toMatchObject({
@@ -195,10 +195,10 @@ describe('HL7 over the wire', () => {
       });
     });
 
-    it('stores a Roche cobas 6800/8800 result from the 1/2 observation with the &ROCHE suffix removed', () => {
+    it('stores a Roche cobas 6800/8800 result from the 1/2 observation with the &ROCHE suffix removed', async () => {
       const wire = harness('roche-cobas-6800');
 
-      wire.receive(mllp(ROCHE_6800_QUANTIFIED));
+      await wire.receive(mllp(ROCHE_6800_QUANTIFIED));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0]).toMatchObject({
@@ -212,7 +212,7 @@ describe('HL7 over the wire', () => {
       });
     });
 
-    it('maps Roche cobas 6800/8800 range and flag outcomes', () => {
+    it('maps Roche cobas 6800/8800 range and flag outcomes', async () => {
       const cases: Array<[string, string, string]> = [
         [ROCHE_6800_BELOW_RANGE, '< 20', 'copies/mL'],
         [ROCHE_6800_ABOVE_RANGE, '> 10000000', ''],
@@ -220,52 +220,52 @@ describe('HL7 over the wire', () => {
       ];
       for (const [fixture, results, unit] of cases) {
         const wire = harness('roche-cobas-6800');
-        wire.receive(mllp(fixture));
+        await wire.receive(mllp(fixture));
         expect(wire.saved(), fixture).toHaveLength(1);
         expect(wire.saved()[0], fixture).toMatchObject({ results, test_unit: unit });
       }
     });
 
-    it('stores a Roche cobas 6800/8800 Titer outcome from the first observation', () => {
+    it('stores a Roche cobas 6800/8800 Titer outcome from the first observation', async () => {
       const wire = harness('roche-cobas-6800');
 
-      wire.receive(mllp(ROCHE_6800_TITER));
+      await wire.receive(mllp(ROCHE_6800_TITER));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0]).toMatchObject({ order_id: 'SAMPLE-6800-006', results: 'Titer', test_unit: 'copies/mL' });
     });
 
-    it('stores a Roche cobas 5800 result and its not-detected flag', () => {
+    it('stores a Roche cobas 5800 result and its not-detected flag', async () => {
       const quantified = harness('roche-cobas-5800');
-      quantified.receive(mllp(ROCHE_5800_QUANTIFIED));
+      await quantified.receive(mllp(ROCHE_5800_QUANTIFIED));
       expect(quantified.saved()[0]).toMatchObject({ order_id: 'SAMPLE-5800-001', results: '3400', test_unit: 'copies/mL', tested_by: 'TECH-3' });
 
       const flagged = harness('roche-cobas-5800');
-      flagged.receive(mllp(ROCHE_5800_NOT_DETECTED_FLAG));
+      await flagged.receive(mllp(ROCHE_5800_NOT_DETECTED_FLAG));
       expect(flagged.saved()[0]).toMatchObject({ order_id: 'SAMPLE-5800-002', results: 'Target Not Detected', test_unit: '' });
     });
 
-    it('decodes HTML entities in result values', () => {
+    it('decodes HTML entities in result values', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_ENCODED_VALUE));
+      await wire.receive(mllp(GENERIC_ENCODED_VALUE));
 
       expect(wire.saved()[0].results).toBe('<40');
     });
 
-    it('falls back to the operator on OBR.34 when OBX.16 is empty', () => {
+    it('falls back to the operator on OBR.34 when OBX.16 is empty', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_TESTER_ON_OBR));
+      await wire.receive(mllp(GENERIC_TESTER_ON_OBR));
 
       expect(wire.saved()[0].tested_by).toBe('TECH-OBR');
     });
 
-    it('keeps sessions from the same instrument separate', () => {
+    it('keeps sessions from the same instrument separate', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_HIV_VL));
-      wire.receive(mllp(GENERIC_ENCODED_VALUE));
+      await wire.receive(mllp(GENERIC_HIV_VL));
+      await wire.receive(mllp(GENERIC_ENCODED_VALUE));
 
       expect(wire.raw()).toHaveLength(2);
       expect(wire.raw()[1]).not.toContain('MSG-GX-001');
@@ -274,10 +274,10 @@ describe('HL7 over the wire', () => {
   });
 
   describe('classifies non-final outcomes', () => {
-    it('stores an instrument error as Failed and keeps the detail in notes', () => {
+    it('stores an instrument error as Failed and keeps the detail in notes', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_ERROR));
+      await wire.receive(mllp(GENERIC_ERROR));
 
       expect(wire.saved()[0]).toMatchObject({
         order_id: 'SAMPLE-GX-ERR',
@@ -287,18 +287,18 @@ describe('HL7 over the wire', () => {
       });
     });
 
-    it('stores a Roche instrument flag as Failed with the flag text in notes', () => {
+    it('stores a Roche instrument flag as Failed with the flag text in notes', async () => {
       const wire = harness('roche-cobas-6800');
 
-      wire.receive(mllp(ROCHE_6800_INSTRUMENT_ERROR));
+      await wire.receive(mllp(ROCHE_6800_INSTRUMENT_ERROR));
 
       expect(wire.saved()[0]).toMatchObject({ results: 'Failed', notes: 'Clot detected' });
     });
 
-    it('stores an in-progress observation as Incomplete', () => {
+    it('stores an in-progress observation as Incomplete', async () => {
       const wire = harness();
 
-      wire.receive(mllp(GENERIC_INCOMPLETE));
+      await wire.receive(mllp(GENERIC_INCOMPLETE));
 
       expect(wire.saved()[0]).toMatchObject({ results: 'Incomplete', notes: 'In progress' });
     });
@@ -307,20 +307,20 @@ describe('HL7 over the wire', () => {
   describe('rejects or contains non-conforming messages', () => {
     // Each analyzer has its own parser, and each has its own guard for these.
     for (const machineType of ['generic', 'abbott-alinity-m', 'roche-cobas-5800', 'roche-cobas-6800']) {
-      it(`ACKs but does not store a message without a specimen (${machineType})`, () => {
+      it(`ACKs but does not store a message without a specimen (${machineType})`, async () => {
         const wire = harness(machineType);
 
-        wire.receive(mllp(MISSING_SPM));
+        await wire.receive(mllp(MISSING_SPM));
 
         expect(wire.sent()).toHaveLength(1);
         expect(wire.saved()).toHaveLength(0);
         expect(wire.raw()).toHaveLength(1);
       });
 
-      it(`ACKs but does not store a message without an observation (${machineType})`, () => {
+      it(`ACKs but does not store a message without an observation (${machineType})`, async () => {
         const wire = harness(machineType);
 
-        wire.receive(mllp(MISSING_OBX));
+        await wire.receive(mllp(MISSING_OBX));
 
         expect(wire.sent()).toHaveLength(1);
         expect(wire.saved()).toHaveLength(0);
@@ -328,12 +328,12 @@ describe('HL7 over the wire', () => {
       });
     }
 
-    it('survives a block that is not HL7 and still processes the next one', () => {
+    it('survives a block that is not HL7 and still processes the next one', async () => {
       const wire = harness();
 
       expect(() => wire.receive(mllp('NOT-HL7 AT ALL'))).not.toThrow();
       expect(() => wire.receive(mllp(''))).not.toThrow();
-      wire.receive(mllp(GENERIC_HIV_VL));
+      await wire.receive(mllp(GENERIC_HIV_VL));
 
       expect(wire.failures().filter(code => code === 'hl7_parse_failed')).toHaveLength(2);
       expect(wire.saved()).toHaveLength(1);
@@ -341,34 +341,104 @@ describe('HL7 over the wire', () => {
       expect(wire.connection.transmissionStatusSubject.value).toBe(false);
     });
 
-    it('reports a persistence failure per result and keeps processing', () => {
+    it('reports a persistence failure per result and keeps processing', async () => {
       const wire = harness();
       wire.failPersistence();
 
-      wire.receive(mllp(GENERIC_BATCH));
+      await wire.receive(mllp(GENERIC_BATCH));
 
       expect(wire.saved()).toHaveLength(0);
       expect(wire.failures().filter(code => code === 'result_persistence_failed')).toHaveLength(3);
       expect(wire.sent()).toHaveLength(1);
+      expect(parseHL7Response(wire.sent()[0]).MSA[1]).toBe('AR');
     });
 
-    it('drops an unfinished block when the instrument goes quiet', () => {
+    it('answers only when the result is saved', async () => {
+      const wire = harness();
+      let finishSave: () => void;
+      wire.dbService.recordTestResultsTogether.mockImplementation((_records: any, success: (row: any) => void) => {
+        finishSave = () => success({ lastID: 1 });
+      });
+
+      await wire.receive(mllp(GENERIC_HIV_VL));
+      expect(wire.sent()).toHaveLength(0);
+
+      finishSave();
+      await wire.receive('');
+      expect(parseHL7Response(wire.sent()[0]).MSA[1]).toBe('AA');
+    });
+
+    it('needs the raw text to be saved only when a result could not be read', async () => {
+      const wire = harness();
+      wire.dbService.recordRawData.mockImplementation((_data: any, _success: any, failure: (error: any) => void) => failure(new Error('disk full')));
+
+      await wire.receive(mllp(GENERIC_HIV_VL));
+      await wire.receive(mllp(MISSING_OBX));
+
+      expect(wire.saved()).toHaveLength(1);
+      expect(wire.sent().map(answer => parseHL7Response(answer).MSA[1])).toEqual(['AA', 'AR']);
+    });
+
+    it('answers through the connection that the message came through', async () => {
+      const wire = harness();
+      const received = wire.receive(mllp(GENERIC_HIV_VL));
+      const laterSocket = { writable: true, write: vi.fn() };
+      const firstSocket = wire.connection.connectionSocket;
+      wire.connection.connectionSocket = laterSocket;
+      await received;
+
+      expect(wire.saved()).toHaveLength(1);
+      expect(laterSocket.write).not.toHaveBeenCalled();
+      expect(firstSocket.write).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers messages in the order they arrived', async () => {
+      const wire = harness();
+      const save = wire.dbService.recordTestResultsTogether.getMockImplementation();
+      let finishFirst: () => void;
+      wire.dbService.recordTestResultsTogether.mockImplementationOnce((data: any, success: any, failure: any) => {
+        finishFirst = () => save(data, success, failure);
+      });
+
+      await wire.receive(mllp(GENERIC_HIV_VL) + mllp(GENERIC_BATCH));
+      expect(wire.saved()).toHaveLength(3);
+      expect(wire.sent()).toHaveLength(0);
+
+      finishFirst();
+      await wire.receive('');
+      expect(wire.sent().map(answer => parseHL7Response(answer).MSA[2])).toEqual(['MSG-GX-001', 'MSG-GX-BATCH']);
+    });
+
+    it('stores each result once when a message that could not be saved is sent again', async () => {
+      const wire = harness();
+      wire.dbService.recordTestResultsTogether.mockImplementationOnce((_records: any, _success: any, failure: (error: any) => void) => failure(new Error('disk full')));
+
+      await wire.receive(mllp(GENERIC_BATCH));
+      expect(wire.saved()).toHaveLength(0);
+      await wire.receive(mllp(GENERIC_BATCH));
+
+      expect(wire.sent().map(answer => parseHL7Response(answer).MSA[1])).toEqual(['AR', 'AA']);
+      expect(wire.saved().map(result => result.order_id)).toHaveLength(3);
+      expect(wire.dbService.recordTestResultsTogether).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops an unfinished block when the instrument goes quiet', async () => {
       vi.useFakeTimers();
       const wire = harness();
 
-      wire.receive(VT + GENERIC_HIV_VL.slice(0, 40));
+      await wire.receive(VT + GENERIC_HIV_VL.slice(0, 40));
       vi.advanceTimersByTime(InstrumentInterfaceService.HL7_BUFFER_INACTIVITY_TIMEOUT_MS);
-      wire.receive(GENERIC_HIV_VL.slice(40) + FS + CR);
+      await wire.receive(GENERIC_HIV_VL.slice(40) + FS + CR);
 
       expect(wire.saved()).toHaveLength(0);
       expect(wire.failures()).toContain('incomplete_transmission_timeout');
       expect(wire.connection.transmissionStatusSubject.value).toBe(false);
     });
 
-    it('drops an unfinished block that grows beyond the buffer limit', () => {
+    it('drops an unfinished block that grows beyond the buffer limit', async () => {
       const wire = harness();
 
-      wire.receive(VT + 'MSH|' + 'X'.repeat(InstrumentInterfaceService.MAX_INCOMPLETE_HL7_BYTES));
+      await wire.receive(VT + 'MSH|' + 'X'.repeat(InstrumentInterfaceService.MAX_INCOMPLETE_HL7_BYTES));
 
       expect(wire.failures()).toContain('incomplete_transmission_too_large');
       expect((wire.service as any).hl7ReceiveBuffers.has('ANALYZER-1')).toBe(false);
@@ -376,12 +446,12 @@ describe('HL7 over the wire', () => {
       // longer than the default timeout on a busy machine.
     }, 30_000);
 
-    it('clears partial state on disconnect so a reconnect starts clean', () => {
+    it('clears partial state on disconnect so a reconnect starts clean', async () => {
       const wire = harness();
 
-      wire.receive(VT + GENERIC_HIV_VL.slice(0, 60));
+      await wire.receive(VT + GENERIC_HIV_VL.slice(0, 60));
       wire.disconnect();
-      wire.receive(mllp(GENERIC_ENCODED_VALUE));
+      await wire.receive(mllp(GENERIC_ENCODED_VALUE));
 
       expect(wire.saved()).toHaveLength(1);
       expect(wire.saved()[0].order_id).toBe('SAMPLE-GX-ENC');
@@ -400,10 +470,10 @@ describe('HL7 over the wire', () => {
     const parsers = ['generic', 'roche-cobas-4800', 'roche-cobas-5800', 'roche-cobas-6800', 'abbott-alinity-m'];
 
     for (const machineType of parsers) {
-      it(`never gives a specimen without an ID another specimen's ID (${machineType})`, () => {
+      it(`never gives a specimen without an ID another specimen's ID (${machineType})`, async () => {
         const wire = harness(machineType);
 
-        wire.receive(mllp(batch([
+        await wire.receive(mllp(batch([
           specimen(1, 'S-001', 'S-001', '0BHIV1', 'Target Not Detected'),
           specimen(2, '', '', '0BHIV1', 'Failed')
         ])));
@@ -411,11 +481,11 @@ describe('HL7 over the wire', () => {
         expect(wire.saved().filter(result => result.results === 'Failed').map(result => result.order_id)).toEqual(['']);
       });
 
-      it(`never gives a specimen another specimen's result (${machineType})`, () => {
+      it(`never gives a specimen another specimen's result (${machineType})`, async () => {
         const wire = harness(machineType);
         const withoutResult = specimen(2, 'S-002', 'S-002', '0BHIV1', '').slice(0, 3);
 
-        wire.receive(mllp(batch([
+        await wire.receive(mllp(batch([
           specimen(1, 'S-001', 'S-001', '0BHIV1', '4.12E+03 cp/mL'),
           withoutResult,
           specimen(3, 'S-003', 'S-003', '0BHIV1', 'Target Not Detected')
@@ -428,10 +498,10 @@ describe('HL7 over the wire', () => {
         expect(wire.failures()).toContain('result_parsing_failed');
       });
 
-      it(`reads each specimen's test type from its own order (${machineType})`, () => {
+      it(`reads each specimen's test type from its own order (${machineType})`, async () => {
         const wire = harness(machineType);
 
-        wire.receive(mllp(batch([
+        await wire.receive(mllp(batch([
           specimen(1, 'S-001', 'S-001', '0BHIV1', 'Target Not Detected'),
           specimen(2, 'S-002', 'S-002', '0BHIV1QUAL', 'Detected')
         ])));
@@ -443,10 +513,10 @@ describe('HL7 over the wire', () => {
       });
     }
 
-    it('reads specimens listed before all of their results as a whole, as before', () => {
+    it('reads specimens listed before all of their results as a whole, as before', async () => {
       const wire = harness();
 
-      wire.receive(mllp([
+      await wire.receive(mllp([
         msh('Other', 'MSG-SPM-FIRST'),
         'SPM|1|S-001',
         'SPM|2|S-002',
@@ -460,7 +530,7 @@ describe('HL7 over the wire', () => {
     });
 
     for (const machineType of ['generic', 'roche-cobas-4800', 'roche-cobas-5800']) {
-      it(`stores each specimen's own result when its group also carries a Ct value (${machineType})`, () => {
+      it(`stores each specimen's own result when its group also carries a Ct value (${machineType})`, async () => {
         const wire = harness(machineType);
         const withCt = (index: number, id: string, value: string, ct: string) => [
           `SPM|${index}|${id}`,
@@ -470,7 +540,7 @@ describe('HL7 over the wire', () => {
           obxSegment(3, { 2: 'ST', 3: '0BHIV1^0BHIV1^99ROC', 4: '1.2', 5: ct, 11: 'F', 19: '20260714113000' })
         ];
 
-        wire.receive(mllp([
+        await wire.receive(mllp([
           msh('cobas', 'MSG-CT'),
           ...withCt(1, 'S-001', '111 cp/mL', '31.20'),
           ...withCt(2, 'S-002', '222 cp/mL', '29.80'),
@@ -485,10 +555,10 @@ describe('HL7 over the wire', () => {
       });
     }
 
-    it('reads a specimen\'s test type from its own order rather than one before the specimens', () => {
+    it('reads a specimen\'s test type from its own order rather than one before the specimens', async () => {
       const wire = harness();
 
-      wire.receive(mllp([
+      await wire.receive(mllp([
         msh('Other', 'MSG-HEADER-OBR'),
         'OBR|1|||HDR^HEADER',
         'SPM|1|S-001',
@@ -502,10 +572,10 @@ describe('HL7 over the wire', () => {
       expect(wire.saved().map(result => [result.order_id, result.test_type])).toEqual([['S-001', 'ASSAY-A'], ['S-002', 'ASSAY-B']]);
     });
 
-    it('reads a message whose results come before its specimens as a whole, as before', () => {
+    it('reads a message whose results come before its specimens as a whole, as before', async () => {
       const wire = harness();
 
-      wire.receive(mllp([
+      await wire.receive(mllp([
         msh('Other', 'MSG-ORU'),
         'OBR|1|||HIVVL^HIV-1 Viral Load',
         obxSegment(1, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: '1', 5: '1250', 6: 'copies/mL', 11: 'F', 19: '20260714113000' }),
@@ -522,14 +592,14 @@ describe('HL7 over the wire', () => {
   });
 
   describe('isolates instruments', () => {
-    it('keeps interleaved blocks from two analyzers apart', () => {
+    it('keeps interleaved blocks from two analyzers apart', async () => {
       const first = createWireHarness({ protocol: 'hl7', instrumentId: 'ANALYZER-A', port: 5001 });
       const second = createWireHarness({ protocol: 'hl7', instrumentId: 'ANALYZER-B', port: 5002, machineType: 'roche-cobas-6800' });
 
-      first.receive(VT + GENERIC_HIV_VL.slice(0, 80));
-      second.receive(VT + ROCHE_6800_QUANTIFIED.slice(0, 80));
-      first.receive(GENERIC_HIV_VL.slice(80) + FS + CR);
-      second.receive(ROCHE_6800_QUANTIFIED.slice(80) + FS + CR);
+      await first.receive(VT + GENERIC_HIV_VL.slice(0, 80));
+      await second.receive(VT + ROCHE_6800_QUANTIFIED.slice(0, 80));
+      await first.receive(GENERIC_HIV_VL.slice(80) + FS + CR);
+      await second.receive(ROCHE_6800_QUANTIFIED.slice(80) + FS + CR);
 
       expect(first.saved()[0].order_id).toBe('SAMPLE-GX-001');
       expect(second.saved()[0].order_id).toBe('SAMPLE-6800-001');

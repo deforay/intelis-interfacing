@@ -159,13 +159,15 @@ test('receives, saves and sends each result once, through forced stops and a LIS
     app.process().kill('SIGKILL');
     await closed;
   };
-  const stored = (): Promise<{ order_id: string; results: string; lims_sync_status: number }[]> => page.evaluate(() =>
+  const query = (sql: string): Promise<any[]> => page.evaluate(statement =>
     new Promise(resolve => {
       const { ipcRenderer } = (window as any).require('electron');
       const reply = `e2e-${Math.random()}`;
       ipcRenderer.once(reply, (_event: any, rows: any) => resolve(rows));
-      ipcRenderer.send('sqlite3-query', 'SELECT order_id, results, lims_sync_status FROM orders ORDER BY id', [], reply);
-    }));
+      ipcRenderer.send('sqlite3-query', statement, [], reply);
+    }), sql);
+  const stored = (): Promise<{ order_id: string; results: string; lims_sync_status: number }[]> =>
+    query('SELECT order_id, results, lims_sync_status FROM orders ORDER BY id');
   const isStored = (sample: string) => expect.poll(async () => (await stored()).filter(row => row.order_id === sample).length,
     { timeout: 15000, message: `${sample} is stored once` }).toBe(1);
 
@@ -175,6 +177,8 @@ test('receives, saves and sends each result once, through forced stops and a LIS
       'intelis-connection-connect', { baseUrl, connectionCode: 'ABCD-EFGH-JKMP', displayName: 'Test' }
     ), `https://localhost:${LIS_PORT}`);
     expect(connection.ok).toBe(true);
+    // 2 is FULL: a save is on the disk before it is reported
+    expect(await query('PRAGMA synchronous')).toEqual([{ synchronous: 2 }]);
 
     // InteLIS is away: results are kept
     lis.available = false;
@@ -188,11 +192,10 @@ test('receives, saves and sends each result once, through forced stops and a LIS
     await expect.poll(() => lis.refused, { timeout: 30000 }).toBeGreaterThan(0);
     expect((await stored()).every(row => row.lims_sync_status !== 1)).toBe(true);
 
-    // Stopped while a saved result waits for InteLIS
+    // Stopped right after the instrument was told that the result is received
     const hl7Wire = await connect(HL7_PORT);
     hl7Wire.write(hl7('HL7-RESULT', '820'));
     await expect.poll(() => hl7Wire.received, { intervals: [5] }).toContain('MSA|AA');
-    await isStored('HL7-RESULT');
     await forceStop();
     await start();
     await isStored('HL7-RESULT');
@@ -210,6 +213,9 @@ test('receives, saves and sends each result once, through forced stops and a LIS
     await isStored('INTERRUPTED');
 
     await expect.poll(async () => (await stored()).every(row => row.lims_sync_status === 1), { timeout: 60000 }).toBe(true);
+    expect((await stored()).map(row => `${row.order_id} ${row.results}`).sort()).toEqual([
+      'ASTM-RESULT 1250', "CLIENT-RESULT 1'2\\3", 'HL7-RESULT 820', 'INTERRUPTED 333'
+    ]);
     const sent = lis.received.map(result => `${result.order_id} ${result.results} ${result.test_unit}`).sort();
     expect(sent).toEqual([
       'ASTM-RESULT 1250 copies/mL', "CLIENT-RESULT 1'2\\3 copies/mL", 'HL7-RESULT 820 copies/mL', 'INTERRUPTED 333 copies/mL'

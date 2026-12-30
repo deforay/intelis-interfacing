@@ -59,7 +59,9 @@ function setupSqlite(storeInstance: Store, callback: (db: sqlite3.Database, err?
       db.serialize(() => {
         // Enable WAL mode
         db.run("PRAGMA journal_mode = WAL");
-        db.run("PRAGMA synchronous = NORMAL");  // Balance between performance and durability
+        // Each save is on the disk before the instrument is told that it is saved,
+        // also if the power fails.
+        db.run("PRAGMA synchronous = FULL");
         db.run("PRAGMA temp_store = MEMORY");   // Store temporary tables in memory
         db.run("PRAGMA cache_size = 10000");    // Increase cache size
 
