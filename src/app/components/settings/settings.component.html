@@ -283,7 +283,7 @@
                 <div class="form-actions connection-actions">
                   <button type="button" class="btn btn-secondary" (click)="refreshIntelisConnection()"
                     [disabled]="intelisBusy">
-                    <i class="ph" [ngClass]="intelisBusy ? 'ph-spinner icon-spin' : 'ph-arrows-clockwise'"></i>
+                    <i class="ph" [ngClass]="intelisBusy ? 'ph-circle-notch icon-spin' : 'ph-arrows-clockwise'"></i>
                     <span>Refresh</span>
                   </button>
                   <button type="button" class="btn btn-outline-danger" (click)="forgetIntelisConnection()"
@@ -325,7 +325,7 @@
                 <div class="form-actions">
                   <button type="button" class="btn btn-primary" (click)="connectToIntelis()"
                     [disabled]="intelisBusy || !settingsForm.get('intelisConnection.baseUrl').value || !intelisConnectionCodeValid">
-                    <i class="ph" [ngClass]="intelisBusy ? 'ph-spinner icon-spin' : 'ph-link'"></i>
+                    <i class="ph" [ngClass]="intelisBusy ? 'ph-circle-notch icon-spin' : 'ph-link'"></i>
                     <span>{{ intelisBusy ? 'Connecting...' : 'Connect to InteLIS' }}</span>
                   </button>
                 </div>
@@ -342,7 +342,7 @@
                 </div>
                 <button type="button" class="btn btn-secondary" (click)="connectToIntelis()"
                   [disabled]="intelisBusy || !intelisConnectionCodeValid">
-                  <i class="ph" [ngClass]="intelisBusy ? 'ph-spinner icon-spin' : 'ph-arrows-clockwise'"></i>
+                  <i class="ph" [ngClass]="intelisBusy ? 'ph-circle-notch icon-spin' : 'ph-arrows-clockwise'"></i>
                   <span>{{ intelisBusy ? 'Reconnecting...' : 'Reconnect' }}</span>
                 </button>
               </details>
@@ -429,7 +429,7 @@
                   <div class="form-actions">
                     <button type="button" class="btn btn-secondary" (click)="testLisApi()"
                       [disabled]="!settingsForm.get('lisApiSettings.url').value || lisApiFetchStatus === 'loading'">
-                      <i class="ph" [ngClass]="lisApiFetchStatus === 'loading' ? 'ph-spinner icon-spin' : 'ph-download-simple'"></i>
+                      <i class="ph" [ngClass]="lisApiFetchStatus === 'loading' ? 'ph-circle-notch icon-spin' : 'ph-download-simple'"></i>
                       <span>Test / Fetch Instruments</span>
                     </button>
                   </div>
@@ -764,7 +764,7 @@
               <div class="form-actions connection-actions">
                 <button type="button" class="btn btn-secondary" (click)="testResultWebhook()"
                   [disabled]="resultWebhookBusy || !resultWebhookForm.get('url').value">
-                  <i class="ph" [ngClass]="resultWebhookBusy ? 'ph-spinner icon-spin' : 'ph-paper-plane-tilt'"></i>
+                  <i class="ph" [ngClass]="resultWebhookBusy ? 'ph-circle-notch icon-spin' : 'ph-paper-plane-tilt'"></i>
                   <span>Send test</span>
                 </button>
                 <button type="button" class="btn btn-primary" (click)="saveResultWebhook()"
@@ -833,7 +833,7 @@
 
               <div class="button-row">
                 <button type="button" class="btn btn-outline-primary" [disabled]="backupBusy" (click)="runBackupNow()">
-                  <i class="ph" [ngClass]="backupBusy ? 'ph-spinner icon-spin' : 'ph-download-simple'"></i>
+                  <i class="ph" [ngClass]="backupBusy ? 'ph-circle-notch icon-spin' : 'ph-download-simple'"></i>
                   <span>Back Up Now</span>
                 </button>
                 <button type="button" class="btn btn-outline-secondary" (click)="openBackupFolder()">
@@ -900,7 +900,7 @@
               <button type="button" class="btn btn-outline-primary"
                 [disabled]="logCleanupBusy"
                 (click)="reviewApplicationLogCleanup()">
-                <i class="ph" [ngClass]="logCleanupBusy ? 'ph-spinner icon-spin' : 'ph-magnifying-glass'"></i>
+                <i class="ph" [ngClass]="logCleanupBusy ? 'ph-circle-notch icon-spin' : 'ph-magnifying-glass'"></i>
                 <span>{{ logCleanupBusy ? 'Checking Logs…' : 'Delete Old Logs' }}</span>
               </button>
               <p class="housekeeping-status" *ngIf="logCleanupMessage">{{ logCleanupMessage }}</p>
@@ -950,7 +950,7 @@
                   <span>Show Storage Use</span>
                 </button>
                 <button type="button" class="btn btn-outline-primary" [disabled]="storageBusy" (click)="reviewStorageCompaction()">
-                  <i class="ph" [ngClass]="storageBusy ? 'ph-spinner icon-spin' : 'ph-arrows-in'"></i>
+                  <i class="ph" [ngClass]="storageBusy ? 'ph-circle-notch icon-spin' : 'ph-arrows-in'"></i>
                   <span>{{ storageBusy ? 'Compacting…' : 'Compact Storage' }}</span>
                 </button>
                 <button type="button" class="btn btn-danger" *ngIf="compactionProgress" (click)="stopStorageCompaction()">
@@ -1057,7 +1057,7 @@
           <span>Cancel</span>
         </button>
         <button type="button" class="btn btn-primary" [disabled]="backupBusy" (click)="submitPassphrase()">
-          <i class="ph" [ngClass]="backupBusy ? 'ph-spinner icon-spin' : 'ph-lock'"></i>
+          <i class="ph" [ngClass]="backupBusy ? 'ph-circle-notch icon-spin' : 'ph-lock'"></i>
           <span>{{ passphrasePrompt.mode === 'export' ? 'Export' : 'Import' }}</span>
         </button>
       </div>

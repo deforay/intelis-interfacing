@@ -22,6 +22,7 @@ $icons: (
   "chart-pie": "\e158",
   "check": "\e182",
   "check-circle": "\e184",
+  "circle-notch": "\eb44",
   "clock": "\e19a",
   "clock-counter-clockwise": "\e1a0",
   "code": "\e1bc",
@@ -47,11 +48,12 @@ $icons: (
   "microscope": "\ec7a",
   "paper-plane-tilt": "\e398",
   "plug": "\e946",
+  "plugs": "\eb56",
+  "plugs-connected": "\eb5a",
   "plus": "\e3d4",
   "plus-circle": "\e3d6",
   "share-fat": "\ed52",
   "shield-check": "\e40c",
-  "spinner": "\e66a",
   "stack": "\e466",
   "stop": "\e46c",
   "tray": "\e4aa",
@@ -78,7 +80,12 @@ $icons: (
 }
 
 .icon-spin {
-  animation: icon-spin 1s linear infinite;
+  animation: icon-spin 1.4s linear infinite;
+}
+
+/* The computer is set to show no animations. The text next to the icon says the same. */
+@media (prefers-reduced-motion: reduce) {
+  .icon-spin { animation: none; }
 }
 
 @keyframes icon-spin {

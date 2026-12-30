@@ -1079,8 +1079,10 @@ describe('DatabaseService recent results', () => {
       noResult: { 'HL7-9': 2 },
       waiting: { count: 1, oldest: '2026-01-01 23:59:59' }
     });
-    expect((await service.readResultActivity('2026-01', '2026-02', true, '2026-01-01')).groups.every((group: any) => group.date === '2026-01'))
-      .toBe(true);
+
+    const monthly = (await service.readResultActivity('2026-01', '2026-02', true, '2026-01-01')).groups;
+    expect([...new Set(monthly.map((group: any) => group.date))]).toEqual(['2026-01']);
+    expect(monthly.reduce((total: number, group: any) => total + group.count, 0)).toBe(7);
   });
 
   it('reads the newest result with its unit for the console', async () => {
