@@ -17,7 +17,8 @@ say `Server bound and listening on <address>:<port>` shortly after you press
 
 ## It connects, but no results arrive
 
-- Results only arrive **while the connection shows as connected**. Check the tab.
+- Results only arrive **while the connection shows as connected**. Look at the
+  status box on the console.
 - The analyzer usually has to be told where to send results, and often has a
   separate "transmit" or "host query" setting that has to be enabled.
 - Watch the log while you re-send a result from the analyzer. `Receiving....`
@@ -42,8 +43,8 @@ say `Server bound and listening on <address>:<port>` shortly after you press
 
 - The **Synced to LIS** column shows whether the LIS has each result. `Could
   not sync` means the LIS did not take the result. It does not mean the test
-  failed. Select those results and press **Re-sync Selected** to send
-  them again.
+  failed. If the tool uses a MySQL database, select those results and press
+  **Re-sync Selected** to send them again.
 - If every result shows `Not yet`, the LIS is not taking them: check the MySQL
   settings with **Test Connection**, or the LIS API configuration.
 - **Last synced to LIS** on the console tells you when it last worked,

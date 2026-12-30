@@ -46,8 +46,9 @@ bottom. It shows the messages of the instrument as they were received. Each HL7
 segment or ASTM record starts on its own line.
 
 - To read earlier lines, scroll up. The log then holds still, and new lines
-  still arrive below. Press **Jump to Latest** to follow the log again.
-- To find a line, choose a level or type in **Search logs**.
+  still arrive below. Press **Go to Latest** to follow the log again.
+- To find a line, choose a level or type in **Search logs**. If no line fits,
+  press **Show All Logs** to see every line again.
 - **Copy** copies the lines that are shown, the newest first.
 - **Clear View** empties the view. The log files do not change.
 

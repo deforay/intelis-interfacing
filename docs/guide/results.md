@@ -14,9 +14,21 @@ first:
 | **Synced to LIS** | `Yes` when the LIS has the result. `Not yet` while the result waits. `Could not sync` when the LIS did not take it. Hover over the value to see when the LIS answered. None of these values describes the test. |
 
 To find a result, search by instrument, sample ID or test type. When results came
-from more than one instrument, you can also choose the instrument. To send results
-to the LIS again, select them and press **Re-sync Selected**. To reload the list,
-press **Refresh**. A **Notes** column appears when a listed result has notes.
+from more than one instrument, you can also choose the instrument. To reload the
+list, press **Refresh**. A **Notes** column appears when a listed result has notes.
+
+To see only the results in one state, choose it in the list that shows
+**All results**:
+
+| Choice | Results that it shows |
+|--------|-----------------------|
+| **Synced to LIS** | The LIS has them. |
+| **Not Yet Synced** | They wait for the LIS. |
+| **Not Yet Synced for One Day** | They have waited for the LIS for more than one day. |
+| **Could Not Sync** | The LIS did not take them. |
+
+To send results to the LIS again, select them and press **Re-sync Selected**.
+This works only when the tool uses a MySQL database.
 
 The file icon at the end of a row, **Show original data**, shows the result's own
 records and the whole transmission they arrived in.

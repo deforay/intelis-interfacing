@@ -12,11 +12,13 @@ If you are installing for the first time, read in order:
 3. **[Console](console.md)**: connecting an instrument and watching its live
    log.
 4. **[Results](results.md)**: finding a result, and sending it to the LIS again.
-5. **[Raw data and recovery](raw-data.md)**: what the tool keeps of every
+5. **[Dashboard](dashboard.md)**: what needs attention, and how many results
+   arrive.
+6. **[Raw data and recovery](raw-data.md)**: what the tool keeps of every
    transmission, and how to recover results it once read wrongly.
-6. **[Backup and restore](backup-restore.md)**: keeping a copy of the
+7. **[Backup and restore](backup-restore.md)**: keeping a copy of the
    configuration, and moving it to another machine.
-7. **[Troubleshooting](troubleshooting.md)**: what the messages mean
+8. **[Troubleshooting](troubleshooting.md)**: what the messages mean
    and what to do about them.
 
 ## Quick reference
