@@ -184,7 +184,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         tone: 'wait',
         title: `The LIS does not have ${this.results(count)} from more than one day ago`,
         text: `The oldest arrived on ${this.date(oldest)}. Check that the LIS takes results from this tool.`,
-        button: 'Open Results', link: '/results', params: { sync: 'waiting' }
+        button: 'Open Results', link: '/results', params: { sync: 'overdue' }
       });
     }
     return problems;

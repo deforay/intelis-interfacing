@@ -31,7 +31,7 @@ number.
 | **Synced to LIS** | Results that the LIS has. |
 | **Not Yet Synced** | Results that wait for the LIS. |
 | **Could Not Sync** | Results that the LIS did not take. |
-| **Failed Runs** | Runs that the instrument reported as failed, invalid or error. They are also in **Received**. |
+| **Failed Runs** | Runs that the instrument reported as failed, invalid or error. They are also in **Received**. A result rule does not change this number. |
 
 **Last Result Received** and **Last Synced to LIS** always show the newest time,
 also when it is before the chosen period.
