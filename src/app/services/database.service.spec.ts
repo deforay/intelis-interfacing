@@ -1041,14 +1041,15 @@ describe('DatabaseService recent results', () => {
     await service.execSqlite(add, ['A', '1', '2026-01-02 10:00:00', '2026-01-02 09:00:00']);
     await service.execSqlite(add, ['B', '1', '2026-01-03 10:00:00', '2026-01-03 09:00:00']);
     await service.execSqlite(add, ['C', '2', '2026-01-04 10:00:00', '2026-01-04 09:00:00']);
-    await service.execSqlite(add, ['D', '0', null, '2026-01-01 09:00:00']);
+    await service.execSqlite(add, ['D', '0', null, '2026-01-05 09:00:00']);
+    await service.execSqlite(add, ['E', '0', null, '2026-01-01 09:00:00']);
 
     const counts = await service.countResultsByInstrument();
 
     expect(counts.map(item => item.name)).toEqual(['ASTM-1', 'ASTM-2', 'HL7-9']);
     // The newest row is last, although its time is earlier
     expect(counts[2]).toEqual({
-      name: 'HL7-9', received: 4, synced: 2, waiting: 1, notSynced: 1,
+      name: 'HL7-9', received: 5, synced: 2, waiting: 2, notSynced: 1,
       lastReceived: '2026-01-01 09:00:00', lastSynced: '2026-01-03 10:00:00'
     });
   });

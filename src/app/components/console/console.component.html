@@ -30,50 +30,45 @@
     <div class="status" [class]="'status ' + (current === 'stopped' ? 'off' : tone(current))">
       <i class="ph" [class]="'ph ' + icon(current)" [class.icon-spin]="current === 'starting'"></i>
       <div class="status-text" role="status">
-        <strong>{{ stateLabel(selected, current) }}</strong>
         @switch (current) {
           @case ('connected') {
+            <strong>Connected</strong>
             <span>Since {{ connectedSince(selected) }}</span>
           }
           @case ('waiting') {
-            <span>This computer is ready. Now connect from the instrument.</span>
-            @switch (addressKind(params.host)) {
-              @case ('any') {
-                <span>On the instrument, enter the IP address of this computer and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection.</span>
-              }
-              @case ('local') {
-                <span>Only programs on this computer can connect to <code>{{ params.host }}</code>, port <code>{{ params.port }}</code>. If the instrument is a separate machine, choose another IP address in Settings.</span>
-              }
-              @default {
-                <span>On the instrument, enter IP address <code>{{ params.host }}</code> and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection.</span>
-              }
+            <strong>Waiting for the instrument to connect</strong>
+            @if (addressKind(params.host) === 'local') {
+              <span>Only programs on this computer can connect to {{ params.host }}. For a separate instrument, change the address in Settings.</span>
+            } @else if (selected.lastDisconnectTime) {
+              <span>Last connection ended {{ disconnectedAt(selected) }}</span>
+            } @else {
+              <span>On the instrument, enter {{ addressKind(params.host) === 'any' ? 'the IP address of this computer' : 'IP address ' + params.host }} and port {{ params.port }}. Then turn on the LIS (host) connection.</span>
             }
           }
           @case ('failing') {
-            @if (isServer(selected)) {
+            @if (!isServer(selected)) {
+              <strong>The instrument does not answer</strong>
+              <span>Check that the instrument and its LIS (host) connection are on, or change the address in Settings.</span>
+            } @else {
               @switch (portProblem(selected)) {
                 @case ('address') {
-                  <span>This computer does not have the IP address <code>{{ params.host }}</code> now. Check the network cable or Wi-Fi. If this computer has a new IP address, choose it in Settings. Then enter it on the instrument.</span>
+                  <strong>This computer does not have the IP address {{ params.host }} now</strong>
+                  <span>Check the network cable or Wi-Fi, or change the address in Settings.</span>
                 }
                 @case ('used') {
-                  <span>Another program on this computer already uses port <code>{{ params.port }}</code>. Close the other program. Or choose another port in Settings, and enter it on the instrument.</span>
+                  <strong>Another program already uses port {{ params.port }}</strong>
+                  <span>Close the other program, or change the port in Settings and on the instrument.</span>
                 }
                 @default {
-                  <span>This computer cannot open port <code>{{ params.port }}</code>. Check the IP address and the port in Settings.</span>
+                  <strong>This computer cannot open port {{ params.port }}</strong>
+                  <span>Check the address and the port in Settings.</span>
                 }
               }
-              <span>The tool tries to open the port again automatically. Then the instrument can connect.</span>
-            } @else {
-              <span>The instrument does not answer at <code>{{ params.host }}:{{ params.port }}</code>. Check that the instrument is on, and that its LIS (host) connection is on. Check the IP address and the port in Settings.</span>
-              <span>The tool tries to connect again automatically.</span>
             }
           }
-          @case ('stopped') {
-            <span>The tool does not receive results from this instrument now.</span>
+          @default {
+            <strong>{{ stateLabel(selected, current) }}</strong>
           }
-        }
-        @if (current !== 'connected' && current !== 'receiving' && selected.lastDisconnectTime) {
-          <span class="last">Last connection ended {{ disconnectedAt(selected) }}</span>
         }
       </div>
       <div class="status-actions">

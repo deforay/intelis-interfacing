@@ -69,8 +69,8 @@ test.describe('Console', () => {
     test.setTimeout(90000);
     await start([instrument('HL7-1', PORT, 1)]);
     const lines = page.locator('app-console .lines');
-    await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument', { timeout: 15000 });
-    await expect(page.getByText('Now connect from the instrument.')).toBeVisible();
+    await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument to connect', { timeout: 15000 });
+    await expect(page.locator('.status')).toContainText('Only programs on this computer can connect');
     await expect(page.locator('.instruments')).toHaveCount(0);
 
     const wire = await connect();
@@ -110,8 +110,8 @@ test.describe('Console', () => {
 
     // Analyzers close the connection between runs. The tool still waits.
     wire.destroy();
-    await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument');
-    await expect(page.locator('.status')).toContainText('Last connection ended');
+    await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument to connect');
+    await expect(page.locator('.instruments')).toHaveCount(0);
 
     // Removing the instrument asks to be saved, then closes its port
     await open('Settings');
@@ -148,7 +148,7 @@ test.describe('Console', () => {
   test('says which address is missing, and keeps it in Settings', async () => {
     await start([instrument('HL7-1', PORT + 1, 1), { ...instrument('HL7-2', PORT, 2), analyzerMachineHost: '192.0.2.10' }]);
     await page.locator('.instruments button', { hasText: 'HL7-2' }).click();
-    await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now.');
+    await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now');
     await expect(page.getByRole('button', { name: 'Open Port Now' })).toBeVisible();
 
     // The button opens the fields of this instrument
@@ -168,7 +168,7 @@ test.describe('Console', () => {
     const other = net.createServer().listen(PORT, '127.0.0.1');
     try {
       await start([instrument('HL7-1', PORT, 1)]);
-      await expect(page.locator('.status')).toContainText(`Another program on this computer already uses port ${PORT}.`);
+      await expect(page.locator('.status')).toContainText(`Another program already uses port ${PORT}`);
     } finally {
       other.close();
     }
