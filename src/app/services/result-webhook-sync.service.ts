@@ -144,7 +144,10 @@ export class ResultWebhookSyncService implements OnDestroy {
     // Continue straight on while results are moving. A page that moves nothing
     // falls back to the retry delay, so a stuck result cannot cause a busy loop.
     if (page.hasMore && progressed) this.rerunRequested = true;
-    return everythingDelivered && this.refused.size === 0;
+    const noneRefused = this.refused.size === 0;
+    // At the end of the queue the next run starts from the beginning again
+    if (!page.hasMore) this.refused.clear();
+    return everythingDelivered && noneRefused;
   }
 
   /**

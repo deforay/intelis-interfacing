@@ -2219,6 +2219,10 @@ export class DatabaseService {
       updateQuery,
       [result.ingestion_id ?? null, result.order_id],
       (answer) => {
+        if (answer?.affectedRows === 0) {
+          subject.error(new Error('MySQL does not have this result yet.'));
+          return;
+        }
         console.log('Record re-synced successfully:', answer);
         subject.next(answer);
         subject.complete();
