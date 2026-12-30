@@ -8,6 +8,7 @@ import { HL7HelperService } from './hl7-helper.service';
 import { ASTMFrameToken, ASTMHelperService, ASTMProcessingResult } from './astm-helper.service';
 import { ElectronStoreService } from './electron-store.service';
 import { applyResultRules, effectiveResultRules, ResultRule } from '../../../shared/result-rules';
+import { receivedText } from '../../../shared/received-text';
 import { BehaviorSubject, Observable, Subject, Subscription } from 'rxjs';
 import { COMMUNICATION_PROTOCOL, LIMS_SYNC_STATUS } from '../constants/domain.constants';
 import { v4 as uuidv4 } from 'uuid';
@@ -719,6 +720,9 @@ export class InstrumentInterfaceService {
       // The transmission is the only copy of the order that could not be read
       return false;
     }
+    // A save that takes too long is reported as failed and can still succeed.
+    // With the same IDs, saving again cannot store a result twice.
+    sampleResults.forEach(sampleResult => { sampleResult.ingestion_id = uuidv4(); });
     const error = await this.saveTogether(this.ofInstrument(sampleResults, instrumentConnectionData), instrumentConnectionData, { transmissionId });
     const messageSaved = await rawSaved;
     if (!error) {
@@ -737,7 +741,7 @@ export class InstrumentInterfaceService {
   private receiveHL7(instrumentConnectionData: InstrumentConnectionStack, data: Buffer) {
     instrumentConnectionData.transmissionStatusSubject.next(true);
     this.utilitiesService.logger('info', 'Receiving HL7 data', instrumentConnectionData.instrumentId);
-    const receivedText = this.utilitiesService.hex2ascii(data.toString('hex'));
+    const receivedBytes = this.utilitiesService.hex2ascii(data.toString('hex'));
     const bufferKey = instrumentConnectionData.instrumentId;
 
     // ENQ, EOT and STX-framed frames are an instrument speaking ASTM; none of
@@ -746,8 +750,8 @@ export class InstrumentInterfaceService {
     // once the protocols agree. Only they are taken out, because TCP can
     // deliver them in the same read as a complete HL7 message, which is
     // still read as usual.
-    const hl7Text = this.withoutASTMTraffic(receivedText);
-    if (hl7Text !== receivedText) {
+    const hl7Text = this.withoutASTMTraffic(receivedBytes);
+    if (hl7Text !== receivedBytes) {
       this.reportProtocolMismatch(
         instrumentConnectionData,
         'protocol_mismatch_astm_on_hl7',
@@ -774,7 +778,7 @@ export class InstrumentInterfaceService {
       return;
     }
 
-    this.utilitiesService.logger('info', hl7Text, instrumentConnectionData.instrumentId);
+    this.utilitiesService.logger('info', receivedText(hl7Text), instrumentConnectionData.instrumentId);
 
     // MLLP wraps each message as <VT>...<FS><CR>. One chunk may hold several
     // messages, or the tail of one, so take every complete block and keep
@@ -811,7 +815,7 @@ export class InstrumentInterfaceService {
     instrumentConnectionData.transmissionStatusSubject.next(false);
     this.utilitiesService.logger('info', 'Received File Separator Character. Ready to process HL7 data', instrumentConnectionData.instrumentId);
 
-    for (const message of messages) {
+    for (const message of messages.map(receivedText)) {
       const transmissionId = uuidv4();
       const rawData: RawMachineData = {
         data: message,
@@ -982,7 +986,7 @@ export class InstrumentInterfaceService {
 
     // Then process the data based on protocol
     if (instrumentConnectionData.connectionProtocol === COMMUNICATION_PROTOCOL.HL7) {
-      this.receiveHL7(instrumentConnectionData, data);
+      this.receiveHL7({ ...instrumentConnectionData }, data);
     } else if (instrumentConnectionData.connectionProtocol === COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM) {
       this.receiveASTM(COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM, { ...instrumentConnectionData }, data);
     } else if (instrumentConnectionData.connectionProtocol === COMMUNICATION_PROTOCOL.ASTM_CHECKSUM) {
@@ -1127,6 +1131,12 @@ export class InstrumentInterfaceService {
             resolve(true);
           },
           (err) => {
+            if (/UNIQUE constraint failed: orders\.ingestion_id/.test(err?.message ?? '')) {
+              // The earlier save of this same result succeeded after all
+              this.reportSaved(data, sampleResult, instrumentConnectionData, options);
+              resolve(true);
+              return;
+            }
             this.reportNotSaved(err, sampleResult, instrumentConnectionData);
             resolve(false);
           }

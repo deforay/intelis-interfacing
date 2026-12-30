@@ -230,6 +230,14 @@ export class HL7HelperService {
     }
     const v = raw.toLowerCase();
 
+    if (resultStatusType === 'ERROR' && ['not detected', 'target not detected'].includes(v)) {
+      // The run failed, so its text must not reach the LIS as a negative result.
+      const flag = this.isRocheErrorFlag((singleObx.get('OBX.8.1')?.toString() ?? '').trim().toUpperCase())
+        ? this.extractObx8Outcome(singleObx)
+        : '';
+      return { results: 'Failed', test_unit: '', notes: flag ? `${flag} (${raw})` : raw };
+    }
+
     // Preserve literal textual outcomes
     if (['invalid', 'failed', 'not detected', 'target not detected'].includes(v)) {
       return { results: raw, test_unit: '', notes: '' };
@@ -486,8 +494,11 @@ export class HL7HelperService {
 
     // Specimens listed one after another with every result behind the last
     // of them do not own the segments that follow them: read as a whole.
-    const hasResults = (group: string[]) => group.some(segment => segment.startsWith('OBX|'));
-    if (groups.slice(0, -1).every(group => !hasResults(group))) {
+    // A specimen with its own order, or fewer results than specimens, is not
+    // such a list: a specimen has no result, and must not get another's.
+    const count = (group: string[], type: string) => group.filter(segment => segment.startsWith(type)).length;
+    const listed = groups.slice(0, -1).every(group => count(group, 'OBX|') === 0 && count(group, 'OBR|') === 0);
+    if (listed && count(groups.at(-1), 'OBX|') >= groups.length) {
       return wholeMessage();
     }
 
