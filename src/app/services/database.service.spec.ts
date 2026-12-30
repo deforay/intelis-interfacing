@@ -1083,6 +1083,8 @@ describe('DatabaseService recent results', () => {
     const monthly = (await service.readResultActivity('2026-01', '2026-02', true, '2026-01-01')).groups;
     expect([...new Set(monthly.map((group: any) => group.date))]).toEqual(['2026-01']);
     expect(monthly.reduce((total: number, group: any) => total + group.count, 0)).toBe(7);
+    // Two days become one group
+    expect(monthly.filter((group: any) => group.test === 'HIVVL' && group.status === 'waiting').map((group: any) => group.count)).toEqual([2]);
   });
 
   it('reads the newest result with its unit for the console', async () => {
