@@ -1,5 +1,6 @@
 import { AfterViewInit, ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { SelectionModel } from '@angular/cdk/collections';
+import { ActivatedRoute } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -10,6 +11,7 @@ import { debounceTime } from 'rxjs/operators';
 import { resultStatusDisplay, ResultStatusDisplay } from '../../../../shared/result-status';
 import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
+import { SyncFilter } from '../../services/database.service';
 import { InstrumentInterfaceService } from '../../services/instrument-interface.service';
 import { UtilitiesService } from '../../services/utilities.service';
 import { TransmissionDialogComponent } from '../transmission-dialog/transmission-dialog.component';
@@ -37,6 +39,13 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
   /** The instrument whose results are shown, or '' for all. */
   instrument = '';
   instrumentNames: string[] = [];
+  sync: SyncFilter = '';
+  readonly syncFilters: { value: SyncFilter; label: string }[] = [
+    { value: '', label: 'All results' },
+    { value: 'synced', label: 'Synced to LIS' },
+    { value: 'waiting', label: 'Not Yet Synced' },
+    { value: 'notSynced', label: 'Could Not Sync' }
+  ];
   loaded = false;
 
   readonly dataSource = new MatTableDataSource<any>();
@@ -55,10 +64,15 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly instrumentInterface: InstrumentInterfaceService,
     private readonly dialog: MatDialog,
     private readonly snackBar: MatSnackBar,
-    private readonly cdRef: ChangeDetectorRef
+    private readonly cdRef: ChangeDetectorRef,
+    private readonly route: ActivatedRoute
   ) { }
 
   ngOnInit(): void {
+    // The Dashboard links to the results that need attention: ?sync=notSynced
+    const linked = this.route.snapshot.queryParamMap.get('sync');
+    this.sync = this.syncFilters.find(item => item.value === linked)?.value ?? '';
+
     // Received On sorts by row ID, the order results arrived. The stored time
     // has no zone, so it can run backwards across a time zone change.
     const sortValue = this.dataSource.sortingDataAccessor;
@@ -68,7 +82,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.subscriptions.add(this.reload.pipe(switchMap(() => {
       // One letter matches nearly everything, so it does not search yet
       const search = this.searchText.trim();
-      return this.utilitiesService.fetchRecentResults(search.length > 1 ? search : '', this.instrument).pipe(
+      return this.utilitiesService.fetchRecentResults(search.length > 1 ? search : '', this.instrument, this.sync).pipe(
         catchError(error => {
           console.error('Could not read the results:', error);
           return EMPTY;

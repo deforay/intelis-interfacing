@@ -9,6 +9,11 @@
       }
     </select>
   }
+  <select class="ui-field" [(ngModel)]="sync" (ngModelChange)="load()" aria-label="Show results by LIS sync">
+    @for (item of syncFilters; track item.value) {
+      <option [value]="item.value">{{ item.label }}</option>
+    }
+  </select>
   <input class="ui-field search" type="search" [ngModel]="searchText" (ngModelChange)="search($event)"
     placeholder="Search Sample ID, test type or instrument" aria-label="Search results">
   <button type="button" class="ui-btn" (click)="refresh()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>

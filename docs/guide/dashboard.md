@@ -13,6 +13,8 @@ where you can correct it.
 | **MySQL is not connected** | New results are saved on this computer. The tool copies them to MySQL when it is connected again. |
 | **Could not sync to the LIS** | The LIS did not take these results. The test results are unchanged. |
 | **The LIS does not have results from more than one day ago** | These results are saved on this computer, and the LIS has not taken them. |
+| **InteLIS does not accept this connection** | Access was removed in InteLIS. Connect to InteLIS again in Settings. |
+| **The connection to InteLIS has a problem** | The last try to reach InteLIS did not work. The tool tries again automatically. |
 | **No LIS connection is set up** | Results are saved on this computer only. |
 
 These messages count all results on this computer, not only the chosen period.

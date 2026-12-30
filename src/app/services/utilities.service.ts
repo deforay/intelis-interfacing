@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { DatabaseService } from './database.service';
+import { DatabaseService, SyncFilter } from './database.service';
 import { Observable } from 'rxjs';
 import { ElectronService } from '../core/services';
 import { LoggingService, LogOptions } from './logging.service';
@@ -227,9 +227,9 @@ export class UtilitiesService {
   }
 
 
-  fetchRecentResults(searchParam?: string, instrument?: string): Observable<any[]> {
+  fetchRecentResults(searchParam?: string, instrument?: string, sync?: SyncFilter): Observable<any[]> {
     const trimmedSearchParam = (searchParam || '').trim();
-    return this.dbService.fetchRecentResults(trimmedSearchParam, instrument);
+    return this.dbService.fetchRecentResults(trimmedSearchParam, instrument, sync);
   }
 
   listResultInstruments(): Promise<string[]> {

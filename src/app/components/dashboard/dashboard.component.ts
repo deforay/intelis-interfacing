@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnIni
 import { EMPTY, from, merge, Subject, Subscription } from 'rxjs';
 import { catchError, concatMap, startWith, throttleTime } from 'rxjs/operators';
 import { formatDisplayDateTime } from '../../../../shared/date-display';
-import { getIntelisResultDeliveryLimits } from '../../../../shared/intelis-connection';
+import { getIntelisResultDeliveryLimits, IntelisConnectionHealth } from '../../../../shared/intelis-connection';
 import { formatInTimeZone } from '../../../../shared/time-zone';
 import { BackgroundSyncService, MysqlState } from '../../services/background-sync.service';
 import { ConnectionManagerService, connectionLabel, connectionTone, ConnectionState } from '../../services/connection-manager.service';
@@ -73,6 +73,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly label = connectionLabel;
   private mysql: MysqlState = 'off';
   private intelisTakesResults = false;
+  private intelisHealth: IntelisConnectionHealth | null = null;
   private instruments: any[] = [];
   private counts: ResultCounts[] = [];
   private activity: ResultActivity = { groups: [], noResult: {}, waiting: { count: 0, oldest: null } };
@@ -149,6 +150,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
         button: 'Open Settings', link: '/settings', params: { section: 'database' }
       });
     }
+    if (this.intelisHealth === 'revoked' || this.intelisHealth === 'attention') {
+      const revoked = this.intelisHealth === 'revoked';
+      problems.push({
+        tone: 'bad',
+        title: revoked ? 'InteLIS does not accept this connection' : 'The connection to InteLIS has a problem',
+        text: revoked
+          ? 'Results are saved on this computer. Connect to InteLIS again in Settings.'
+          : 'Results are saved on this computer. The tool sends them when InteLIS answers again.',
+        button: 'Open Settings', link: '/settings', params: { section: 'lisapi' }
+      });
+    }
     if (this.counted !== 'yes') return problems;
     const notSynced = this.counts.reduce((total, item) => total + item.notSynced, 0);
     if (notSynced > 0) {
@@ -156,7 +168,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         tone: 'bad',
         title: `${this.results(notSynced)} could not sync to the LIS`,
         text: 'On the Results page, select them and press Re-sync Selected.',
-        button: 'Open Results', link: '/results'
+        button: 'Open Results', link: '/results', params: { sync: 'notSynced' }
       });
     }
     const { count, oldest } = this.activity.waiting;
@@ -172,7 +184,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         tone: 'wait',
         title: `The LIS does not have ${this.results(count)} from more than one day ago`,
         text: `The oldest arrived on ${this.date(oldest)}. Check that the LIS takes results from this tool.`,
-        button: 'Open Results', link: '/results'
+        button: 'Open Results', link: '/results', params: { sync: 'waiting' }
       });
     }
     return problems;
@@ -224,6 +236,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private async count(): Promise<void> {
     const connection = await this.intelis.load();
     this.intelisTakesResults = getIntelisResultDeliveryLimits(connection.data?.connection) !== null;
+    this.intelisHealth = connection.data?.configured ? connection.data.health ?? null : null;
     const period = this.chosen;
     const dates = this.dates(period);
     const perMonth = period === '12 months';
@@ -290,8 +303,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       received: total('received'), synced: total('synced'), waiting: total('waiting'),
       notSynced: total('notSynced'), noResult: total('noResult')
     };
-    this.lastReceived = this.rows.reduce<string | null>((latest, { lastReceived }) =>
-      lastReceived && (!latest || lastReceived > latest) ? lastReceived : latest, null);
+    this.lastReceived = this.counts.reduce<ResultCounts | null>((latest, item) =>
+      latest && latest.newestId > item.newestId ? latest : item, null)?.lastReceived ?? null;
     this.cdRef.detectChanges();
   }
 }

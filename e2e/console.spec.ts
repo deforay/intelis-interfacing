@@ -90,6 +90,10 @@ test.describe('Console', () => {
     await expect(page.locator('app-results mat-row').first()).toContainText('AWAY-2');
     await page.getByPlaceholder('Search Sample ID, test type or instrument').fill('FIRST-30');
     await expect(page.locator('app-results mat-row')).toHaveCount(1);
+    await page.getByLabel('Show results by LIS sync').selectOption('Could Not Sync');
+    await expect(page.locator('app-results mat-row')).toHaveCount(0);
+    await page.getByLabel('Show results by LIS sync').selectOption('Not Yet Synced');
+    await expect(page.locator('app-results mat-row')).toHaveCount(1);
     await open('Dashboard');
     await expect(page.locator('app-dashboard .received')).toHaveText('32');
     await expect(page.locator('app-dashboard .bars li')).toHaveCount(30);
@@ -161,7 +165,11 @@ test.describe('Console', () => {
     await expect(page.getByRole('button', { name: 'Trying…' })).toBeDisabled();
     await expect(page.locator('.last-try')).toHaveText(/^Last try at \d\d:\d\d:\d\d\. It did not work\.$/, { timeout: 15000 });
     const failedAt = /\d\d:\d\d:\d\d/.exec(await page.locator('.last-try').textContent())[0];
-    expect(failedAt > pressedAt).toBe(true);
+    // Seconds between two times of day, also across midnight
+    const seconds = (time: string) => time.split(':').reduce((total, part) => total * 60 + Number(part), 0);
+    const waited = (seconds(failedAt) - seconds(pressedAt) + 86_400) % 86_400;
+    expect(waited).toBeGreaterThan(0);
+    expect(waited).toBeLessThan(20);
     await expect(page.getByRole('button', { name: 'Try Again Now' })).toBeEnabled();
 
     // The Dashboard names the problem, and opens this instrument in the console

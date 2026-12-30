@@ -1035,6 +1035,20 @@ describe('DatabaseService recent results', () => {
     expect(await service.listResultInstruments()).toEqual(['ASTM-1', 'ASTM-2']);
   });
 
+  it('shows only the results that are synced, that wait, or that could not sync', async () => {
+    const service = createService();
+    const add = `INSERT INTO orders (order_id, machine_used, lims_sync_status) VALUES (?, 'HL7-9', ?)`;
+    await service.execSqlite(add, ['TAKEN', '1']);
+    await service.execSqlite(add, ['REFUSED', '2']);
+    const samples = async (sync: string) =>
+      (await firstValueFrom<any[]>(service.fetchRecentResults('', '', sync))).map(row => row.order_id);
+
+    expect(await samples('synced')).toEqual(['TAKEN']);
+    expect(await samples('notSynced')).toEqual(['REFUSED']);
+    // The two results of the setup have no status yet
+    expect(await samples('waiting')).toEqual(['SAMPLE-002', 'SAMPLE-001']);
+  });
+
   it('counts the results of each instrument by what the LIS did with them', async () => {
     const service = createService();
     const add = `INSERT INTO orders (order_id, machine_used, lims_sync_status, lims_sync_date_time, added_on) VALUES (?, 'HL7-9', ?, ?, ?)`;
@@ -1050,7 +1064,7 @@ describe('DatabaseService recent results', () => {
     // The newest row is last, although its time is earlier
     expect(counts[2]).toEqual({
       name: 'HL7-9', received: 5, synced: 2, waiting: 2, notSynced: 1,
-      lastReceived: '2026-01-01 09:00:00', lastSynced: '2026-01-03 10:00:00'
+      lastReceived: '2026-01-01 09:00:00', lastSynced: '2026-01-03 10:00:00', newestId: 7
     });
   });
 
