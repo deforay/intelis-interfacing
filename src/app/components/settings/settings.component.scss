@@ -3,429 +3,265 @@
 /* settings.component.scss */
 
 // Color variables
-$primary-color: #1976d2;
-$secondary-color: #6c757d;
-$success-color: #4caf50;
-$danger-color: #f44336;
-$warning-color: #ff9800;
-$dark-color: #263238;
-$light-color: #f8f9fa;
-$border-color: #e0e0e0;
+$primary-color: #1666b8;
+$success-color: #1d7a46;
+$danger-color: #b3261e;
+$warning-color: #c98a10;
+$dark-color: #1b2a33;
+$light-color: #f1f5f7;
+$border-color: #d9e0e4;
 $hover-color: #f5f5f5;
-$text-color: #455a64;
-$text-light: #78909c;
-$status-connected: #43a047;
-$status-disconnected: #e53935;
-$background-color: #f9fafb;
+$text-color: #1b2a33;
+$text-light: #51626d;
 
 // Base container
-.app-container {
-  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
-  color: $text-color;
-  background-color: $background-color;
-  padding: 1.5rem;
-  max-width: 1400px;
-  margin: 0 auto;
-  min-height: 100%;
-}
-
 // Header
-.app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid $border-color;
+// The menu and the save bar stay. Only the section scrolls.
+.settings-page {
+  height: 100%;
 
-  .page-title {
-    h1 {
-      margin: 0;
-      font-size: 2rem;
-      font-weight: 600;
-      color: $dark-color;
-    }
-
-    .subtitle {
-      margin: 0.25rem 0 0;
-      color: $text-light;
-      font-size: 0.875rem;
-    }
-  }
-
-  .header-actions {
+  > form {
     display: flex;
-    gap: 0.75rem;
+    height: 100%;
   }
-}
-
-// Button styles
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 0.375rem;
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  gap: 0.5rem;
-  background-color: white;
-  color: $text-color;
-
-  &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  }
-
-  &:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba($primary-color, 0.25);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    transform: none;
-  }
-
-  i {
-    font-size: 0.875rem;
-  }
-
-  &.btn-primary {
-    background-color: $primary-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($primary-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-secondary {
-    background-color: $secondary-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($secondary-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-success {
-    background-color: $success-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($success-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-danger {
-    background-color: $danger-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($danger-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-outline-primary {
-    background-color: transparent;
-    color: $primary-color;
-    border: 1px solid $primary-color;
-
-    &:hover:not(:disabled) {
-      background-color: rgba($primary-color, 0.05);
-    }
-  }
-
-  &.btn-outline-secondary {
-    background-color: transparent;
-    color: $secondary-color;
-    border: 1px solid $secondary-color;
-
-    &:hover:not(:disabled) {
-      background-color: rgba($secondary-color, 0.05);
-    }
-  }
-
-  &.btn-outline-success {
-    background-color: transparent;
-    color: $success-color;
-    border: 1px solid $success-color;
-
-    &:hover:not(:disabled) {
-      background-color: rgba($success-color, 0.05);
-    }
-  }
-
-  &.btn-sm {
-    padding: 0.375rem 0.75rem;
-    font-size: 0.8125rem;
-  }
-
-  &.btn-icon {
-    padding: 0.5rem;
-    min-width: auto;
-  }
-}
-
-// Status overview
-.status-overview {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-}
-
-.status-card {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  flex: 1;
-  min-width: 200px;
-
-  .status-indicator {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    flex-shrink: 0;
-
-    &.connected {
-      background-color: $status-connected;
-      box-shadow: 0 0 0 3px rgba($status-connected, 0.2);
-    }
-
-    &.disconnected {
-      background-color: $status-disconnected;
-      box-shadow: 0 0 0 3px rgba($status-disconnected, 0.2);
-    }
-  }
-
-  .status-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-
-    .instrument-name {
-      font-weight: 600;
-      font-size: 0.875rem;
-      color: $dark-color;
-    }
-
-    .status-text {
-      font-size: 0.75rem;
-
-      &.connected-text {
-        color: $status-connected;
-      }
-
-      &.disconnected-text {
-        color: $status-disconnected;
-      }
-    }
-  }
-}
-
-// Sidebar layout
-.settings-layout {
-  display: flex;
-  gap: 1.5rem;
-  min-height: 60vh;
 }
 
 .settings-sidebar {
-  width: 220px;
-  flex-shrink: 0;
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  padding: 0.5rem 0;
-  align-self: flex-start;
-  position: sticky;
-  top: 1.5rem;
+  flex: none;
+  width: 16rem;
+  padding: 0.9rem 0.6rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
 
-  .sidebar-toggle {
-    display: none;
-    width: 100%;
-    padding: 0.75rem 1.25rem;
-    background: none;
-    border: none;
-    text-align: left;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: $text-color;
-    cursor: pointer;
-    gap: 0.5rem;
-    align-items: center;
+  h1 {
+    margin: 0 0.6rem 0.5rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-weight: 600;
   }
 
-  .sidebar-nav {
-    list-style: none;
-    padding: 0;
+  ul {
     margin: 0;
-
-    li button {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      width: 100%;
-      padding: 0.75rem 1.5rem;
-      cursor: pointer;
-      color: $text-color;
-      background: none;
-      font: inherit;
-      font-size: 0.875rem;
-      font-weight: 500;
-      text-align: left;
-      border: none;
-      border-left: 3px solid transparent;
-      transition: all 0.2s ease;
-
-      &:hover {
-        background-color: $hover-color;
-        color: $primary-color;
-      }
-
-      &.active {
-        background-color: rgba($primary-color, 0.05);
-        color: $primary-color;
-        border-left-color: $primary-color;
-        font-weight: 600;
-      }
-
-      i {
-        width: 1.25rem;
-        text-align: center;
-        font-size: 0.875rem;
-      }
-
-      .setup-indicator {
-        margin-left: auto;
-        font-size: 0.75rem;
-
-        &.not-configured {
-          color: $warning-color;
-        }
-
-        &.configured {
-          color: $success-color;
-        }
-      }
-    }
+    padding: 0;
+    list-style: none;
   }
 
-  .sidebar-version {
-    padding: 1rem 1.5rem 0.5rem;
-    border-top: 1px solid $border-color;
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: $text-light;
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.55rem 0.6rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: inherit;
+    text-align: left;
+
+    &:hover { background: var(--surface-soft); }
+    &.active { background: var(--action-soft); font-weight: 600; }
   }
+
+  .note {
+    margin-left: auto;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-weight: 400;
+  }
+}
+
+.settings-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
 }
 
 .settings-content {
   flex: 1;
-  min-width: 0;
+  min-height: 0;
+  padding: 0.9rem 1.5rem;
+  overflow-y: auto;
+
+  // A line of text or a field across a wide screen is hard to read
+  > div { max-width: 60rem; }
+  &.wide > div { max-width: none; }
 }
 
-// Settings grid (legacy, kept for compatibility)
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
-  gap: 1.5rem;
-  margin-bottom: 2rem;
+.save-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: var(--text-small);
 }
 
-// Configuration cards
-.config-card {
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
-  transition: all 0.3s ease;
+// Sections follow each other on one surface, with a line between them.
+.config-card + .config-card,
+.config-card + form,
+form + .config-card {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
 
-  &:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-  }
+.config-card .card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.1rem;
+  margin-bottom: 1rem;
 
-  .card-header {
-    padding: 1.5rem;
-    background: linear-gradient(135deg, color.adjust($primary-color, $lightness: 47%), color.adjust($primary-color, $lightness: 45%));
-    border-bottom: 1px solid $border-color;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+  i { display: none; }
+  .btn i, button i { display: inline-block; }
 
-    .header-content {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-
-      i {
-        font-size: 1.25rem;
-        color: $primary-color;
-      }
-
-      h2 {
-        margin: 0;
-        font-size: 1.125rem;
-        font-weight: 600;
-        color: $dark-color;
-      }
-    }
-
-    .optional-badge {
-      padding: 0.25rem 0.75rem;
-      background: rgba($text-light, 0.1);
-      color: $text-light;
-      border-radius: 1rem;
-      font-size: 0.75rem;
-      font-weight: 500;
-    }
-  }
-
-  .card-body {
-    padding: 1.5rem;
+  h2 {
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: 600;
   }
 }
 
-// Form styles
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.1rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text);
+  font-weight: 500;
+
+  &:hover:not(:disabled) { background: var(--surface-soft); color: var(--ink); }
+  &:disabled { opacity: 0.5; }
+
+  &.btn-primary {
+    border-color: var(--action);
+    background: var(--action);
+    color: #ffffff;
+
+    &:hover:not(:disabled) { background: #12549a; color: #ffffff; }
+  }
+
+  &.btn-danger,
+  &.btn-outline-danger { color: var(--bad); }
+  &.btn-sm { min-height: 1.9rem; padding: 0 0.65rem; }
+}
+
 .form-group {
   position: relative;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 
-  label {
+  label:not(.checkbox-label) {
     display: block;
-    margin-bottom: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: $text-color;
-  }
-
-  &.half-width {
-    flex: 1;
-  }
-
-  .help-text {
-    display: block;
-    margin-top: 0.25rem;
-    font-size: 0.75rem;
-    color: $text-light;
-  }
-
-  &:has(.input-icon) .form-control {
-    padding-left: 2.5rem;
+    margin-bottom: 0.3rem;
+    font-weight: 600;
   }
 }
 
+.help-text {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.form-control {
+  width: 100%;
+  height: 2.25rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: var(--text);
+
+  &:focus {
+    border-color: var(--action);
+    outline: 2px solid var(--action-soft);
+    box-shadow: none;
+  }
+
+  &.ng-invalid.ng-touched { border-color: var(--bad); }
+}
+
+textarea.form-control {
+  height: auto;
+  padding-block: 0.5rem;
+}
+
+.instrument {
+  border-top: 1px solid var(--line);
+
+  &:last-child { border-bottom: 1px solid var(--line); }
+}
+
+.instrument-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+
+  &:hover { background: var(--surface-soft); }
+
+  .name {
+    flex: 0 0 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+  }
+
+  .summary {
+    flex: 1;
+    min-width: 0;
+    color: var(--ink-soft);
+  }
+
+  .open-label { color: var(--action); }
+  .to-check { color: var(--bad); font-weight: 600; }
+}
+
+.instrument-body {
+  padding: 0.6rem 0.5rem 1.25rem 1.9rem;
+
+  h3 {
+    margin: 0;
+    font-size: var(--text);
+    font-weight: 600;
+  }
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 1.25rem;
+
+  @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.remove-instrument { margin-top: 1.25rem; }
+
+// Status overview
+// Sidebar layout
+// Settings grid (legacy, kept for compatibility)
+// Configuration cards
+// Form styles
 // Short fields two to a row; a field with a long value spans the row.
 .form-grid-2 {
   display: grid;
@@ -444,53 +280,12 @@ $background-color: #f9fafb;
 
 .form-row {
   display: flex;
-  gap: 1rem;
+  gap: 1.25rem;
+
+  > * { flex: 1 1 0; min-width: 0; }
 
   @media (max-width: 768px) {
     flex-direction: column;
-  }
-}
-
-.form-control {
-  width: 100%;
-  padding: 0.625rem 0.875rem;
-  font-size: 0.875rem;
-  color: $text-color;
-  background-color: white;
-  border: 1px solid $border-color;
-  border-radius: 0.375rem;
-  transition: all 0.2s ease;
-
-  &:focus {
-    outline: none;
-    border-color: $primary-color;
-    box-shadow: 0 0 0 3px rgba($primary-color, 0.1);
-  }
-
-  &.readonly {
-    background-color: $light-color;
-    cursor: not-allowed;
-  }
-
-  &::placeholder {
-    color: color.adjust($text-light, $lightness: 15%);
-  }
-
-  // Validation states
-  &.ng-invalid.ng-touched {
-    border-color: $danger-color;
-
-    &:focus {
-      box-shadow: 0 0 0 3px rgba($danger-color, 0.1);
-    }
-  }
-
-  &.ng-valid.ng-touched {
-    border-color: $success-color;
-
-    &:focus {
-      box-shadow: 0 0 0 3px rgba($success-color, 0.1);
-    }
   }
 }
 
@@ -521,9 +316,8 @@ select.form-control {
   .btn {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
-    border: 1px solid $border-color;
     border-left: none;
-    padding: 0.625rem 0.875rem;
+    height: 2.25rem;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -583,314 +377,42 @@ select.form-control {
   color: #a35c00;
 }
 
-.form-actions {
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid $border-color;
-}
-
 // Instruments section
-.instruments-section {
-  background: white;
-  border-radius: 0.5rem;
-  padding: 2rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  margin-bottom: 2rem;
-
-  .section-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 2rem;
-
-    .header-content {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-
-      i {
-        font-size: 1.25rem;
-        color: $primary-color;
-      }
-
-      h2 {
-        margin: 0;
-        font-size: 1.25rem;
-        font-weight: 600;
-        color: $dark-color;
-      }
-    }
-  }
-}
-
 // Empty state
-.empty-state {
-  text-align: center;
-  padding: 4rem 2rem;
-
-  /* only the top illustration icon */
-  >i,
-  .empty-illustration {
-    display: inline-block;
-    font-size: 4rem;
-    color: color.adjust($text-light, $lightness: 20%);
-    margin-bottom: 1.5rem;
-    line-height: 1;
-    /* avoids vertical stretch on some browsers */
-  }
-
-  h3 {
-    margin: 0 0 0.5rem;
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: $text-color;
-  }
-
-  p {
-    margin: 0 0 1.5rem;
-    color: $text-light;
-  }
-}
-
-
 // Instruments grid
-.instruments-grid {
-  display: grid;
-  gap: 1.5rem;
-}
-
 // Instrument card
-.instrument-card {
-  animation: fadeIn 0.3s ease;
-  background: $background-color;
-  border: 1px solid $border-color;
-  border-radius: 0.5rem;
-  overflow: hidden;
-  transition: all 0.3s ease;
-
-  &:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    transform: translateY(-1px);
-  }
-
-  .instrument-header {
-    padding: 1rem 1.5rem;
-    background: white;
-    border-bottom: 1px solid $border-color;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-
-    .instrument-title {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-
-      .instrument-number {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 2rem;
-        height: 2rem;
-        background: $primary-color;
-        color: white;
-        border-radius: 50%;
-        font-size: 0.875rem;
-        font-weight: 600;
-      }
-
-      h3 {
-        margin: 0;
-        font-size: 1.125rem;
-        font-weight: 600;
-        color: $dark-color;
-      }
-    }
-  }
-
-  // One section under another, each a row of fields across the card.
-  .instrument-body {
-    padding: 1.5rem;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.75rem;
-
-    .field-row {
-      display: grid;
-      column-gap: 1.25rem;
-      align-items: start;
-
-      &.instrument-fields {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(8rem, 1fr);
-      }
-
-      &.connection-fields {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(7rem, 1fr);
-      }
-
-      @media (max-width: 1100px) {
-        &.instrument-fields,
-        &.connection-fields {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-      }
-
-      @media (max-width: 768px) {
-        &.instrument-fields,
-        &.connection-fields {
-          grid-template-columns: 1fr;
-        }
-      }
-    }
-
-    .form-section {
-      h4 {
-        margin: 0 0 1rem;
-        font-size: 0.875rem;
-        font-weight: 600;
-        color: $text-color;
-        text-transform: uppercase;
-        letter-spacing: 0.025em;
-      }
-    }
-  }
-}
-
 // Add instrument footer
-.add-instrument-footer {
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 1px solid $border-color;
-  text-align: center;
-}
-
 // Form footer
-.form-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 1px solid $border-color;
-
-  @media (max-width: 768px) {
-    flex-direction: column-reverse;
-
-    .btn {
-      width: 100%;
-    }
-  }
-}
-
 // LIS API section
-.lis-choice-panel {
-  padding: 2rem;
-  border: 1px solid $border-color;
-  border-radius: 0.75rem;
-  background: white;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
-
 .lis-choice-heading {
-  max-width: 720px;
-  margin-bottom: 1.5rem;
-
-  .eyebrow {
-    color: $primary-color;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
   h2 {
-    margin: 0.35rem 0 0.5rem;
-    color: $dark-color;
-    font-size: 1.5rem;
-  }
-
-  p {
     margin: 0;
-    color: $text-light;
-    line-height: 1.5;
+    font-size: var(--text-title);
+    font-weight: 600;
   }
-}
 
-.lis-choice-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  p { color: var(--ink-soft); }
 }
 
 .lis-choice-card {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 1rem;
-  min-height: 170px;
-  padding: 1.25rem;
-  border: 2px solid $border-color;
-  border-radius: 0.65rem;
-  background: white;
-  color: $text-color;
-  cursor: pointer;
+  width: 100%;
+  padding: 0.8rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
   text-align: left;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 
-  &:hover,
-  &:focus-visible {
-    border-color: $primary-color;
-    box-shadow: 0 6px 18px rgba($primary-color, 0.12);
-    outline: none;
-    transform: translateY(-2px);
-  }
+  &:last-child { border-bottom: 1px solid var(--line); }
+  &:hover { background: var(--surface-soft); }
 
-  &.recommended {
-    border-color: rgba($primary-color, 0.45);
-    background: linear-gradient(145deg, rgba($primary-color, 0.055), white 65%);
-  }
-
-  .choice-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 42px;
-    height: 42px;
-    flex: 0 0 42px;
-    border-radius: 50%;
-    background: rgba($primary-color, 0.1);
-    color: $primary-color;
-  }
-
-  .choice-content {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 0.55rem;
-  }
-
-  .choice-title {
-    color: $dark-color;
-    font-size: 1rem;
-    font-weight: 700;
-  }
-
-  .choice-description {
-    color: $text-light;
-    font-size: 0.85rem;
-    line-height: 1.5;
-  }
-
-  .choice-requirement {
-    margin-top: auto;
-    color: $primary-color;
-    font-size: 0.78rem;
-    font-weight: 600;
-  }
-
-  .choice-arrow {
-    align-self: center;
-    color: $text-light;
-  }
+  .choice-content { flex: 1; }
+  .choice-title { display: block; font-weight: 600; }
+  .choice-description { color: var(--ink-soft); }
+  .choice-arrow { color: var(--action); }
 }
 
 .choice-help {
@@ -898,10 +420,7 @@ select.form-control {
   gap: 0.6rem;
   align-items: flex-start;
   margin-top: 1.25rem;
-  padding: 0.9rem 1rem;
-  border-radius: 0.4rem;
-  background: $light-color;
-  color: $text-light;
+    color: $text-light;
   font-size: 0.82rem;
   line-height: 1.45;
 
@@ -942,31 +461,6 @@ select.form-control {
   line-height: 1.5;
 }
 
-.managed-connection-card {
-  margin-bottom: 1.5rem;
-}
-
-.custom-lis-card {
-  margin-top: 1.5rem;
-}
-
-.connection-summary {
-  padding: 1rem;
-  border: 1px solid $border-color;
-  border-left-width: 4px;
-  border-radius: 0.5rem;
-  background: #fff;
-
-  &.connected {
-    border-left-color: $success-color;
-  }
-
-  &.attention,
-  &.revoked {
-    border-left-color: $danger-color;
-  }
-}
-
 .connection-heading {
   display: flex;
   justify-content: space-between;
@@ -988,8 +482,7 @@ select.form-control {
   align-items: center;
   font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  
 }
 
 .connected .connection-status {
@@ -1038,8 +531,6 @@ select.form-control {
   color: $text-light;
   font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .scope-list {
@@ -1146,10 +637,6 @@ select.form-control {
 }
 
 @media (max-width: 900px) {
-  .lis-choice-grid {
-    grid-template-columns: 1fr;
-  }
-
   .connection-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1252,24 +739,11 @@ select.form-control {
 
 // Mat autocomplete overrides
 ::ng-deep .mat-mdc-autocomplete-panel {
-  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
+  font-family: inherit;
   font-size: 0.875rem;
 }
 
-// Animations
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.instrument-card .instrument-body .result-rules-section {
+.result-rules-section {
   grid-column: 1 / -1;
 
   .result-rule {
@@ -1345,131 +819,13 @@ select.form-control {
   }
 }
 
-// Responsive adjustments
-@media (max-width: 1200px) {
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 768px) {
-  .app-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-
-    .header-actions {
-      width: 100%;
-
-      .btn {
-        flex: 1;
-      }
-    }
-  }
-
-  .status-overview {
-    flex-direction: column;
-
-    .status-card {
-      width: 100%;
-    }
-  }
-
-  .settings-layout {
-    flex-direction: column;
-  }
-
-  .settings-sidebar {
-    width: 100%;
-    position: relative;
-    top: auto;
-
-    .sidebar-toggle {
-      display: flex;
-    }
-
-    &.collapsed .sidebar-nav {
-      display: none;
-    }
-
-    .sidebar-nav li button {
-      border-left: none;
-      border-bottom: 1px solid $border-color;
-    }
-  }
-}
-
 // Loading state
-.saving {
-  position: relative;
-  pointer-events: none;
-
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(255, 255, 255, 0.7);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
 // Notification styles (for the save in progress)
-.notification {
-  position: fixed;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.75rem 1.5rem;
-  background-color: rgba(0, 0, 0, 0.8);
-  color: white;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  z-index: 1000;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-
-  &.success {
-    background-color: rgba($success-color, 0.9);
-  }
-
-  &.error {
-    background-color: rgba($danger-color, 0.9);
-  }
-}
-
-.troubleshooting-card {
-  border-left: 4px solid $danger-color;
-
-  .card-header {
-    h2 {
-      color: $danger-color;
-    }
-
-    i {
-      color: $danger-color;
-    }
-  }
-}
-
-.housekeeping-card {
-  margin-bottom: 1.5rem;
-  border-left: 4px solid $primary-color;
-}
-
 .retention-notice {
   display: flex;
-  gap: 0.875rem;
+  gap: 0.6rem;
   align-items: flex-start;
   margin-bottom: 1rem;
-  padding: 1rem;
-  border: 1px solid rgba($primary-color, 0.25);
-  border-radius: 0.375rem;
-  background: rgba($primary-color, 0.05);
 
   > i {
     margin-top: 0.15rem;
@@ -1513,12 +869,6 @@ select.form-control {
   display: grid;
   gap: 0.4rem;
   margin-top: 1rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid $border-color;
-  border-radius: 0.375rem;
-  background: $light-color;
-  color: $text-color;
-  font-size: 0.875rem;
 
   strong {
     margin-right: 0.35rem;
@@ -1588,12 +938,12 @@ select.form-control {
   td {
     padding: 0.375rem 0.5rem;
     text-align: left;
-    border-bottom: 1px solid #e0e0e0;
+    border-bottom: 1px solid #d9e0e4;
   }
 
   th {
     font-weight: 600;
-    color: #6c757d;
+    color: #51626d;
   }
 }
 

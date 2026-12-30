@@ -79,6 +79,16 @@ export interface ApplicationLogCleanupResult {
   mysqlAvailable: boolean;
 }
 
+export interface ResultCounts {
+  name: string;
+  received: number;
+  synced: number;
+  waiting: number;
+  notSynced: number;
+  lastReceived: string | null;
+  lastSynced: string | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -2058,6 +2068,32 @@ export class DatabaseService {
       []
     );
     return rows.map((row: any) => String(row.machine_used));
+  }
+
+  /**
+   * Counts every result on this computer. The last result is the newest row,
+   * not the latest added_on, which can run backwards across a time zone change.
+   */
+  public async countResultsByInstrument(): Promise<ResultCounts[]> {
+    const rows = await this.execSqlite(
+      `SELECT counts.*, newest.added_on AS lastReceived FROM (
+         SELECT COALESCE(NULLIF(machine_used, ''), 'No instrument name') AS name, COUNT(*) AS received, MAX(id) AS newest_id,
+           SUM(CASE WHEN CAST(lims_sync_status AS INTEGER) = 1 THEN 1 ELSE 0 END) AS synced,
+           SUM(CASE WHEN CAST(lims_sync_status AS INTEGER) = 2 THEN 1 ELSE 0 END) AS notSynced,
+           MAX(CASE WHEN CAST(lims_sync_status AS INTEGER) = 1 THEN lims_sync_date_time END) AS lastSynced
+         FROM orders GROUP BY 1
+       ) counts JOIN orders newest ON newest.id = counts.newest_id ORDER BY name`,
+      []
+    );
+    return rows.map((row: any) => ({
+      name: String(row.name),
+      received: Number(row.received),
+      synced: Number(row.synced),
+      waiting: Number(row.received) - Number(row.synced) - Number(row.notSynced),
+      notSynced: Number(row.notSynced),
+      lastReceived: row.lastReceived ?? null,
+      lastSynced: row.lastSynced ?? null
+    }));
   }
 
   /** The records of the transmission that one result was read from. */

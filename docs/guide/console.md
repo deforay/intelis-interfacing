@@ -22,10 +22,10 @@ list does not appear.
 |-------|---------------|------------|
 | **Connected** | The connection is open. | Nothing. |
 | **Receiving data** | A transmission is arriving. | Nothing. |
-| **Waiting for the instrument** | The tool is ready, in TCP Server mode. Only the instrument can start the connection. An instrument that closes its connection between runs also shows this. | On the instrument, enter the address and port that the console shows. Then start its host connection. |
+| **Waiting for the instrument** | The tool is ready, in TCP Server mode. Only the instrument can start the connection. An instrument that closes its connection between runs also shows this. | On the instrument, enter the address and port that the console shows. Then turn on its LIS (host) connection. |
 | **Starting** or **Connecting** | The tool opens the port, or calls the instrument. | Wait a few seconds. |
-| **Cannot connect** | The instrument does not answer, in TCP Client mode. The tool tries again by itself. | Check that the instrument is on, that its host connection is open, and that the address and port are correct. |
-| **Cannot start** | The tool cannot use the address or port, in TCP Server mode. The tool tries again by itself. | Check that the address belongs to this computer and that no other program uses the port. |
+| **Cannot connect** | In TCP Client mode, the instrument does not answer. The tool tries to connect to it again automatically. | Check that the instrument is on. Check that its LIS (host) connection is on. Press **Change in Settings** to check the address and the port. |
+| **Port not open** | In TCP Server mode, this computer cannot open the port, so the instrument cannot connect. The tool tries to open the port again automatically. | Read the red message. It says if this computer does not have the IP address, or if another program uses the port. Press **Change in Settings** to correct it. |
 | **Not connected** | The connection is stopped. | Press **Connect** or **Start Server**. |
 
 If **Skip Sign-in and Connect at Startup** is on, the tool connects every

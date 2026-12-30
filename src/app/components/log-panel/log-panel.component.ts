@@ -103,7 +103,7 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   /** Empties this view. The log files and the stored log are unchanged. */
   clearView(): void {
     this.logBuffer.clear(this.logId);
-    this.say('Cleared from view. The log files are unchanged.');
+    this.say('The screen is cleared. The log files are not changed.');
   }
 
   private render(): void {

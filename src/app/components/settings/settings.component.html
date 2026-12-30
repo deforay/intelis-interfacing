@@ -1,76 +1,26 @@
 <!-- settings.component.html -->
-<div class="app-container">
-  <!-- Header Section -->
-  <header class="app-header">
-    <div class="page-title">
-      <h1>Interface Tool Settings</h1>
-      <p class="subtitle">Configure system and instrument settings</p>
-    </div>
-    <div class="header-actions">
-      <button class="btn btn-outline-primary" (click)="importSettings()">
-        <i class="ph ph-download-simple"></i>
-        <span>Import Settings</span>
-      </button>
-      <button class="btn btn-outline-primary" (click)="exportSettings()">
-        <i class="ph ph-export"></i>
-        <span>Export Settings</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- Instrument Status Bar -->
-  <div class="status-overview">
-    <div class="status-card" *ngFor="let instrument of availableInstruments">
-      <div class="status-indicator"
-        [ngClass]="{'connected': instrument.isConnected, 'disconnected': !instrument.isConnected}">
-      </div>
-      <div class="status-info">
-        <span class="instrument-name">{{ instrument.connectionParams.instrumentId }}</span>
-        <span class="status-text"
-          [ngClass]="{'connected-text': instrument.isConnected, 'disconnected-text': !instrument.isConnected}">
-          {{ instrument.statusText }}
-        </span>
-      </div>
-    </div>
-  </div>
-
+<div class="settings-page">
   <!-- Settings Form with Sidebar Layout -->
   <form [formGroup]="settingsForm" (ngSubmit)="updateSettings()">
-    <div class="settings-layout">
-
-      <!-- Sidebar -->
-      <nav class="settings-sidebar" [class.collapsed]="sidebarCollapsed">
-        <button type="button" class="sidebar-toggle" (click)="toggleSidebar()">
-          <i class="ph" [ngClass]="sidebarCollapsed ? 'ph-list' : 'ph-x'"></i>
-          <span>Menu</span>
-        </button>
-        <ul class="sidebar-nav">
-          <li *ngFor="let section of sections">
-            <button type="button"
-              [class.active]="activeSection === section.id"
-              (click)="setActiveSection(section.id)">
-              <i [class]="section.icon"></i>
-              <span>{{ section.label }}</span>
-              <span class="setup-indicator not-configured"
-                *ngIf="sectionSetupStatus[section.id] === false"
-                title="Not configured">
-                <i class="ph ph-warning-circle"></i>
-              </span>
-              <span class="setup-indicator configured"
-                *ngIf="sectionSetupStatus[section.id] === true"
-                title="Configured">
-                <i class="ph ph-check-circle"></i>
-              </span>
-            </button>
-          </li>
+      <nav class="settings-sidebar" aria-label="Settings">
+        <h1>Settings</h1>
+        <ul>
+          @for (section of sections; track section.id) {
+            <li>
+              <button type="button" [class.active]="activeSection === section.id"
+                [attr.aria-current]="activeSection === section.id ? 'true' : null" (click)="setActiveSection(section.id)">
+                <i [class]="section.icon"></i>
+                <span>{{ section.label }}</span>
+                <span class="note">{{ sectionNote(section.id) }}</span>
+              </button>
+            </li>
+          }
         </ul>
-        <div class="sidebar-version" *ngIf="appVersion">
-          v{{ appVersion }}
-        </div>
       </nav>
 
+      <div class="settings-main">
       <!-- Content Area -->
-      <div class="settings-content" [ngSwitch]="activeSection">
+      <div class="settings-content" [class.wide]="activeSection === 'instruments'" [ngSwitch]="activeSection">
 
         <!-- System Configuration -->
         <div *ngSwitchCase="'system'" formGroupName="commonSettings">
@@ -78,7 +28,7 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-gear"></i>
-                <h2>System Configuration</h2>
+                <h2>System</h2>
               </div>
             </div>
             <div class="card-body form-grid-2">
@@ -104,11 +54,11 @@
                 <label for="settingsAutoConnect">Skip Sign-in and Connect at Startup</label>
                 <div class="custom-select-wrapper">
                   <select id="settingsAutoConnect" formControlName="interfaceAutoConnect" class="form-control" required>
-                    <option value="yes">Yes - Open the console and connect every instrument</option>
-                    <option value="no">No - Show the sign-in screen and connect by hand</option>
+                    <option value="yes">Yes: open the console and connect all instruments</option>
+                    <option value="no">No: show the sign-in screen first</option>
                   </select>
                 </div>
-                <small class="help-text">Yes lets the tool start unattended, for example after a power cut.</small>
+                <small class="help-text">With Yes, the tool starts and connects without a person, for example after a power failure.</small>
               </div>
 
               <div class="form-group">
@@ -118,7 +68,7 @@
                     <option *ngFor="let option of dateFormatOptions" [value]="option.value">{{ option.label }}</option>
                   </select>
                 </div>
-                <small class="help-text">How dates are shown on screen. Stored results and what the LIS receives are not changed.</small>
+                <small class="help-text">This changes only the dates on the screen. It does not change saved results or the data sent to the LIS.</small>
               </div>
 
               <div class="form-group">
@@ -135,7 +85,7 @@
                 <div class="error-message" *ngIf="settingsForm.get('commonSettings.timeZone')?.invalid">
                   Choose a time zone from the list
                 </div>
-                <small class="help-text">Used to record when a result or transmission is received. Times sent by the instrument are stored as sent.</small>
+                <small class="help-text">The tool uses this time zone for the time when it receives a result. It does not change the times that the instrument sends.</small>
               </div>
 
               <div class="form-group span-2">
@@ -158,7 +108,7 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-database"></i>
-                <h2>MySQL Configuration</h2>
+                <h2>MySQL Database</h2>
               </div>
               <span class="optional-badge">Optional</span>
             </div>
@@ -173,7 +123,7 @@
                   <input id="settingsMysqlPort" type="text" formControlName="mysqlPort" class="form-control" placeholder="3306"
                     (input)="cleanPortNumber($event, 'mysqlPort')">
                   <div class="error-message" *ngIf="settingsForm.get('commonSettings.mysqlPort')?.hasError('pattern')">
-                    Port must be between 1-65535
+                    The port must be a number from 1 to 65535
                   </div>
                 </div>
               </div>
@@ -194,7 +144,7 @@
                 <div class="input-group">
                   <input id="settingsMysqlPassword" type="password" formControlName="mysqlPassword" name="mysqlPassword" class="form-control"
                     autocomplete="new-password" [placeholder]="passwordHint('mysqlPassword')">
-                  <button class="btn btn-icon" type="button" title="Toggle password visibility"
+                  <button class="btn btn-icon" type="button" title="Show or hide the password" aria-label="Show or hide the password"
                     (click)="togglePasswordVisibility()">
                     <i class="ph ph-eye"></i>
                   </button>
@@ -215,28 +165,23 @@
         <div *ngSwitchCase="'lisapi'">
           <div class="lis-choice-panel" *ngIf="!lisConnectionChoice">
             <div class="lis-choice-heading">
-              <span class="eyebrow">LIS connection</span>
               <h2>Which system does your laboratory use?</h2>
-              <p>Choose the option your laboratory administrator gave you. You can change this later without losing saved settings.</p>
+              <p>You can change this later. Your saved settings are kept.</p>
             </div>
 
             <div class="lis-choice-grid">
-              <button type="button" class="lis-choice-card recommended" (click)="selectLisConnection('intelis')">
-                <span class="choice-icon"><i class="ph ph-link"></i></span>
+              <button type="button" class="lis-choice-card" (click)="selectLisConnection('intelis')">
                 <span class="choice-content">
                   <span class="choice-title">My laboratory uses InteLIS</span>
-                  <span class="choice-description">Choose this if you received a Connection Code from your InteLIS facility page.</span>
-                  <span class="choice-requirement"><i class="ph ph-key"></i> You only need a Connection Code</span>
+                  <span class="choice-description">You need a Connection Code. It is on the page of your facility in InteLIS.</span>
                 </span>
                 <i class="ph ph-caret-right choice-arrow"></i>
               </button>
 
               <button type="button" class="lis-choice-card" (click)="selectLisConnection('other')">
-                <span class="choice-icon"><i class="ph ph-hard-drives"></i></span>
                 <span class="choice-content">
                   <span class="choice-title">My laboratory uses another LIS</span>
-                  <span class="choice-description">Choose this only if your LIS administrator gave you API connection details.</span>
-                  <span class="choice-requirement"><i class="ph ph-toolbox"></i> Requires technical API settings</span>
+                  <span class="choice-description">You need the API details from your LIS administrator.</span>
                 </span>
                 <i class="ph ph-caret-right choice-arrow"></i>
               </button>
@@ -244,7 +189,7 @@
 
             <div class="choice-help">
               <i class="ph ph-info"></i>
-              <span>Not sure? Ask your LIS administrator whether you should use an InteLIS Connection Code or API settings.</span>
+              <span>If you do not know, ask your LIS administrator.</span>
             </div>
           </div>
 
@@ -255,7 +200,7 @@
                 <i class="ph ph-plug"></i>
                 <div>
                   <h2>Connect to InteLIS</h2>
-                  <span class="header-subtitle">Automatic setup using a Connection Code</span>
+                  <span class="header-subtitle">Setup with a Connection Code</span>
                 </div>
               </div>
               <button type="button" class="change-connection-button" (click)="showLisConnectionChoices()">
@@ -264,8 +209,7 @@
             </div>
             <div class="card-body">
               <p class="section-description">
-                Enter the facility-level Connection Code generated in InteLIS. The lab, instruments, and physical
-                machines are discovered automatically.
+                Enter the Connection Code from the page of your facility in InteLIS. The tool then gets the lab and the instruments automatically.
               </p>
 
               <div *ngIf="intelisConnectionState.configured" class="connection-summary"
@@ -276,7 +220,7 @@
                       <i class="ph"
                         [ngClass]="intelisConnectionState.health === 'connected' ? 'ph-check-circle' : 'ph-warning-circle'"></i>
                       {{ intelisConnectionState.health === 'connected' ? 'Connected' :
-                         intelisConnectionState.health === 'revoked' ? 'Access revoked' : 'Needs attention' }}
+                         intelisConnectionState.health === 'revoked' ? 'Access removed' : 'Problem' }}
                     </span>
                     <h3>{{ intelisConnectionState.connection?.facility?.name || intelisConnectionState.installation?.displayName }}</h3>
                   </div>
@@ -375,7 +319,7 @@
                     placeholder="ABCD-EFGH-JKMP" maxlength="14" autocomplete="one-time-code"
                     inputmode="text" (input)="formatConnectionCode($event)"
                     autocapitalize="characters" spellcheck="false" aria-label="Connection Code">
-                  <small>Enter the three groups shown in InteLIS. Connection Codes are one-time and expire automatically.</small>
+                  <small>Enter all three parts of the code. You can use a code only one time. A code stops working after some time.</small>
                 </div>
 
                 <div class="form-actions">
@@ -388,8 +332,8 @@
               </div>
 
               <details class="reconnect-panel" *ngIf="intelisConnectionState.configured">
-                <summary>Reconnect or reinstall this connection</summary>
-                <p>Generate a Reconnect Code from the InteLIS facility page, then enter it below. The previous credential will stop working.</p>
+                <summary>Connect this computer again</summary>
+                <p>Create a Reconnect Code on the page of your facility in InteLIS. Enter it here. The old connection then stops working.</p>
                 <div class="form-group">
                   <label for="intelisReconnectCode">Reconnect Code</label>
                   <input id="intelisReconnectCode" type="text" formControlName="connectionCode" class="form-control connection-code-input"
@@ -412,7 +356,7 @@
                 <i class="ph ph-git-branch"></i>
                 <div>
                   <h2>Connect to another LIS</h2>
-                  <span class="header-subtitle">Advanced setup using API details</span>
+                  <span class="header-subtitle">Setup with API details</span>
                 </div>
               </div>
               <button type="button" class="change-connection-button" (click)="showLisConnectionChoices()">
@@ -421,8 +365,7 @@
             </div>
             <div class="card-body">
               <p class="section-description">
-                Use the details supplied by your LIS administrator or vendor. If you were given an InteLIS Connection Code,
-                go back and choose InteLIS instead.
+                Enter the details from your LIS administrator. If you have an InteLIS Connection Code, press Change connection type and choose InteLIS.
               </p>
 
               <div class="form-group">
@@ -509,51 +452,38 @@
 
         <!-- Instruments Configuration -->
         <div *ngSwitchCase="'instruments'">
-          <div class="instruments-section">
-            <div class="section-header">
+          <div class="config-card">
+            <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-microscope"></i>
-                <h2>Instruments Configuration</h2>
+                <h2>Instruments</h2>
               </div>
-              <button type="button" class="btn btn-success" (click)="addInstrument()">
+              <button type="button" class="btn btn-outline-primary" (click)="addInstrument()">
                 <i class="ph ph-plus"></i>
                 <span>Add Instrument</span>
               </button>
             </div>
 
             <div formArrayName="instrumentsSettings">
-              <!-- No instruments message -->
-              <div class="empty-state" *ngIf="instrumentsSettings.controls.length === 0">
-                <i class="ph ph-toolbox empty-illustration"></i>
-                <h3>No instruments configured</h3>
-                <p>Add your first instrument to get started with the interface tool.</p>
-                <button type="button" class="btn btn-primary" (click)="addInstrument()">
-                  <i class="ph ph-plus"></i>
-                  <span>Add First Instrument</span>
+              <p class="help-text" *ngIf="instrumentsSettings.controls.length === 0">
+                No instruments yet. Add the first one to receive its results.
+              </p>
+
+              <div class="instrument" *ngFor="let instrument of instrumentsSettings.controls; let i = index" [formGroupName]="i">
+                @let tone = instrumentTone(instrument);
+                <button type="button" class="instrument-row" [attr.aria-expanded]="isOpen(instrument)" (click)="toggleInstrument(instrument)">
+                  <span class="ui-dot" [class]="'ui-dot ' + tone"></span>
+                  <span class="name">{{ instrument.get('analyzerMachineName')?.value || 'New Instrument' }}</span>
+                  <span class="summary">{{ instrumentSummary(instrument) }}</span>
+                  @if (instrument.invalid) {
+                    <span class="to-check">Check the fields</span>
+                  } @else {
+                    <span class="open-label">{{ isOpen(instrument) ? 'Close' : 'Edit' }}</span>
+                  }
                 </button>
-              </div>
 
-              <!-- Instruments list -->
-              <div class="instruments-grid">
-                <div *ngFor="let instrument of instrumentsSettings.controls; let i = index" class="instrument-card"
-                  [formGroupName]="i">
-
-                  <div class="instrument-header">
-                    <div class="instrument-title">
-                      <span class="instrument-number">{{ instrument.get('displayorder')?.value || i + 1 }}</span>
-                      <h3>{{ instrument.get('analyzerMachineName')?.value || 'New Instrument' }}</h3>
-                    </div>
-                    <button type="button" class="btn btn-sm btn-danger"
-                      (click)="confirmRemoval(i, instrument.get('analyzerMachineName')?.value || 'New Instrument', $event)">
-                      <i class="ph ph-trash"></i>
-                      <span>Remove</span>
-                    </button>
-                  </div>
-
-                  <div class="instrument-body">
-                    <div class="form-section">
-                      <h4>Instrument Details</h4>
-                      <div class="field-row instrument-fields">
+                <div class="instrument-body" *ngIf="isOpen(instrument)">
+                      <div class="field-row">
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-analyzerMachineType'">Analyzer Type</label>
                           <div class="custom-select-wrapper">
@@ -583,33 +513,57 @@
                           </mat-autocomplete>
                           <div class="error-message"
                             *ngIf="instrument.get('analyzerMachineName')?.hasError('duplicateInstrumentName')">
-                            This instrument name is already in use
+                            Another instrument already has this name
                           </div>
                         </div>
 
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-displayorder'">Display Order</label>
-                          <div class="input-with-icon">
-                            <i class="ph ph-sort-ascending input-icon"></i>
-                            <input [id]="'instrument-' + i + '-displayorder'" type="number" formControlName="displayorder" class="form-control with-icon"
+                          <input [id]="'instrument-' + i + '-displayorder'" type="number" formControlName="displayorder" class="form-control"
                               placeholder="1">
-                          </div>
-                          <small class="help-text">Lower numbers are listed first.</small>
+                          <small class="help-text">Number 1 is first in the list.</small>
                         </div>
-                      </div>
-                    </div>
 
-                    <div class="form-section">
-                      <h4>Connection Settings</h4>
-                      <div class="field-row connection-fields">
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-interfaceConnectionMode'">Connection Mode</label>
                           <div class="custom-select-wrapper">
                             <select [id]="'instrument-' + i + '-interfaceConnectionMode'" formControlName="interfaceConnectionMode" class="form-control" required
                               (change)="onConnectionModeChange(i, $event)">
-                              <option value="tcpclient">TCP Client - Connect to instrument</option>
-                              <option value="tcpserver">TCP Server - Instrument connects to me</option>
+                              <option value="tcpclient">TCP Client: connect to the instrument</option>
+                              <option value="tcpserver">TCP Server: the instrument connects here</option>
                             </select>
+                          </div>
+                        </div>
+
+                        <div class="form-group">
+                          <label [attr.for]="'instrument-' + i + '-analyzerMachineHost'">IP Address</label>
+                          <div class="custom-select-wrapper"
+                            *ngIf="instrument.get('interfaceConnectionMode')?.value === 'tcpserver'">
+                            <select [id]="'instrument-' + i + '-analyzerMachineHost'" formControlName="analyzerMachineHost" class="form-control" required>
+                              <option *ngFor="let address of addressesFor(instrument)" [value]="address">{{ address }}</option>
+                            </select>
+                          </div>
+                          <input *ngIf="instrument.get('interfaceConnectionMode')?.value !== 'tcpserver'" [id]="'instrument-' + i + '-analyzerMachineHost'" type="text"
+                            formControlName="analyzerMachineHost" class="form-control" placeholder="192.168.1.100"
+                            required>
+                          @if (!instrument.get('analyzerMachineHost')?.value) {
+                            <div class="error-message">Choose or enter an address</div>
+                          } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver' && isMissingAddress(instrument)) {
+                            <div class="error-message">This computer does not have this IP address now.</div>
+                          } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver') {
+                            <small class="help-text">Enter this address and port on the instrument.</small>
+                          }
+                        </div>
+
+                        <div class="form-group">
+                          <label [attr.for]="'instrument-' + i + '-analyzerMachinePort'">Port Number</label>
+                          <input [id]="'instrument-' + i + '-analyzerMachinePort'" type="text" formControlName="analyzerMachinePort" class="form-control" placeholder="3120"
+                            required (input)="cleanPortNumber($event, i)">
+                          <div class="error-message" *ngIf="instrument.get('analyzerMachinePort')?.hasError('pattern')">
+                            The port must be a number from 1 to 65535
+                          </div>
+                          <div class="error-message" *ngIf="instrument.hasError('duplicateIpPort')">
+                            Another instrument already uses this IP address and port
                           </div>
                         </div>
 
@@ -624,46 +578,17 @@
                           </div>
                           <div class="warning-message" *ngIf="protocolWarning(i) as warning">{{ warning }}</div>
                         </div>
-
-                        <div class="form-group">
-                          <label [attr.for]="'instrument-' + i + '-analyzerMachineHost'">IP Address</label>
-                          <div class="custom-select-wrapper"
-                            *ngIf="instrument.get('interfaceConnectionMode')?.value === 'tcpserver'">
-                            <select [id]="'instrument-' + i + '-analyzerMachineHost'" formControlName="analyzerMachineHost" class="form-control" required>
-                              <option *ngFor="let ip of machineIps" [value]="ip">{{ ip }}</option>
-                            </select>
-                          </div>
-                          <input *ngIf="instrument.get('interfaceConnectionMode')?.value !== 'tcpserver'" [id]="'instrument-' + i + '-analyzerMachineHost'" type="text"
-                            formControlName="analyzerMachineHost" class="form-control" placeholder="192.168.1.100"
-                            required>
-                        </div>
-
-                        <div class="form-group">
-                          <label [attr.for]="'instrument-' + i + '-analyzerMachinePort'">Port Number</label>
-                          <input [id]="'instrument-' + i + '-analyzerMachinePort'" type="text" formControlName="analyzerMachinePort" class="form-control" placeholder="3120"
-                            required (input)="cleanPortNumber($event, i)">
-                          <div class="error-message" *ngIf="instrument.get('analyzerMachinePort')?.hasError('pattern')">
-                            Port must be between 1-65535
-                          </div>
-                          <div class="error-message" *ngIf="instrument.hasError('duplicateIpPort')">
-                            This IP:Port combination is already in use
-                          </div>
-                        </div>
                       </div>
-                    </div>
 
-                    <div class="form-section result-rules-section" [class.no-rules]="!resultRulesOf(i).length">
+                    <div class="result-rules-section" [class.no-rules]="!resultRulesOf(i).length">
                       <div class="result-rules-heading">
-                        <h4>Result rules</h4>
+                        <h3>Result Rules</h3>
                         <p class="help-text" *ngIf="!resultRulesOf(i).length">
-                          No rules: results are stored exactly as sent. A rule stores other text for a
-                          result, for example "&gt; 10000000" for "&gt; Titer max".
+                          A rule changes a result before the tool saves it. Example: the instrument sends "&gt; Titer max" and the tool saves "&gt; 10000000". Without rules, the tool saves each result as the instrument sends it.
                         </p>
                       </div>
                       <p class="help-text" *ngIf="resultRulesOf(i).length">
-                        The first rule that matches a result replaces it before it is stored. "Failed" and "Incomplete"
-                        are never replaced. The result as sent is kept alongside, and the raw data never changes.
-                        "Contains" also matches inside numbers: "20" matches "1200".
+                        A rule changes a result before the tool saves it. If more than one rule fits, the tool uses the first one. The tool never changes "Failed" and "Incomplete". It also keeps the original result. Be careful with "Contains" and numbers: a rule for "20" also changes "1200".
                       </p>
 
                       <div class="result-rule" *ngFor="let rule of resultRulesOf(i); let r = index; trackBy: trackByIndex"
@@ -686,14 +611,14 @@
                         <label class="checkbox-label result-rule-case" [attr.for]="'instrument-' + i + '-rule-' + r + '-case'">
                           <input type="checkbox" [id]="'instrument-' + i + '-rule-' + r + '-case'" [checked]="rule.ignoreCase === true"
                             (change)="updateResultRule(i, r, 'ignoreCase', $any($event.target).checked)">
-                          <span>Ignore case</span>
+                          <span>Capital and small letters are the same</span>
                         </label>
                         <small class="result-rule-hint" *ngIf="!rule.value?.trim() || !rule.replaceWith?.trim()">
-                          Incomplete: this rule is ignored until both texts are filled in.
+                          The tool does not use this rule yet. Fill in both fields.
                         </small>
                         <div class="result-rule-actions">
-                          <button type="button" class="btn btn-sm btn-outline-secondary" title="Duplicate rule"
-                            aria-label="Duplicate rule" (click)="duplicateResultRule(i, r)">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" title="Copy rule"
+                            aria-label="Copy rule" (click)="duplicateResultRule(i, r)">
                             <i class="ph ph-copy"></i>
                           </button>
                           <button type="button" class="btn btn-sm btn-outline-danger" title="Remove rule"
@@ -706,12 +631,12 @@
                       <div class="result-rules-footer">
                         <button type="button" class="btn btn-sm btn-outline-primary" (click)="addResultRule(i)">
                           <i class="ph ph-plus"></i>
-                          <span>Add rule</span>
+                          <span>Add Rule</span>
                         </button>
                         <ng-container *ngIf="ruleSourcesFor(i).length">
                           <button type="button" class="btn btn-sm btn-outline-secondary" [matMenuTriggerFor]="copyRulesMenu">
                             <i class="ph ph-copy"></i>
-                            <span>Copy from another instrument</span>
+                            <span>Copy from Another Instrument</span>
                             <i class="ph ph-caret-down"></i>
                           </button>
                           <mat-menu #copyRulesMenu="matMenu">
@@ -723,16 +648,8 @@
                         </ng-container>
                       </div>
                     </div>
-                  </div>
+                    <button type="button" class="btn btn-danger remove-instrument" (click)="removeInstrument(i)">Remove Instrument</button>
                 </div>
-              </div>
-
-              <!-- Add instrument button at bottom -->
-              <div class="add-instrument-footer" *ngIf="instrumentsSettings.controls.length > 0">
-                <button type="button" class="btn btn-outline-success" (click)="addInstrument()">
-                  <i class="ph ph-plus"></i>
-                  <span>Add Another Instrument</span>
-                </button>
               </div>
             </div>
           </div>
@@ -746,16 +663,13 @@
                 <i class="ph ph-share-fat"></i>
                 <div>
                   <h2>Result Forwarding</h2>
-                  <span class="header-subtitle">Send every new result to another system over HTTP</span>
+                  <span class="header-subtitle">Send each new result to another system also</span>
                 </div>
               </div>
             </div>
             <div class="card-body">
               <p class="section-description">
-                Optional, and separate from the LIS connection: results are still stored and delivered exactly as
-                before. Each new result is also sent as JSON to the URL below — an integration engine such as Open
-                Integration Engine or Mirth Connect, or any service that accepts an HTTP POST. A result stays queued
-                until the receiver answers with a 2xx status.
+                This is optional. It does not change the LIS connection. The tool sends each new result as JSON (HTTP POST) to the URL below, for example to Mirth Connect. If the other system does not accept a result (HTTP status 2xx), the tool sends it again later.
               </p>
 
               <div *ngIf="resultWebhookState.configured" class="connection-summary"
@@ -764,8 +678,8 @@
                   <div>
                     <span class="detail-label">Status</span>
                     <span>{{ !resultWebhookState.enabled ? 'Off' :
-                      resultWebhookState.health === 'attention' ? 'Needs attention' :
-                      resultWebhookState.health === 'delivering' ? 'Delivering' : 'Waiting for results' }}</span>
+                      resultWebhookState.health === 'attention' ? 'Problem' :
+                      resultWebhookState.health === 'delivering' ? 'Sending' : 'Waiting for results' }}</span>
                   </div>
                   <div>
                     <span class="detail-label">Waiting to send</span>
@@ -789,8 +703,7 @@
                   <span>Forward results to this receiver</span>
                 </label>
                 <small class="help-text" *ngIf="!resultWebhookState.activatedAt">
-                  Results already stored on this computer when you first save this section are not sent. Results
-                  received after that are sent while forwarding is on, and kept until it is.
+                  The tool does not send results that it received before you first save this section. If you turn this off, new results are kept. The tool sends them when you turn it on again.
                 </small>
               </div>
 
@@ -802,8 +715,7 @@
 
               <div class="connection-alert warning" *ngIf="resultWebhookPlainHttp">
                 <i class="ph ph-warning"></i>
-                <span>This URL uses plain HTTP to another computer, so results and credentials cross the network
-                  unencrypted. Use HTTPS unless the receiver is on a network you trust.</span>
+                <span>This URL starts with http. Other people on the network can read the results and the password. Use a URL that starts with https.</span>
               </div>
 
               <div class="form-group">
@@ -868,17 +780,14 @@
             </div>
             <div class="card-body">
               <p class="help-text">
-                Saves a copy of these settings whenever they change, so a mistaken change or a reinstall does not mean
-                configuring every instrument again. Nothing is written when the settings are the same as the last
-                backup, so the copies kept are the last few <em>different</em> configurations rather than the last few
-                days. Backups contain no passwords, so they are safe to leave on this machine.
+                The tool saves a copy of the settings after each change. Use a copy to get your settings back after a mistake or a new installation. The copies do not contain passwords.
               </p>
 
               <div class="form-group">
                 <label class="checkbox-label">
                   <input type="checkbox" [checked]="backupConfig.enabled" [disabled]="backupBusy"
                     (change)="onBackupEnabledChange($any($event.target).checked)">
-                  <span>Back these settings up automatically</span>
+                  <span>Save copies of the settings automatically</span>
                 </label>
               </div>
 
@@ -890,16 +799,14 @@
                     (change)="onBackupIntervalChange($any($event.target).value)">
                     <option *ngFor="let option of backupIntervals" [value]="option.value">{{ option.label }}</option>
                   </select>
-                  <small class="help-text">How soon a change is captured. A backup is written only if
-                    something changed.</small>
+                  <small class="help-text">The tool saves a new copy only if the settings changed.</small>
                 </div>
                 <div class="form-group">
                   <label for="backupRetention">Recent backups to keep</label>
                   <input id="backupRetention" type="number" class="form-control" min="1" max="100"
                     [value]="backupConfig.retention" [disabled]="!backupConfig.enabled || backupBusy"
                     (change)="onBackupRetentionChange($any($event.target).value)">
-                  <small class="help-text">Plus a weekly copy for 3 months and a monthly copy for 2
-                    years, kept automatically.</small>
+                  <small class="help-text">The tool also keeps one copy for each week (3 months) and one for each month (2 years).</small>
                 </div>
               </div>
 
@@ -939,16 +846,13 @@
             </div>
             <div class="card-body">
               <p class="help-text">
-                Use this to move a configuration to another machine or to keep a copy elsewhere. Exporting offers a
-                choice: settings only, or settings and credentials. A file containing credentials is encrypted with a
-                passphrase and cannot be opened without it.
+                Use this to copy the settings to another computer. You can export the settings only, or the settings and the passwords. A file with passwords is protected with a passphrase. Nobody can open the file without the passphrase.
               </p>
               <div class="retention-notice">
                 <i class="ph ph-shield-check"></i>
                 <div>
-                  <strong>This installation's identity is never exported</strong>
-                  <p>A machine restored from a settings file registers as a separate installation, so results are not
-                    attributed twice.</p>
+                  <strong>Each computer has its own connection to InteLIS</strong>
+                  <p>The file does not contain the InteLIS connection of this computer. Connect the other computer with its own code.</p>
                 </div>
               </div>
               <div class="button-row">
@@ -978,18 +882,18 @@
               <div class="retention-notice">
                 <i class="ph ph-shield-check"></i>
                 <div>
-                  <strong>Seven days with recorded activity are always kept</strong>
-                  <p>Days when the Interface Tool was not used do not count. This means useful history is preserved even after a long break.</p>
+                  <strong>The logs of the last seven days of use are always kept</strong>
+                  <p>Days when the tool was not used do not count.</p>
                 </div>
               </div>
               <p class="help-text">
-                Review and remove older application logs from the local database and, when available, its MySQL copy. Test results, raw analyzer data, and usage statistics are never removed.
+                This deletes older logs from this computer and from MySQL. It does not delete results, raw data or usage statistics. The tool asks you before it deletes.
               </p>
               <button type="button" class="btn btn-outline-primary"
                 [disabled]="logCleanupBusy"
                 (click)="reviewApplicationLogCleanup()">
                 <i class="ph" [ngClass]="logCleanupBusy ? 'ph-spinner icon-spin' : 'ph-magnifying-glass'"></i>
-                <span>{{ logCleanupBusy ? 'Checking Logs…' : 'Review Log Cleanup' }}</span>
+                <span>{{ logCleanupBusy ? 'Checking Logs…' : 'Delete Old Logs' }}</span>
               </button>
               <p class="housekeeping-status" *ngIf="logCleanupMessage">{{ logCleanupMessage }}</p>
             </div>
@@ -1004,13 +908,7 @@
             </div>
             <div class="card-body">
               <p class="help-text">
-                Results stored before this version each keep a copy of their whole transmission. Those copies fill
-                the database. The tool links each of these results to its stored transmission and keeps only the
-                result's own records. It does this once, by itself, a few minutes after it starts, for results already
-                sent and more than a week old. The freed space goes back to the disk at the next start, before any
-                instrument connects. A result whose transmission is not stored keeps its copy. Stored transmissions
-                are never changed or removed. Compact Storage links every result now, then offers to restart the tool
-                to give the space back to the disk at once.
+                Older versions saved the same data more than one time. This makes the database large. The tool removes the extra copies automatically, for results that are older than one week and already sent. The disk has more free space after the next start of the tool. To do this now for all results, press Compact Storage. The tool never deletes results or raw data.
               </p>
               <table class="storage-usage" *ngIf="storageUsage">
                 <tr>
@@ -1077,9 +975,7 @@
               <div class="form-group">
                 <label for="repairDatabase">Repair Database</label>
                 <p class="help-text">
-                  Restarts the Interface Tool and applies every database update again, on this computer and on MySQL.
-                  Use it when support asks you to, or when results stop saving after an update. Stored results and
-                  settings are kept.
+                  Use this if the support team asks you, or if the tool does not save results after an update. The tool restarts and repairs the database on this computer and on MySQL. Your results and settings are kept.
                 </p>
                 <button id="repairDatabase" type="button" class="btn btn-outline-primary" (click)="repairDatabase()">
                   <i class="ph ph-arrows-clockwise"></i>
@@ -1089,7 +985,7 @@
               <div class="form-group">
                 <label for="openLogsFolder">Log Files</label>
                 <p class="help-text">
-                  Each file is named by the date the Interface Tool started. Send these to support when they ask for the log.
+                  Send these files to the support team when they ask for the logs. The file name shows the date when the tool started.
                 </p>
                 <button id="openLogsFolder" type="button" class="btn btn-outline-secondary" (click)="openLogsFolder()">
                   <i class="ph ph-folder-open"></i>
@@ -1102,19 +998,13 @@
         </div>
 
       </div>
-    </div>
 
-    <!-- Form Actions -->
-    <div class="form-footer">
-      <button type="button" class="btn btn-outline-secondary" (click)="cancel()">
-        <i class="ph ph-x"></i>
-        <span>Cancel</span>
-      </button>
-      <button type="submit" class="btn btn-primary" [disabled]="settingsForm.invalid">
-        <i class="ph ph-floppy-disk"></i>
-        <span>Save Settings</span>
-      </button>
-    </div>
+        <div class="save-bar">
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancel</button>
+          <span>When you save, the instruments disconnect for a few seconds.</span>
+        </div>
+      </div>
   </form>
 
   <!-- Passphrase entry. Deliberately outside the settings form so that pressing
@@ -1126,11 +1016,10 @@
       </h3>
 
       <p class="help-text" *ngIf="passphrasePrompt.mode === 'export'">
-        The exported file will contain the database password and LIS credentials, encrypted with this passphrase.
-        There is no way to recover the file without it, so store it somewhere safe and separate from the backup.
+        The file contains the passwords of the database and the LIS. This passphrase protects them. If you lose the passphrase, nobody can open the file. Keep the passphrase in a safe place, not with the file.
       </p>
       <p class="help-text" *ngIf="passphrasePrompt.mode === 'import'">
-        This file is encrypted. Enter the passphrase that was chosen when it was exported.
+        This file is protected. Enter the passphrase of the person who exported it.
       </p>
 
       <div class="form-group">

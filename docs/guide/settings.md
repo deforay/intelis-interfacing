@@ -1,9 +1,11 @@
 # Settings
 
-The Settings page is organised into sections down the left-hand side. Changes
-take effect when you press **Save Settings**. Three things save on their own:
-result forwarding with its own button, backup settings as soon as you change
-them, and the InteLIS connection code when you apply it.
+The sections of the Settings page are on the left. Press **Save Settings** to keep
+your changes. The instruments disconnect for a few seconds when you save.
+
+Three things do not use **Save Settings**. Result forwarding has its own button.
+Backup settings are saved when you change them. The InteLIS connection is saved
+when you connect.
 
 ## System
 
@@ -41,7 +43,13 @@ configuration that depends on it.
 
 ## Instruments
 
-Press **Add Instrument** for each analyzer this tool talks to.
+Each instrument has one line. Press the line to see and change its fields. Press
+**Add Instrument** to add one. An instrument with a field to correct opens
+automatically.
+
+To remove an instrument, open it and press **Remove Instrument**. Press **Undo**
+if this was a mistake. The instrument is removed when you press **Save
+Settings**. Its results are kept.
 
 <figure markdown>
   <video controls muted playsinline preload="metadata" width="100%" poster="../../assets/guides/add-instrument-poster.jpg">
@@ -56,7 +64,7 @@ Press **Add Instrument** for each analyzer this tool talks to.
 |-------|------------|
 | **Connection Mode** | `TCP Server`: the analyzer connects to this tool. `TCP Client`: this tool connects to the analyzer. The analyzer's own configuration decides which one you need. |
 | **Communication Protocol** | `ASTM (without checksum)`, `ASTM (with checksum)`, or `HL7`. |
-| **IP Address** | In server mode, the address on this machine to listen on. In client mode, the analyzer's address. |
+| **IP Address** | In server mode, an address of this computer. Enter the same address on the instrument. In client mode, the address of the instrument. A red text tells you if this computer does not have the address now. |
 | **Port Number** | 1–65535, matching what the analyzer is configured for. |
 
 !!! warning "Checksum or not is the analyzer's decision, not a preference"
@@ -97,7 +105,7 @@ the instrument does not send it. Each instrument has its own rules.
 | **Is exactly / Contains** | Whether the whole result must match, or only part of it. Spaces around the result are ignored. |
 | **Result** | The text the instrument sends, e.g. `> Titer max`. |
 | **Store instead** | The value to store. It replaces the whole result, exactly as typed. |
-| **Ignore case** | Match `NOT DETECTED` and `Not Detected` alike. |
+| **Capital and small letters are the same** | The rule also fits `NOT DETECTED` if you wrote `Not Detected`. |
 
 The first rule that matches is used. A result that no rule matches is stored
 exactly as the instrument sent it. `Failed` and `Incomplete` are never
@@ -108,14 +116,13 @@ replaced, so no rule can make a failed run look like a result.
 - Rules stay with the instrument if you change its protocol. Review them when
   you do.
 
-- **Duplicate** copies one rule, to change it slightly.
-- **Copy from another instrument** lists the instruments that have rules.
+- **Copy rule** makes a second rule with the same text. Then change it.
+- **Copy from Another Instrument** lists the instruments that have rules.
   Choose one to add its rules to this instrument. Rules this instrument
   already has are skipped.
 
-An instrument with no rules shows a single line under **Result rules**, with
-**Add rule**. When another instrument has rules, the line also shows **Copy
-from another instrument**.
+Press **Add Rule** to add a rule. **Copy from Another Instrument** shows only if
+another instrument has rules.
 
 The result as read before any rule is always kept beside the stored one, and
 the raw data never changes. After changing a rule, reprocess older raw data to store

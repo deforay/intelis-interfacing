@@ -34,14 +34,14 @@
         }
         @case ('waiting') {
           <button type="button" class="ui-btn" (click)="restart(selected)">Restart Connection</button>
-          <button type="button" class="ui-btn" (click)="stop(selected)">Stop Waiting</button>
+          <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
         }
         @case ('starting') {
           <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
         }
         @case ('failing') {
-          <button type="button" class="ui-btn" (click)="connect(selected)">Try Now</button>
-          <button type="button" class="ui-btn" (click)="stop(selected)">Stop Trying</button>
+          <button type="button" class="ui-btn" (click)="connect(selected)">{{ isServer(selected) ? 'Open Port Now' : 'Connect Now' }}</button>
+          <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
         }
         @default {
           <button type="button" class="ui-btn ui-btn-primary" (click)="connect(selected)">
@@ -54,36 +54,57 @@
 
     @if (current === 'waiting') {
       <div class="note wait">
-        <strong>This computer is ready. The instrument must start the connection.</strong>
+        <div>
+        <strong>This computer is ready. Now connect from the instrument.</strong>
         @switch (addressKind(params.host)) {
           @case ('any') {
-            <span>On the instrument, enter the network address of this computer and port <code>{{ params.port }}</code>. Then start its host connection.</span>
+            <span>On the instrument, enter the IP address of this computer and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection on the instrument.</span>
           }
           @case ('local') {
-            <span>Only programs on this computer can connect to <code>{{ params.host }}</code>, port <code>{{ params.port }}</code>. For an instrument on the network, choose the network address of this computer in Settings.</span>
+            <span>Only programs on this computer can connect to <code>{{ params.host }}</code>, port <code>{{ params.port }}</code>. If the instrument is a separate machine, choose another IP address in Settings.</span>
           }
           @default {
-            <span>On the instrument, enter address <code>{{ params.host }}</code> and port <code>{{ params.port }}</code>. Then start its host connection.</span>
+            <span>On the instrument, enter IP address <code>{{ params.host }}</code> and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection on the instrument.</span>
           }
+        }
+        </div>
+        @if (addressKind(params.host) === 'local') {
+          <a class="ui-btn" routerLink="/settings" [queryParams]="{ section: 'instruments', instrument: params.instrumentId }">Change in Settings</a>
         }
       </div>
     }
     @if (current === 'failing') {
       <div class="note bad">
+        <div>
         @if (isServer(selected)) {
-          <strong>This computer cannot wait for the instrument at {{ params.host }}:{{ params.port }}.</strong>
-          <span>Check that the address belongs to this computer and that no other program uses the port. The tool tries again by itself.</span>
+          @switch (portProblem(selected)) {
+            @case ('address') {
+              <strong>This computer does not have the IP address {{ params.host }} now.</strong>
+              <span>Check that the network cable or Wi-Fi is connected. If this computer has a new IP address, choose it in Settings. Then enter the new address on the instrument.</span>
+            }
+            @case ('used') {
+              <strong>Another program on this computer already uses port {{ params.port }}.</strong>
+              <span>Close the other program. Or choose another port in Settings, and enter the same port on the instrument.</span>
+            }
+            @default {
+              <strong>This computer cannot open port {{ params.port }}.</strong>
+              <span>Check the IP address and the port in Settings.</span>
+            }
+          }
+          <span>The tool tries to open the port on this computer again automatically. When the port is open, the instrument can connect.</span>
         } @else {
           <strong>The instrument does not answer at {{ params.host }}:{{ params.port }}.</strong>
-          <span>Check that the instrument is on, that its host connection is open, and that the address and port are correct. The tool tries again by itself.</span>
+          <span>Check that the instrument is on. Check that its LIS (host) connection is on. Check the IP address and the port in Settings. The tool tries to connect to the instrument again automatically.</span>
         }
+        </div>
+        <a class="ui-btn" routerLink="/settings" [queryParams]="{ section: 'instruments', instrument: params.instrumentId }">Change in Settings</a>
       </div>
     }
 
     <app-log-panel heading="Connection Log" [logId]="params.instrumentId"></app-log-panel>
   } @else {
     <div class="ui-empty">
-      <h1>No Instruments Configured</h1>
+      <h1>No Instruments Added</h1>
       <p>Add an instrument in Settings to receive its results.</p>
       <a class="ui-btn ui-btn-primary" routerLink="/settings" [queryParams]="{ section: 'instruments' }">Go to Settings</a>
     </div>

@@ -34,6 +34,23 @@ describe('ConnectionManagerService.waitForSaves', () => {
   });
 });
 
+describe('ConnectionManagerService.connect', () => {
+  // The record of a reconnect had another form, and the next connect stopped at it
+  it('connects an instrument that was connected again before', () => {
+    localStorage.setItem('sessionDatas', JSON.stringify({ 'HL7-1': { sessionId: 'x', startTime: 'y' } }));
+    const service = Object.create(ConnectionManagerService.prototype) as any;
+    service.activeInstruments = new Map();
+    service.instrumentInterfaceService = { connect: vi.fn() };
+    service.updateInstrumentStatusSubscription = vi.fn();
+    service.notifyInstrumentsChanged = vi.fn();
+
+    service.connect({ connectionParams: { instrumentId: 'HL7-1' } });
+
+    expect(service.instrumentInterfaceService.connect).toHaveBeenCalledOnce();
+    localStorage.removeItem('sessionDatas');
+  });
+});
+
 describe('ConnectionManagerService.connectionState', () => {
   const state = (instrument: object, tcp: { connected?: boolean; listening?: boolean; outage?: boolean }) => {
     const service = Object.create(ConnectionManagerService.prototype) as any;

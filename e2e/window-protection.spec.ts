@@ -38,7 +38,7 @@ test.describe('Window protection', () => {
     await page.getByPlaceholder('Login ID').fill('admin');
     await page.getByPlaceholder('Login Password').fill('admin');
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.getByRole('heading', { name: 'Interface Tool Settings' }).waitFor();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
     for (const screen of ['console', 'results', 'raw-data', 'dashboard', 'settings']) {
       await page.evaluate(name => { window.location.hash = `#/${name}`; }, screen);
       await expect(page.locator(`app-${screen}`)).toBeVisible();
@@ -51,12 +51,12 @@ test.describe('Window protection', () => {
 
   test('comes back to the same screen after a reload, as a settings import does', async () => {
     await page.evaluate(() => { window.location.hash = '#/settings'; });
-    await page.getByRole('heading', { name: 'Interface Tool Settings' }).waitFor();
+    await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
     const loadedAgain = page.waitForEvent('load');
     await page.evaluate(() => window.location.reload());
     await loadedAgain;
 
-    await expect(page.getByRole('heading', { name: 'Interface Tool Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   });
 
   test('does not open another page or a new window', async () => {

@@ -30,7 +30,8 @@ export class TcpConnectionService implements OnDestroy {
 
   public connectionStack: Map<string, InstrumentConnectionStack> = new Map();
   private readonly connectionHealth: Map<string, ConnectionHealth> = new Map();
-  private readonly activeConnectionOutages = new Set<string>();
+  /** The error code of each connection that fails now. */
+  private readonly activeConnectionOutages = new Map<string, string>();
   private readonly lastConnectionOutageLogAt = new Map<string, number>();
 
   public connectionTimeout = 300000; // 5 minutes in milliseconds
@@ -220,8 +221,8 @@ export class TcpConnectionService implements OnDestroy {
       instrumentConnectionData.connectionServer.on('error', (e) => {
         instrumentConnectionData.errorOccurred = true;
         const message = e.code === 'EADDRNOTAVAIL'
-          ? `Cannot bind to ${connectionParams.host}:${connectionParams.port} — that address isn't currently assigned to any network interface on this machine. Check the machine's network configuration (static IP / DHCP reservation).`
-          : 'Error while connecting ' + e.code;
+          ? `This computer does not have the IP address ${connectionParams.host} now. Check the network cable, and check the IP address in Settings.`
+          : `This computer cannot open port ${connectionParams.port} (${e.code}).`;
         this._handleClientConnectionIssue(instrumentConnectionData, connectionParams, message, true, e.code);
       });
 
@@ -331,7 +332,7 @@ export class TcpConnectionService implements OnDestroy {
       if (!isError || isNewOutage) {
         this.utilitiesService.logger(
           'info',
-          `Will restart listening on ${connectionParams.host}:${connectionParams.port} in ${delay / 1000} seconds`,
+          `The tool tries to open port ${connectionParams.port} on this computer again in ${delay / 1000} seconds`,
           instrumentConnectionData.instrumentId
         );
       }
@@ -354,7 +355,7 @@ export class TcpConnectionService implements OnDestroy {
       if (!isError || isNewOutage) {
         this.utilitiesService.logger(
           'info',
-          `Will retry connection to ${connectionParams.host}:${connectionParams.port} in ${delay / 1000} seconds`,
+          `The tool tries to connect to ${connectionParams.host}:${connectionParams.port} again in ${delay / 1000} seconds`,
           instrumentConnectionData.instrumentId
         );
       }
@@ -397,7 +398,10 @@ export class TcpConnectionService implements OnDestroy {
   private recordConnectionFailure(connectionParams: ConnectionParams, failureCode: string): boolean {
     const key = this._generateConnectionOutageKey(connectionParams);
     const now = Date.now();
-    if (this.activeConnectionOutages.has(key)) {
+    const known = this.activeConnectionOutages.get(key);
+    // The reason can change, such as when a cable comes back but the port is in use
+    this.activeConnectionOutages.set(key, failureCode);
+    if (known !== undefined) {
       const lastLoggedAt = this.lastConnectionOutageLogAt.get(key) ?? 0;
       if (now - lastLoggedAt < TcpConnectionService.OUTAGE_LOG_REMINDER_INTERVAL_MS) return false;
 
@@ -407,7 +411,6 @@ export class TcpConnectionService implements OnDestroy {
 
     // A retry is part of the existing outage, not a new failure. Recording only
     // this state transition keeps aggregate reporting meaningful and bounded.
-    this.activeConnectionOutages.add(key);
     this.lastConnectionOutageLogAt.set(key, now);
     this.recordConnectionEvent('instrument.connection_failed', connectionParams, 'failed', failureCode);
     return true;
@@ -576,7 +579,12 @@ export class TcpConnectionService implements OnDestroy {
 
   /** True from the first failed attempt until the next connection. */
   hasConnectionOutage(connectionParams: ConnectionParams): boolean {
-    return this.activeConnectionOutages.has(this._generateConnectionOutageKey(connectionParams));
+    return this.connectionError(connectionParams) !== undefined;
+  }
+
+  /** The error code of the failed attempts, such as EADDRINUSE. */
+  connectionError(connectionParams: ConnectionParams): string | undefined {
+    return this.activeConnectionOutages.get(this._generateConnectionOutageKey(connectionParams));
   }
 
   // Conservative connection checking - only checks obvious failures

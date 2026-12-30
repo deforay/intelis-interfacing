@@ -70,7 +70,7 @@ test.describe('Check Home Page', async () => {
     await firstWindow.getByPlaceholder('Login Password').fill('admin');
     await firstWindow.getByRole('button', { name: 'Sign in' }).click();
 
-    await expect(firstWindow.getByRole('heading', { name: 'Interface Tool Settings' })).toBeVisible();
+    await expect(firstWindow.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     await firstWindow.getByText('LIS Connection', { exact: true }).click();
     await expect(firstWindow.getByRole('heading', { name: 'Which system does your laboratory use?' })).toBeVisible();
     await firstWindow.getByRole('button', { name: /My laboratory uses InteLIS/ }).click();
@@ -83,9 +83,9 @@ test.describe('Check Home Page', async () => {
     await expect(firstWindow.getByText(/telemetry/i)).toHaveCount(0);
     await firstWindow.getByText('Troubleshooting', { exact: true }).click();
     await expect(firstWindow.getByRole('heading', { name: 'Log Housekeeping' })).toBeVisible();
-    await expect(firstWindow.getByText('Seven days with recorded activity are always kept')).toBeVisible();
-    await firstWindow.getByRole('button', { name: 'Review Log Cleanup' }).click();
-    await expect(firstWindow.getByText(/Nothing to clean up/)).toBeVisible();
+    await expect(firstWindow.getByText('The logs of the last seven days of use are always kept')).toBeVisible();
+    await firstWindow.getByRole('button', { name: 'Delete Old Logs' }).click();
+    await expect(firstWindow.getByText('There are no old logs to delete.')).toBeVisible();
   });
 
   test('does not submit results without a connected installation', async () => {
