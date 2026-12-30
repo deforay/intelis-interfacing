@@ -212,9 +212,11 @@ describe('TcpConnectionService with real connections', () => {
     const socket = await first;
     await vi.waitFor(() => expect(service.isActuallyConnected(params)).toBe(true));
     const second = connected(instrument);
+    service.useSettings({ ...params, labName: 'New Lab' });
     socket.end();
 
     (await second).destroy();
+    expect([...service.connectionStack.values()][0].labName).toBe('New Lab');
     service.disconnect(params);
     instrument.close();
   });
