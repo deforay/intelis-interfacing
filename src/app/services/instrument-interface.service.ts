@@ -4,7 +4,7 @@ import { InstrumentConnectionStack } from '../interfaces/instrument-connections.
 import { RawMachineData } from '../interfaces/raw-machine-data.interface';
 import { UtilitiesService } from './utilities.service';
 import { TcpConnectionService } from './tcp-connection.service';
-import { HL7HelperService } from './hl7-helper.service';
+import { HL7HelperService, HL7Specimen } from './hl7-helper.service';
 import { ASTMFrameToken, ASTMHelperService, ASTMProcessingResult } from './astm-helper.service';
 import { ElectronStoreService } from './electron-store.service';
 import { applyResultRules, effectiveResultRules, ResultRule } from '../../../shared/result-rules';
@@ -289,8 +289,8 @@ export class InstrumentInterfaceService {
    * from. A message that cannot be parsed is reported and the others are
    * still read.
    */
-  private hl7SpecimensIn(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, report: boolean): ReturnType<HL7HelperService['hl7Specimens']> {
-    const specimens: ReturnType<HL7HelperService['hl7Specimens']> = [];
+  private hl7SpecimensIn(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, report: boolean): HL7Specimen[] {
+    const specimens: HL7Specimen[] = [];
     for (let rawText of rawHl7Text.split('MSH|')) {
       if (rawText.trim() === '') { continue; }
 
@@ -321,7 +321,7 @@ export class InstrumentInterfaceService {
     instrumentConnectionData: InstrumentConnectionStack,
     rawHl7Text: string,
     report: boolean,
-    read: (specimen: ReturnType<HL7HelperService['hl7Specimens']>[number]) => any,
+    read: (specimen: HL7Specimen) => any,
     unreadable?: { count: number }
   ): any[] {
     const results: any[] = [];
@@ -392,6 +392,11 @@ export class InstrumentInterfaceService {
 
   private readHL7Alinity(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, report = true, unreadable?: { count: number }): any[] {
     return this.readEachSpecimen(instrumentConnectionData, rawHl7Text, report, specimen => {
+      if (specimen.listed) {
+        this.reportUnreadableSpecimen(instrumentConnectionData, 'The message lists its samples apart from the results. No result is stored for this sample.', report);
+        return null;
+      }
+
       // For Alinity, the first OBX of each SPM is its result
       const singleObx = specimen.obx[0];
       if (!singleObx) {
@@ -431,6 +436,11 @@ export class InstrumentInterfaceService {
 
   private readHL7Roche68008800(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, report = true, unreadable?: { count: number }): any[] {
     return this.readEachSpecimen(instrumentConnectionData, rawHl7Text, report, specimen => {
+      if (specimen.listed) {
+        this.reportUnreadableSpecimen(instrumentConnectionData, 'The message lists its samples apart from the results. No result is stored for this sample.', report);
+        return null;
+      }
+
       const obxArray = specimen.obx;
       let singleObx = null;
 
