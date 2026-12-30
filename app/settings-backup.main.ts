@@ -5,7 +5,7 @@
 // IPC. The renderer sends "export encrypted, here is the passphrase" and gets
 // back a status; it never handles the plaintext payload.
 
-import { ipcMain, dialog, shell, BrowserWindow } from 'electron';
+import { ipcMain, dialog, shell } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as log from 'electron-log/main';
@@ -41,7 +41,6 @@ export interface SettingsBackupDeps {
   store: any;
   appVersion: string;
   userDataPath: string;
-  getWindow: () => BrowserWindow | null;
 }
 
 function formatUnknownError(error: unknown): string {
@@ -367,8 +366,6 @@ export function registerSettingsBackupIpc(deps: SettingsBackupDeps): void {
         deps.store.set(key, importedSettings[key]);
       });
       chosenImportPath = null;
-
-      deps.getWindow()?.webContents.send('imported-settings', importedSettings);
 
       return {
         status: 'success',

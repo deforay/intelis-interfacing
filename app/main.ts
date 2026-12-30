@@ -1,8 +1,11 @@
-import { app, BrowserWindow, screen, ipcMain, dialog, Tray, Menu, nativeImage, shell } from 'electron';
+import { app, BrowserWindow, screen, ipcMain, dialog, net, Tray, Menu, nativeImage, shell } from 'electron';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import * as mysql from 'mysql2';
-import { createUniversalMySQLPoolConfig } from './mysql-config.main';
+import { MysqlConnection } from './mysql-connection.main';
+import { askLis, fetchLisInstruments } from './lis-api.main';
+import { saveSettingFromPage, settingsForPage } from './page-settings.main';
+import { MysqlCheckRequest } from '../shared/page-settings';
 import * as sqlite3 from '@vscode/sqlite3';
 
 import * as log from 'electron-log/main';
@@ -527,6 +530,13 @@ function writeLogInBackground(): void {
   });
 }
 
+/** The error of a damaged file repeats a part of the file, which can hold a password. */
+function settingsError(error: unknown): string {
+  return error instanceof SyntaxError
+    ? 'The settings file is damaged.'
+    : (error as Error)?.message ?? 'The setting was not saved.';
+}
+
 function logsDirectory(): string {
   return path.join(app.getPath('userData'), 'logs');
 }
@@ -537,7 +547,6 @@ function createWindow(): BrowserWindow {
 
   configureLogging();
 
-  Store.initRenderer();
   store = createStore();
 
   store.set('appPath', path.join(app.getPath('userData'), '/', sqliteDbName));
@@ -604,8 +613,6 @@ try {
     });
   }
 
-  const mysqlPools: Record<string, any> = {}; // simple in-memory cache of pools
-
   function registerIpcHandlers() {
     registerIntelisConnectionIpc(store);
     registerResultWebhookIpc(store, getSQLiteDBConnection);
@@ -616,15 +623,13 @@ try {
     registerSettingsBackupIpc({
       store,
       appVersion: appVersion(),
-      userDataPath: app.getPath('userData'),
-      getWindow: () => win
+      userDataPath: app.getPath('userData')
     });
 
     startScheduledSettingsBackups({
       store,
       appVersion: appVersion(),
-      userDataPath: app.getPath('userData'),
-      getWindow: () => win
+      userDataPath: app.getPath('userData')
     });
 
     ipcMain.handle('getUserDataPath', () => {
@@ -640,71 +645,37 @@ try {
       return { success: true };
     });
 
-    ipcMain.handle('mysql-create-pool', (event, config) => {
-      const key = JSON.stringify(config);
-      if (!mysqlPools[key]) {
-        const universalConfig = createUniversalMySQLPoolConfig(config);
-        try {
-          mysqlPools[key] = mysql.createPool(universalConfig);
-          mysqlPools[key].on('connection', (connection: any) => {
-            console.log('MySQL connection established');
-            const compatibilityQueries = [
-              "SET SESSION sql_mode=(SELECT REPLACE(@@sql_mode, 'ONLY_FULL_GROUP_BY', ''))",
-              "SET SESSION INTERACTIVE_TIMEOUT=600",
-              "SET SESSION WAIT_TIMEOUT=600"
-            ];
-            compatibilityQueries.forEach(query => {
-              connection.query(query, (err: any) => {
-                if (err) {
-                  console.warn(`Non-critical SQL mode warning: ${err.message}`);
-                }
-              });
-            });
-          });
-          mysqlPools[key].on('error', (err: any) => {
-            console.error('MySQL pool error:', err.message);
-          });
-        } catch (error) {
-          console.error('Error creating MySQL pool:', error);
-          throw error;
-        }
+    // The page needs its settings before it can draw, so these two answer at
+    // once. Passwords and keys never cross here: see page-settings.main.ts.
+    ipcMain.on('settings-read', event => {
+      // Always answer: the page stands still until it gets one
+      try {
+        event.returnValue = { ok: true, settings: settingsForPage(store) };
+      } catch (error) {
+        log.error(`Could not read the settings: ${settingsError(error)}`);
+        event.returnValue = { ok: false };
       }
-      return { status: 'ok' };
     });
 
-    ipcMain.handle('mysql-query', (event, config, query: string, values?: any[]) => {
-      const key = JSON.stringify(config);
-      if (!mysqlPools[key]) {
-        const universalConfig = createUniversalMySQLPoolConfig(config);
-        mysqlPools[key] = mysql.createPool(universalConfig);
+    ipcMain.on('settings-save', (event, key: string, value: unknown) => {
+      try {
+        saveSettingFromPage(store, key, value);
+        event.returnValue = { ok: true };
+      } catch (error) {
+        log.error(`Could not save a setting: ${settingsError(error)}`);
+        event.returnValue = { ok: false, message: settingsError(error) };
       }
-      return new Promise((resolve, reject) => {
-        mysqlPools[key].query(query, values ?? [], (err: any, results: any) => {
-          if (err) {
-            const errorInfo = {
-              message: err.message,
-              code: err.code,
-              errno: err.errno,
-              sqlState: err.sqlState,
-              sqlMessage: err.sqlMessage,
-              fatal: err.fatal
-            };
-            if (err.code === 'ER_NOT_SUPPORTED_AUTH_MODE') {
-              console.error('MySQL Authentication Error - Try updating user auth method:', errorInfo);
-            } else if (err.code === 'ECONNREFUSED') {
-              console.error('MySQL Connection Refused - Check if MySQL is running:', errorInfo);
-            } else if (err.code === 'ER_ACCESS_DENIED_ERROR') {
-              console.error('MySQL Access Denied - Check credentials:', errorInfo);
-            } else {
-              console.error('MySQL Error:', errorInfo);
-            }
-            reject(err);
-          } else {
-            resolve(results);
-          }
-        });
-      });
     });
+
+    const mysqlConnection = new MysqlConnection(store, mysql);
+    ipcMain.handle('mysql-open', () => mysqlConnection.open());
+    ipcMain.handle('mysql-is-outdated', () => mysqlConnection.isOutdated());
+    ipcMain.handle('mysql-check', (_event, request?: MysqlCheckRequest) => mysqlConnection.check(request));
+    ipcMain.handle('mysql-create-database', () => mysqlConnection.createDatabase());
+    ipcMain.handle('mysql-query', (_event, sql: string, values?: any[]) => mysqlConnection.query(sql, values));
+
+    ipcMain.handle('lis-instruments-fetch', (_event, request?: Record<string, any>) =>
+      fetchLisInstruments(store, request, (url, headers) => askLis(net, url, headers)));
 
     ipcMain.handle('dialog', (event, method, params) => {
       return dialog[method](params);

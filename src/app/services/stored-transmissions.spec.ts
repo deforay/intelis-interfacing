@@ -463,7 +463,7 @@ describe('compacting storage', () => {
   it('leaves results the result webhook has not delivered, once forwarding is set up', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
     storeAsOldBuild(s, COBAS_4800_MESSAGE, '2025-08-17 04:00:00', '2025-08-17 04:00:02');
-    s.store.set('resultWebhook', { enabled: false });
+    s.store.set('resultWebhookConfigured', true);
     s.database.prepare('UPDATE orders SET result_webhook_status = 1').run();
     const [undelivered] = s.rows('SELECT id FROM orders ORDER BY id LIMIT 1').map(row => row.id);
     s.database.prepare('UPDATE orders SET result_webhook_status = 0 WHERE id = ?').run(undelivered);

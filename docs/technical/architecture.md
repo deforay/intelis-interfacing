@@ -18,8 +18,11 @@ analyzer ──TCP──► Angular renderer ──IPC──► main process ─
   directory. Migrations in `app/sqlite-migrations/` are applied in order and
   recorded, so an installation from two years ago and a fresh one converge.
 - **MySQL**, optionally, as the table an LIS on another machine reads.
-- **Settings backups and encrypted export.** The settings file itself is an
-  `electron-store` file that the renderer also opens and writes directly.
+- **Settings**, in an `electron-store` file. Only the main process opens it.
+  The renderer reads and saves settings through `app/page-settings.main.ts`.
+  The renderer can replace a password, a token or an API key. It cannot read
+  one, and it learns only whether one is saved.
+- **Settings backups and encrypted export.**
 - **Result delivery over HTTP**, to the LIS API and the result webhook,
   through Electron's `net.fetch`.
 

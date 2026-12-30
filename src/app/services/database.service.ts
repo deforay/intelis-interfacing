@@ -1,7 +1,6 @@
 import { Injectable, } from '@angular/core';
 import { ElectronService } from '../core/services';
 import { ElectronStoreService } from './electron-store.service';
-import { CryptoService } from './crypto.service'
 import { LoggingService } from './logging.service';
 import { BehaviorSubject, Observable, ReplaySubject, Subject } from 'rxjs';
 import { v4 as uuidv4 } from 'uuid';
@@ -9,6 +8,7 @@ import { TelemetryEventInput } from '../interfaces/telemetry-event.interface';
 import { RawDataFilter, RawDataStore } from '../interfaces/raw-machine-data.interface';
 import { transmissionSha256 } from './transmission-fingerprint';
 import { formatInTimeZone } from '../../../shared/time-zone';
+import { MysqlCheckRequest } from '../../../shared/page-settings';
 import {
   IntelisActivityEvent,
   IntelisResultAcknowledgement,
@@ -85,7 +85,6 @@ export interface ApplicationLogCleanupResult {
 export class DatabaseService {
 
   private mysqlPool = null;
-  private dbConfig = null;
   private commonSettings = null;
   private migrationDir: string; // Path for migrations
   private hasRunMigrations = false;
@@ -261,7 +260,6 @@ export class DatabaseService {
 
   constructor(private readonly electronService: ElectronService,
     private readonly store: ElectronStoreService,
-    private readonly cryptoService: CryptoService,
     private readonly loggingService: LoggingService
   ) {
     this.store.electronStoreObservable().subscribe(config => {
@@ -273,44 +271,19 @@ export class DatabaseService {
 
   private async init() {
     console.log('Initializing database service...');
-    const mysql = this.electronService.mysql;
 
     // Fetch the userData path from Electron
     const userDataPath = await this.electronService.getUserDataPath();
     this.migrationDir = this.path.join(userDataPath, 'mysql-migrations');
     //console.log('User Data Path:', userDataPath);
 
-    // Ensure mysqlPool and dbConfig are not initialized multiple times
-    if (!this.mysqlPool && this.commonSettings?.mysqlHost && this.commonSettings?.mysqlUser && this.commonSettings?.mysqlDb) {
-
-      this.dbConfig = {
-        connectionLimit: 10,
-        waitForConnections: true,
-        queueLimit: 0,
-        connectTimeout: 10000,
-        enableKeepAlive: true,
-        host: this.commonSettings.mysqlHost,
-        user: this.commonSettings.mysqlUser,
-        password: this.cryptoService.decrypt(this.commonSettings.mysqlPassword),
-        database: this.commonSettings.mysqlDb,
-        port: this.commonSettings.mysqlPort,
-        dateStrings: 'date'
-      };
-
-      this.mysqlPool = mysql.createPool(this.dbConfig);
-
-      console.log('MySQL pool created, waiting for connection...');
-
-      await this.setupDatabase();
-
-      this.mysqlPool.on('error', (err) => {
-        this.logCriticalDatabaseIssue(`MySQL pool error: ${err?.message ?? err}`);
-        console.error('MySQL pool error:', err);
-      });
-
-    } else {
-      //console.warn('MySQL Pool or configuration is already initialized or incomplete.');
+    // Once connected, the page stays on that database until it loads again.
+    // Settings loads it again after another server or database is saved.
+    if (this.mysqlPool || !(await this.electronService.openMysql()).configured || this.mysqlPool) {
+      return;
     }
+    this.mysqlPool = this.electronService.mysqlPool;
+    await this.setupDatabase();
   }
 
 
@@ -335,28 +308,15 @@ export class DatabaseService {
       });
   }
 
-  public checkMysqlConnection(
-    mysqlParams?: { host?: string, user?: string, password?: string, port?: string },
-    successCallback?: Function,
-    errorCallback?: Function
-  ): void {
-    const mysql = this.electronService.mysql;
-
-    const connection = mysql.createConnection({
-      host: mysqlParams?.host ?? this.commonSettings.mysqlHost,
-      user: mysqlParams?.user ?? this.commonSettings.mysqlUser,
-      password: this.cryptoService.decrypt(mysqlParams?.password ?? this.commonSettings.mysqlPassword),
-      port: mysqlParams?.port ?? this.commonSettings.mysqlPort
-    });
-
-    connection.connect((err: any) => {
-      if (err) {
-        if (errorCallback) errorCallback(err); // Check if errorCallback exists
-      } else {
-        if (successCallback) successCallback(); // Check if successCallback exists
-        connection.destroy();
-      }
-    });
+  /** Tests the saved server, or the one entered in Settings. */
+  public checkMysqlConnection(mysqlParams?: MysqlCheckRequest, successCallback?: Function, errorCallback?: Function): void {
+    // Asked after every result, also in laboratories that do not use MySQL
+    const checked = mysqlParams || this.commonSettings?.mysqlHost
+      ? this.electronService.checkMysql(mysqlParams)
+      : Promise.reject(new Error('MySQL is not set up.'));
+    checked
+      .then(() => successCallback?.())
+      .catch(error => errorCallback?.(error));
   }
 
   /**
@@ -381,26 +341,7 @@ export class DatabaseService {
       // STEP 1: Ensure database exists using a temporary connection (without database parameter)
       console.log('Step 1: Ensuring database exists...');
       try {
-        await new Promise<void>((resolve, reject) => {
-          const mysql = this.electronService.mysql;
-          const tempConnection = mysql.createConnection({
-            host: this.commonSettings.mysqlHost,
-            user: this.commonSettings.mysqlUser,
-            password: this.cryptoService.decrypt(this.commonSettings.mysqlPassword),
-            port: this.commonSettings.mysqlPort
-          });
-          tempConnection.query(
-            `CREATE DATABASE IF NOT EXISTS \`${this.commonSettings.mysqlDb}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
-            (err) => {
-              tempConnection.destroy();
-              if (err) {
-                reject(err);
-              } else {
-                resolve();
-              }
-            }
-          );
-        });
+        await this.electronService.createMysqlDatabase();
         console.log('✅ Database ensured:', this.commonSettings.mysqlDb);
       } catch (createDbError) {
         console.log('ℹ️ Database creation note:', createDbError.message);

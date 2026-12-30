@@ -1,23 +1,14 @@
 import { Injectable } from '@angular/core';
+import { MysqlCheckRequest } from '../../../../../shared/page-settings';
 
 interface MySQLConnection {
-  query: (q: string, args: any, cb: (err: any, res?: any) => void) => void;
+  query: (q: any, args: any, cb: (err: any, res?: any) => void) => void;
   release: () => void;
 }
 
 interface MySQLPool {
   query: MySQLConnection['query'];
   getConnection: (cb: (err: any, conn: MySQLConnection) => void) => void;
-  on: (event: string, handler: Function) => void;
-}
-
-interface MySQLClient {
-  createPool: (config: any) => MySQLPool;
-  createConnection: (config: any) => {
-    connect: (cb: (err: any) => void) => void;
-    query: (q: string, cb: (err: any, res?: any) => void) => void;
-    destroy: () => void;
-  };
 }
 
 @Injectable({
@@ -30,7 +21,8 @@ export class ElectronService {
 
   ipcRenderer: any;
   fs: any;
-  mysql: MySQLClient;
+  /** Runs queries on the saved MySQL server. The main process holds the login. */
+  mysqlPool: MySQLPool;
   net: any;
 
   constructor() {
@@ -40,39 +32,36 @@ export class ElectronService {
       this.fs = window.require('fs');
       this.net = window.require('net');
 
-      // Simplified MySQL implementation
-      this.mysql = {
-        createPool: (config) => ({
-          on: () => { },
-          query: (q, args, cb) => this.executeQuery(config, q, args, cb),
-          getConnection: (cb) => {
-            const connection = {
-              query: (q, args, cb2) => this.executeQuery(config, q, args, cb2),
-              release: () => { }
-            };
-            cb(null, connection);
-          }
-        }),
-        createConnection: (config) => ({
-          connect: (cb) => this.testConnection(config, cb),
-          query: (q, cb) => this.executeQuery(config, q, [], cb),
-          destroy: () => { }
-        })
+      const query: MySQLConnection['query'] = (sql, args, done) => this.executeQuery(sql, args, done);
+      this.mysqlPool = {
+        query,
+        getConnection: done => done(null, { query, release: () => { } })
       };
     }
   }
 
-  private sanitizeConfig(config: any) {
-    return {
-      host: config.host,
-      port: config.port,
-      user: config.user,
-      password: config.password,
-      database: config.database,
-      connectionLimit: config.connectionLimit,
-      waitForConnections: config.waitForConnections,
-      queueLimit: config.queueLimit
-    };
+  /** Connects to the saved MySQL server. */
+  openMysql(): Promise<{ configured: boolean }> {
+    return this.ipcRenderer.invoke('mysql-open');
+  }
+
+  /** True when the open MySQL connection is not the one in the saved settings. */
+  isMysqlOutdated(): Promise<boolean> {
+    return this.ipcRenderer.invoke('mysql-is-outdated');
+  }
+
+  /** Tests the saved MySQL server, or the one entered in Settings. */
+  async checkMysql(request?: MysqlCheckRequest): Promise<void> {
+    try {
+      await this.ipcRenderer.invoke('mysql-check', request);
+    } catch (error) {
+      throw this.createMySQLError(error);
+    }
+  }
+
+  /** Creates the saved MySQL database if the server does not have it. */
+  createMysqlDatabase(): Promise<void> {
+    return this.ipcRenderer.invoke('mysql-create-database');
   }
 
   private createMySQLError(err: any): any {
@@ -90,24 +79,13 @@ export class ElectronService {
     return { message: 'Unknown MySQL error', code: 'UNKNOWN_ERROR' };
   }
 
-  private executeQuery(config: any, query: string, args: any, callback: (err: any, res?: any) => void) {
+  private executeQuery(query: any, args: any, callback: (err: any, res?: any) => void) {
     try {
-      this.ipcRenderer.invoke('mysql-query', this.sanitizeConfig(config), query, args)
+      this.ipcRenderer.invoke('mysql-query', query, args)
         .then(res => callback(null, res))
         .catch(err => callback(this.createMySQLError(err)));
     } catch (error) {
       console.error('Error invoking IPC for MySQL query:', error);
-      callback(this.createMySQLError(error));
-    }
-  }
-
-  private testConnection(config: any, callback: (err: any) => void) {
-    try {
-      this.ipcRenderer.invoke('mysql-query', this.sanitizeConfig(config), 'SELECT 1')
-        .then(() => callback(null))
-        .catch(err => callback(this.createMySQLError(err)));
-    } catch (error) {
-      console.error('Error invoking IPC for MySQL connection:', error);
       callback(this.createMySQLError(error));
     }
   }

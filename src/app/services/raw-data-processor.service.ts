@@ -275,7 +275,7 @@ export class RawDataProcessorService {
     const cutoff = new Date(Date.now() - RawDataProcessorService.SETTLED_AFTER_DAYS * 24 * 60 * 60 * 1000);
     return {
       storedBefore: formatInTimeZone(cutoff, this.electronStoreService.get('commonConfig')?.timeZone),
-      webhookDelivered: store === 'sqlite' && !!this.electronStoreService.get('resultWebhook')
+      webhookDelivered: store === 'sqlite' && !!this.electronStoreService.get('resultWebhookConfigured')
     };
   }
 

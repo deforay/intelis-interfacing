@@ -13,10 +13,4 @@ export interface LisApiConfig {
   };
 }
 
-export interface LisInstrument {
-  name: string;
-}
-
-export interface LisApiResponse {
-  instruments: LisInstrument[];
-}
+export type LisInstrumentsResult = { ok: true; names: string[] } | { ok: false; message: string };

@@ -1015,15 +1015,8 @@ export class ConsoleComponent implements OnInit, AfterViewInit, OnDestroy {
       this.cdRef.detectChanges();
       return;
     }
-    const mysqlParams = {
-      host: commonSettings.mysqlHost,
-      user: commonSettings.mysqlUser,
-      password: commonSettings.mysqlPassword,
-      port: commonSettings.mysqlPort
-    };
-
     this.utilitiesService.checkMysqlConnection(
-      mysqlParams,
+      undefined,
       () => {
         this.mysqlConnected = true;
         this.cdRef.detectChanges();

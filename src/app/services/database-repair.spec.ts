@@ -198,11 +198,10 @@ describe('repairing MySQL schema drift', () => {
     service.hasRunMigrations = false;
     service.migrationDir = '/migrations';
     service.path = { join: (...parts: string[]) => parts.join('/') };
-    service.cryptoService = { decrypt: (value: string) => value };
     service.electronService = {
       isForceMigrationReplayRequested: vi.fn(async () => false),
       clearForceMigrationReplayRequest: vi.fn(),
-      mysql: { createConnection: () => ({ query: (_sql: string, done: any) => done(null), destroy: vi.fn() }) },
+      createMysqlDatabase: vi.fn(async () => undefined),
       fs: {
         existsSync: () => true,
         readdirSync: () => ['008.sql'],

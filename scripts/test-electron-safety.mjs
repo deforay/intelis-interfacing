@@ -31,6 +31,36 @@ const cases = [
     expect: []
   },
   {
+    name: 'the settings file opened in the page',
+    file: 'src/app/services/electron-store.service.ts',
+    source: `const Store = window.require('electron-store');`,
+    expect: ['secrets-in-the-page']
+  },
+  ...[`store.get('encryptionKey')`, `crypto.createDecipheriv('aes-256-gcm', key, iv)`, `window.require('mysql2')`].map(source => ({
+    name: `a password within reach of the page: ${source}`,
+    file: 'src/app/services/other.service.ts',
+    source,
+    expect: ['secrets-in-the-page']
+  })),
+  ...[`window.require('electron-store')`, `import * as fs from 'node:fs';`].map(source => ({
+    name: `Node in code that the page shares: ${source}`,
+    file: 'shared/page-settings.ts',
+    source,
+    expect: ['node-in-shared-code']
+  })),
+  {
+    name: 'the settings file read directly in the page',
+    file: 'src/app/services/other.service.ts',
+    source: `this.fs.readFileSync(path.join(userData, 'config.json'), 'utf8');`,
+    expect: ['secrets-in-the-page']
+  },
+  {
+    name: 'the settings file opened in the main process',
+    file: 'app/main.ts',
+    source: `const Store = require('electron-store');`,
+    expect: []
+  },
+  {
     name: 'an HTML sink in the renderer',
     file: 'src/app/results.component.ts',
     source: `element.innerHTML = result.value;`,
