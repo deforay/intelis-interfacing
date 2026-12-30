@@ -46,6 +46,9 @@ import { RestartNoticeComponent } from './components/restart-notice/restart-noti
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { HelpTipComponent } from './components/help-tip/help-tip.component';
+import { NoInstrumentsComponent } from './components/no-instruments/no-instruments.component';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -63,13 +66,16 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
     DashboardComponent,
     TransmissionDialogComponent,
     DisplayDateTimePipe,
-    RestartNoticeComponent
+    RestartNoticeComponent,
+    HelpTipComponent,
+    NoInstrumentsComponent
   ],
   imports: [
     BrowserModule,
     MatDialogModule,
     MatAutocompleteModule,
     MatMenuModule,
+    MatTooltipModule,
     MatInputModule,
     MatDatepickerModule,
     MatCheckboxModule,

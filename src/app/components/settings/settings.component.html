@@ -52,27 +52,28 @@
 
               <div class="form-group">
                 <label for="settingsAutoConnect">Skip Sign-in and Connect at Startup</label>
+                <app-help-tip text="With Yes, the tool starts and connects without a person, for example after a power failure." />
                 <div class="custom-select-wrapper">
                   <select id="settingsAutoConnect" formControlName="interfaceAutoConnect" class="form-control" required>
                     <option value="yes">Yes: open the console and connect all instruments</option>
                     <option value="no">No: show the sign-in screen first</option>
                   </select>
                 </div>
-                <small class="help-text">With Yes, the tool starts and connects without a person, for example after a power failure.</small>
               </div>
 
               <div class="form-group">
                 <label for="settingsDateFormat">Display Date Format</label>
+                <app-help-tip text="This changes only the dates on the screen. It does not change saved results or the data sent to the LIS." />
                 <div class="custom-select-wrapper">
                   <select id="settingsDateFormat" formControlName="dateFormat" class="form-control">
                     <option *ngFor="let option of dateFormatOptions" [value]="option.value">{{ option.label }}</option>
                   </select>
                 </div>
-                <small class="help-text">This changes only the dates on the screen. It does not change saved results or the data sent to the LIS.</small>
               </div>
 
               <div class="form-group">
                 <label for="settingsTimeZone">Time Zone</label>
+                <app-help-tip text="The tool uses this time zone for the time when it receives a result. It does not change the times that the instrument sends." />
                 <input id="settingsTimeZone" type="text" formControlName="timeZone" class="form-control"
                   placeholder="Search by city or UTC offset, e.g. UTC+03" autocomplete="off"
                   [matAutocomplete]="autoTimeZone">
@@ -85,7 +86,6 @@
                 <div class="error-message" *ngIf="settingsForm.get('commonSettings.timeZone')?.invalid">
                   Choose a time zone from the list
                 </div>
-                <small class="help-text">The tool uses this time zone for the time when it receives a result. It does not change the times that the instrument sends.</small>
               </div>
 
               <div class="form-group span-2">
@@ -166,7 +166,7 @@
           <div class="lis-choice-panel" *ngIf="!lisConnectionChoice">
             <div class="lis-choice-heading">
               <h2>Which system does your laboratory use?</h2>
-              <p>You can change this later. Your saved settings are kept.</p>
+              <p>If you do not know, ask your LIS administrator. You can change this later.</p>
             </div>
 
             <div class="lis-choice-grid">
@@ -186,11 +186,6 @@
                 <i class="ph ph-caret-right choice-arrow"></i>
               </button>
             </div>
-
-            <div class="choice-help">
-              <i class="ph ph-info"></i>
-              <span>If you do not know, ask your LIS administrator.</span>
-            </div>
           </div>
 
           <div class="config-card managed-connection-card" formGroupName="intelisConnection"
@@ -198,18 +193,15 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-plug"></i>
-                <div>
-                  <h2>Connect to InteLIS</h2>
-                  <span class="header-subtitle">Setup with a Connection Code</span>
-                </div>
+                <h2>Connect to InteLIS</h2>
               </div>
               <button type="button" class="change-connection-button" (click)="showLisConnectionChoices()">
                 <i class="ph ph-arrows-left-right"></i> Change connection type
               </button>
             </div>
             <div class="card-body">
-              <p class="section-description">
-                Enter the Connection Code from the page of your facility in InteLIS. The tool then gets the lab and the instruments automatically.
+              <p class="section-description" *ngIf="!intelisConnectionState.configured">
+                Enter the Connection Code from the page of your facility in InteLIS.
               </p>
 
               <div *ngIf="intelisConnectionState.configured" class="connection-summary"
@@ -315,11 +307,11 @@
 
                 <div class="form-group">
                   <label for="intelisConnectionCode">Connection Code</label>
+                <app-help-tip text="Enter all three parts of the code. You can use a code only one time. A code stops working after some time." />
                   <input id="intelisConnectionCode" type="text" formControlName="connectionCode" class="form-control connection-code-input"
                     placeholder="ABCD-EFGH-JKMP" maxlength="14" autocomplete="one-time-code"
                     inputmode="text" (input)="formatConnectionCode($event)"
                     autocapitalize="characters" spellcheck="false" aria-label="Connection Code">
-                  <small>Enter all three parts of the code. You can use a code only one time. A code stops working after some time.</small>
                 </div>
 
                 <div class="form-actions">
@@ -354,10 +346,7 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-git-branch"></i>
-                <div>
-                  <h2>Connect to another LIS</h2>
-                  <span class="header-subtitle">Setup with API details</span>
-                </div>
+                <h2>Connect to another LIS</h2>
               </div>
               <button type="button" class="change-connection-button" (click)="showLisConnectionChoices()">
                 <i class="ph ph-arrows-left-right"></i> Change connection type
@@ -365,7 +354,7 @@
             </div>
             <div class="card-body">
               <p class="section-description">
-                Enter the details from your LIS administrator. If you have an InteLIS Connection Code, press Change connection type and choose InteLIS.
+                Enter the details from your LIS administrator.
               </p>
 
               <div class="form-group">
@@ -458,16 +447,16 @@
                 <i class="ph ph-microscope"></i>
                 <h2>Instruments</h2>
               </div>
-              <button type="button" class="btn btn-outline-primary" (click)="addInstrument()">
+              <button type="button" class="btn btn-outline-primary" *ngIf="instrumentsSettings.controls.length > 0" (click)="addInstrument()">
                 <i class="ph ph-plus"></i>
                 <span>Add Instrument</span>
               </button>
             </div>
 
             <div formArrayName="instrumentsSettings">
-              <p class="help-text" *ngIf="instrumentsSettings.controls.length === 0">
-                No instruments yet. Add the first one to receive its results.
-              </p>
+              <app-no-instruments *ngIf="instrumentsSettings.controls.length === 0">
+                <button type="button" class="btn btn-primary" (click)="addInstrument()">Add Instrument</button>
+              </app-no-instruments>
 
               <div class="instrument" *ngFor="let instrument of instrumentsSettings.controls; let i = index" [formGroupName]="i">
                 @let tone = instrumentTone(instrument);
@@ -528,12 +517,13 @@
                         </div>
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-displayorder'">Display Order</label>
+                <app-help-tip text="Number 1 is first in the list." />
                           <input [id]="'instrument-' + i + '-displayorder'" type="number" formControlName="displayorder" class="form-control"
                               placeholder="1">
-                          <small class="help-text">Number 1 is first in the list.</small>
                         </div>
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-interfaceConnectionMode'">Connection Mode</label>
+                <app-help-tip text="TCP Client: this computer connects to the instrument. TCP Server: the instrument connects to this computer. The settings of the instrument show which one you need." />
                           <div class="custom-select-wrapper">
                             <select [id]="'instrument-' + i + '-interfaceConnectionMode'" formControlName="interfaceConnectionMode" class="form-control" required
                               (change)="onConnectionModeChange(i, $event)">
@@ -541,14 +531,10 @@
                               <option value="tcpserver">TCP Server</option>
                             </select>
                           </div>
-                          @if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver') {
-                            <small class="help-text">The instrument connects to this computer.</small>
-                          } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpclient') {
-                            <small class="help-text">This computer connects to the instrument.</small>
-                          }
                         </div>
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-analyzerMachineHost'">IP Address</label>
+                          <app-help-tip [text]="addressHelp(instrument)" />
                           <div class="custom-select-wrapper"
                             *ngIf="instrument.get('interfaceConnectionMode')?.value === 'tcpserver'">
                             <select [id]="'instrument-' + i + '-analyzerMachineHost'" formControlName="analyzerMachineHost" class="form-control" required>
@@ -562,8 +548,8 @@
                             <div class="error-message">Choose or enter an address</div>
                           } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver' && isMissingAddress(instrument)) {
                             <div class="error-message">This computer does not have this IP address now.</div>
-                          } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver') {
-                            <small class="help-text">{{ addressHelp(instrument) }}</small>
+                          } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver' && instrument.get('analyzerMachineHost').value.startsWith('127.')) {
+                            <div class="warning-message">Only programs on this computer can connect. For a separate instrument, choose another address.</div>
                           }
                         </div>
                         <div class="form-group">
@@ -581,15 +567,13 @@
 
                     <div class="result-rules-section">
                       <div class="result-rules-heading">
-                        <h3>Result Rules</h3>
-                        <p class="help-text" *ngIf="!resultRulesOf(i).length">
-                          A rule changes a result before the tool saves it. Example: the instrument sends "&gt; Titer max" and the tool saves "&gt; 10000000". Without rules, the tool saves each result as the instrument sends it.
-                        </p>
+                        <h3>Result Rules
+                          <app-help-tip text="A rule changes a result before the tool saves it. Example: the instrument sends &quot;&gt; Titer max&quot; and the tool saves &quot;&gt; 10000000&quot;. If more than one rule fits, the tool uses the first one. Without rules, the tool saves each result as the instrument sends it." />
+                        </h3>
                       </div>
                       @if (resultRulesOf(i).length) {
-                        <p class="help-text">A rule changes a result before the tool saves it. If more than one rule fits, the tool uses the first one.</p>
                         @if (usesContains(i)) {
-                          <p class="help-text">Be careful with "Contains" and numbers. A rule for "20" also changes "1200".</p>
+                          <p class="warning-message">Be careful with "Contains" and numbers. A rule for "20" also changes "1200".</p>
                         }
                         <div class="result-rule result-rule-titles" aria-hidden="true">
                           <span>If the result</span>
@@ -670,16 +654,14 @@
               <div class="header-content">
                 <i class="ph ph-share-fat"></i>
                 <div>
-                  <h2>Result Forwarding</h2>
+                  <h2>Result Forwarding
+                    <app-help-tip text="This is optional. It does not change the LIS connection. The tool sends each new result as JSON (HTTP POST) to the URL, for example to Mirth Connect. If the other system does not accept a result (HTTP status 2xx), the tool sends it again later." />
+                  </h2>
                   <span class="header-subtitle">Send each new result to another system also</span>
                 </div>
               </div>
             </div>
             <div class="card-body">
-              <p class="section-description">
-                This is optional. It does not change the LIS connection. The tool sends each new result as JSON (HTTP POST) to the URL below, for example to Mirth Connect. If the other system does not accept a result (HTTP status 2xx), the tool sends it again later.
-              </p>
-
               <div *ngIf="resultWebhookState.configured" class="connection-summary"
                 [ngClass]="resultWebhookState.enabled && resultWebhookState.health === 'attention' ? 'attention' : 'connected'">
                 <div class="connection-details">
@@ -710,9 +692,7 @@
                   <input type="checkbox" formControlName="enabled">
                   <span>Forward results to this receiver</span>
                 </label>
-                <small class="help-text" *ngIf="!resultWebhookState.activatedAt">
-                  The tool does not send results that it received before you first save this section. If you turn this off, new results are kept. The tool sends them when you turn it on again.
-                </small>
+                <app-help-tip text="The tool does not send results that it received before you first save this section. If you turn this off, new results are kept. The tool sends them when you turn it on again." />
               </div>
 
               <div class="form-group">
@@ -783,13 +763,12 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-clock-counter-clockwise"></i>
-                <h2>Automatic Backup</h2>
+                <h2>Automatic Backup
+                  <app-help-tip text="The tool saves a copy of the settings after each change. Use a copy to get your settings back after a mistake or a new installation. The copies do not contain passwords." />
+                </h2>
               </div>
             </div>
             <div class="card-body">
-              <p class="help-text">
-                The tool saves a copy of the settings after each change. Use a copy to get your settings back after a mistake or a new installation. The copies do not contain passwords.
-              </p>
 
               <div class="form-group">
                 <label class="checkbox-label">
@@ -802,19 +781,19 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="backupInterval">Check for changes</label>
+                <app-help-tip text="The tool saves a new copy only if the settings changed." />
                   <select id="backupInterval" class="form-control" [value]="backupConfig.interval"
                     [disabled]="!backupConfig.enabled || backupBusy"
                     (change)="onBackupIntervalChange($any($event.target).value)">
                     <option *ngFor="let option of backupIntervals" [value]="option.value">{{ option.label }}</option>
                   </select>
-                  <small class="help-text">The tool saves a new copy only if the settings changed.</small>
                 </div>
                 <div class="form-group">
                   <label for="backupRetention">Recent backups to keep</label>
+                <app-help-tip text="The tool also keeps one copy for each week (3 months) and one for each month (2 years)." />
                   <input id="backupRetention" type="number" class="form-control" min="1" max="100"
                     [value]="backupConfig.retention" [disabled]="!backupConfig.enabled || backupBusy"
                     (change)="onBackupRetentionChange($any($event.target).value)">
-                  <small class="help-text">The tool also keeps one copy for each week (3 months) and one for each month (2 years).</small>
                 </div>
               </div>
 
@@ -849,20 +828,13 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-export"></i>
-                <h2>Manual Export and Import</h2>
+                <h2>Manual Export and Import
+                  <app-help-tip text="Use this to copy the settings to another computer. You can export the settings only, or the settings and the passwords. A file with passwords is protected with a passphrase. Nobody can open the file without the passphrase." />
+                </h2>
               </div>
             </div>
             <div class="card-body">
-              <p class="help-text">
-                Use this to copy the settings to another computer. You can export the settings only, or the settings and the passwords. A file with passwords is protected with a passphrase. Nobody can open the file without the passphrase.
-              </p>
-              <div class="retention-notice">
-                <i class="ph ph-shield-check"></i>
-                <div>
-                  <strong>Each computer has its own connection to InteLIS</strong>
-                  <p>The file does not contain the InteLIS connection of this computer. Connect the other computer with its own code.</p>
-                </div>
-              </div>
+              <p class="help-text">The file does not contain the InteLIS connection. Connect the other computer with its own code.</p>
               <div class="button-row">
                 <button type="button" class="btn btn-outline-primary" (click)="exportSettings()">
                   <i class="ph ph-export"></i>
@@ -883,20 +855,13 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-broom"></i>
-                <h2>Log Housekeeping</h2>
+                <h2>Log Housekeeping
+                  <app-help-tip text="This deletes older logs from this computer and from MySQL. It does not delete results, raw data or usage statistics. Days when the tool was not used do not count. The tool asks you before it deletes." />
+                </h2>
               </div>
             </div>
             <div class="card-body">
-              <div class="retention-notice">
-                <i class="ph ph-shield-check"></i>
-                <div>
-                  <strong>The logs of the last seven days of use are always kept</strong>
-                  <p>Days when the tool was not used do not count.</p>
-                </div>
-              </div>
-              <p class="help-text">
-                This deletes older logs from this computer and from MySQL. It does not delete results, raw data or usage statistics. The tool asks you before it deletes.
-              </p>
+              <p class="help-text">The logs of the last seven days of use are always kept.</p>
               <button type="button" class="btn btn-outline-primary"
                 [disabled]="logCleanupBusy"
                 (click)="reviewApplicationLogCleanup()">
@@ -911,13 +876,12 @@
             <div class="card-header">
               <div class="header-content">
                 <i class="ph ph-database"></i>
-                <h2>Storage</h2>
+                <h2>Storage
+                  <app-help-tip text="Older versions saved the same data more than one time. The tool removes the extra copies automatically, for results that are older than one week and already sent. The disk has more free space after the next start. To do this now for all results, press Compact Storage. The tool never deletes results or raw data." />
+                </h2>
               </div>
             </div>
             <div class="card-body">
-              <p class="help-text">
-                Older versions saved the same data more than one time. This makes the database large. The tool removes the extra copies automatically, for results that are older than one week and already sent. The disk has more free space after the next start of the tool. To do this now for all results, press Compact Storage. The tool never deletes results or raw data.
-              </p>
               <table class="storage-usage" *ngIf="storageUsage">
                 <tr>
                   <th></th>
@@ -982,8 +946,9 @@
             <div class="card-body">
               <div class="form-group">
                 <label for="repairDatabase">Repair Database</label>
+                <app-help-tip text="Use this if the support team asks you, or if the tool does not save results after an update. The tool repairs the database on this computer and on MySQL." />
                 <p class="help-text">
-                  Use this if the support team asks you, or if the tool does not save results after an update. The tool restarts and repairs the database on this computer and on MySQL. Your results and settings are kept.
+                  The tool restarts. Your results and settings are kept.
                 </p>
                 <button id="repairDatabase" type="button" class="btn btn-outline-primary" (click)="repairDatabase()">
                   <i class="ph ph-arrows-clockwise"></i>
@@ -992,9 +957,7 @@
               </div>
               <div class="form-group">
                 <label for="openLogsFolder">Log Files</label>
-                <p class="help-text">
-                  Send these files to the support team when they ask for the logs. The file name shows the date when the tool started.
-                </p>
+                <app-help-tip text="Send these files to the support team when they ask for the logs. The file name shows the date when the tool started." />
                 <button id="openLogsFolder" type="button" class="btn btn-outline-secondary" (click)="openLogsFolder()">
                   <i class="ph ph-folder-open"></i>
                   <span>Open Logs Folder</span>

@@ -141,15 +141,14 @@ app-root {
   &.bad { border-radius: 2px; background: var(--bad); }
 }
 
-.ui-empty {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.6rem;
-
-  h1 { margin: 0; font-size: var(--text-title); font-weight: 600; }
-  p { margin: 0; color: var(--ink-soft); }
+.help-tip-text .mdc-tooltip__surface {
+  max-width: 20rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--ink);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: var(--text-small);
+  line-height: 1.45;
 }
 
 input:invalid,
