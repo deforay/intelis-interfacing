@@ -4,6 +4,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { ElectronService } from '../core/services';
 import { LoggingService, LogOptions } from './logging.service';
 import { ElectronStoreService } from './electron-store.service';
+import { MysqlCheckRequest } from '../../../shared/page-settings';
 import { formatDisplayDateTime } from '../../../shared/date-display';
 
 type LogLevel = 'info' | 'success' | 'warn' | 'error' | 'verbose';
@@ -34,7 +35,7 @@ export class UtilitiesService {
   ) {
   }
 
-  checkMysqlConnection(mysqlParams: { host: string, user: string, password: string, port: string }, successCallback: Function, errorCallback: Function): void {
+  checkMysqlConnection(mysqlParams: MysqlCheckRequest | undefined, successCallback: Function, errorCallback: Function): void {
     this.dbService.checkMysqlConnection(mysqlParams, successCallback, errorCallback);
   }
 

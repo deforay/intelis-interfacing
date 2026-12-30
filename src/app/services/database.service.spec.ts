@@ -23,6 +23,39 @@ describe('DatabaseService result durability', () => {
     machine_used: 'ANALYZER-1'
   };
 
+  it('does not ask for a MySQL check when MySQL is not set up', async () => {
+    const service = createService();
+    service.electronService = { checkMysql: vi.fn().mockResolvedValue(undefined) };
+    const check = (params?: unknown) => new Promise(resolve =>
+      service.checkMysqlConnection(params, () => resolve('connected'), (error: Error) => resolve(error.message)));
+
+    service.commonSettings = { labID: 'LAB001' };
+    expect(await check()).toBe('MySQL is not set up.');
+    expect(service.electronService.checkMysql).not.toHaveBeenCalled();
+
+    expect(await check({ host: 'entered-in-settings' })).toBe('connected');
+    service.commonSettings = { mysqlHost: '127.0.0.1' };
+    expect(await check()).toBe('connected');
+  });
+
+  it('connects to MySQL once, and stays on that database while the page is at work', async () => {
+    const service = createService();
+    service.path = { join: (...parts: string[]) => parts.join('/') };
+    service.setupDatabase = vi.fn().mockResolvedValue(undefined);
+    const openMysql = vi.fn().mockResolvedValueOnce({ configured: false }).mockResolvedValue({ configured: true });
+    service.electronService = { getUserDataPath: vi.fn().mockResolvedValue('/data'), openMysql, mysqlPool: {} };
+
+    await service.init();
+    expect(service.mysqlPool).toBeUndefined();
+
+    // Every saved setting starts this again, also while the first is under way
+    await Promise.all([service.init(), service.init()]);
+    expect(service.setupDatabase).toHaveBeenCalledOnce();
+    const asked = openMysql.mock.calls.length;
+    await service.init();
+    expect(openMysql).toHaveBeenCalledTimes(asked);
+  });
+
   it('stores a pending SQLite copy when MySQL is unavailable', async () => {
     const service = createService();
     service.checkMysqlConnection = vi.fn((_params, _success, failure) => failure(new Error('offline')));

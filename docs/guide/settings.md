@@ -29,7 +29,7 @@ results from MySQL.
 | **MySQL Port** | Default `3306` |
 | **Database Name** | e.g. `interfacing` |
 | **Database User** | MySQL username |
-| **Database Password** | MySQL password |
+| **Database Password** | MySQL password. After saving, leave it blank to keep the saved password. If you change the host, port or user, enter it again. |
 
 **Test Connection** proves the database is reachable before you save a
 configuration that depends on it.
@@ -148,6 +148,9 @@ Connection** and choose **My laboratory uses another LIS**.
 
 **Test / Fetch Instruments** tests the connection and retrieves the names. You
 can type them by hand instead.
+
+After saving, leave the token, password or API key blank to keep the saved one.
+If you change the server address or the username, enter it again.
 
 ## Result forwarding
 

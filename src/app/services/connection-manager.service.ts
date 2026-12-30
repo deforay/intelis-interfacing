@@ -252,12 +252,20 @@ export class ConnectionManagerService implements OnDestroy {
     return this.activeInstrumentsSubject.asObservable();
   }
 
-  /** The instruments sending data at this moment, by name. */
   /** True while received data is not yet stored. A restart waits for it. */
   hasUnsavedData(): boolean {
     return this.instrumentInterfaceService.hasUnsavedData();
   }
 
+  /** Waits until everything received is stored, or until the longest wait is over. */
+  async waitForSaves(longestWaitMs = 120_000): Promise<void> {
+    const end = Date.now() + longestWaitMs;
+    while (this.hasUnsavedData() && Date.now() < end) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+  }
+
+  /** The instruments sending data at this moment, by name. */
   instrumentsReceiving(): string[] {
     return [...this.activeInstruments.values()]
       .filter(instrument => instrument.transmissionInProgress)

@@ -31,6 +31,7 @@ release is only built from a commit that passed it.
 | `test:migrations` | The migration chain applies cleanly to an empty database and to a legacy schema |
 | `test:result-webhook-main` | The first save of result forwarding marks only the results already stored as not queued |
 | `test:settings-crypto` | Encrypted exports are actually encrypted, and tampering is detected |
+| `test:page-settings` | The renderer never receives a saved password, a blank field keeps it, and settings from older versions still work |
 | `test:mysql-login` | The tool can log in to a MySQL 8 server without TLS |
 | `test:packaged-paths` | Modules the main process imports from outside `app/` are packaged, and libraries have the same version in both package files |
 | `test:safety-guard` | The renderer safety check still fires on the shapes it exists to catch |

@@ -7,28 +7,26 @@ describe('ElectronStoreService', () => {
   let settingsChanged: () => void;
   const originalRequire = (window as any).require;
 
-  /** Like electron-store: every read parses the settings file again. */
-  class FakeStore {
-    get store() {
+  /** Like the main process: every question reads the settings file again. */
+  function answer(channel: string, key?: string, value?: any) {
+    if (channel === 'settings-read') {
       reads++;
-      return structuredClone(file);
+      return file ? { ok: true, settings: structuredClone(file) } : { ok: false };
     }
-    get(key: string) {
-      return this.store[key];
-    }
-    set(key: string, value: any) {
-      file[key] = structuredClone(value);
-    }
+    if (key === 'refused') return { ok: false, message: 'The setting refused was not saved.' };
+    file[key] = structuredClone(value);
+    return { ok: true };
   }
 
   beforeEach(() => {
-    file = { commonConfig: { dateFormat: 'dd/MM/yyyy' }, encryptionKey: 'key' };
+    file = { commonConfig: { dateFormat: 'dd/MM/yyyy' } };
     reads = 0;
-    (window as any).require = (name: string) => name === 'electron-store'
-      ? FakeStore
-      : { ipcRenderer: { on: (channel: string, listener: () => void) => {
+    (window as any).require = () => ({ ipcRenderer: {
+      sendSync: answer,
+      on: (channel: string, listener: () => void) => {
         if (channel === 'settings-changed') settingsChanged = listener;
-      } } };
+      }
+    } });
   });
 
   afterEach(() => {
@@ -74,7 +72,19 @@ describe('ElectronStoreService', () => {
     expect(service.get('commonConfig').dateFormat).toBe('dd/MM/yyyy');
   });
 
-  it('keeps the encryption key out of the settings it hands out together', () => {
-    expect(new ElectronStoreService().getAll()).not.toHaveProperty('encryptionKey');
+  it('goes on with the last settings while the file cannot be read', () => {
+    const service = new ElectronStoreService();
+    file = null;
+    settingsChanged();
+    expect(service.get('commonConfig').dateFormat).toBe('dd/MM/yyyy');
+
+    file = { commonConfig: { dateFormat: 'yyyy-MM-dd' } };
+    expect(service.get('commonConfig').dateFormat).toBe('yyyy-MM-dd');
+  });
+
+  it('fails when the main process did not save the setting', () => {
+    const service = new ElectronStoreService();
+
+    expect(() => service.set('refused', 'x')).toThrow('was not saved');
   });
 });

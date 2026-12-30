@@ -78,6 +78,21 @@ const RULES = [
     why: 'Turns data into code. In this renderer that means turning data into Node.',
     instead: 'Parse it (JSON.parse) or dispatch on a lookup table.',
   },
+  {
+    id: 'secrets-in-the-page',
+    where: /^src\//,
+    pattern: /['"`]electron-store['"`]|encryptionKey|createDecipheriv|['"`]mysql2['"`]|config\.json/,
+    why: 'Reads the settings file or its passwords in the page. A script in the page could then take '
+       + 'the MySQL password and the LIS credentials.',
+    instead: 'Ask the main process for a result, not for a password (app/page-settings.main.ts).',
+  },
+  {
+    id: 'node-in-shared-code',
+    where: /^shared\//,
+    pattern: /\brequire\s*\(|from\s+['"`](node:|electron|mysql2|fs['"`])/,
+    why: 'The page loads the modules in shared/, so a file or a password read there is read in the page.',
+    instead: 'Keep shared/ to types and calculations. Put file and network work in app/.',
+  },
 ];
 
 // Protection that must stay in place. The rules above find something unsafe that

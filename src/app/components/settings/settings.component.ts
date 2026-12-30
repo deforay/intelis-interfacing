@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { ElectronService } from '../../core/services';
 import { ElectronStoreService } from '../../services/electron-store.service';
 import { UtilitiesService } from '../../services/utilities.service';
-import { CryptoService } from '../../services/crypto.service';
+import { SavedSecrets, sameMysqlLogin, sameServer } from '../../../../shared/page-settings';
 import { v4 as uuidv4 } from 'uuid';
 import { ConnectionManagerService } from '../../services/connection-manager.service';
 import { Subscription } from 'rxjs';
@@ -153,7 +153,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
     private readonly router: Router,
     private readonly electronStoreService: ElectronStoreService,
     private readonly utilitiesService: UtilitiesService,
-    private readonly cryptoService: CryptoService,
     private readonly connectionManagerService: ConnectionManagerService,
     private readonly databaseService: DatabaseService,
     private readonly lisApiService: LisApiService,
@@ -230,19 +229,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
       commonSettings: commonSettingsStore
     });
 
-    // Load saved LIS API config with decrypted credentials
+    // The saved passwords are not in these settings. Their fields stay empty.
     if (lisApiConfigStore) {
-      const decryptedConfig = { ...lisApiConfigStore };
-      if (decryptedConfig.credentials) {
-        decryptedConfig.credentials = {
-          token: this.cryptoService.decrypt(decryptedConfig.credentials.token || ''),
-          username: this.cryptoService.decrypt(decryptedConfig.credentials.username || ''),
-          password: this.cryptoService.decrypt(decryptedConfig.credentials.password || ''),
-          apiKey: this.cryptoService.decrypt(decryptedConfig.credentials.apiKey || '')
-        };
-      }
-      this.settingsForm.patchValue({ lisApiSettings: decryptedConfig });
-      if (decryptedConfig.url) {
+      this.settingsForm.patchValue({ lisApiSettings: lisApiConfigStore });
+      if (lisApiConfigStore.url) {
         this.lisConnectionChoice = 'other';
       }
     }
@@ -525,10 +515,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
       next: (names) => {
         this.lisInstrumentNames = names;
         this.lisApiFetchStatus = 'success';
+        this.cdRef.detectChanges();
       },
       error: (err) => {
         this.lisApiFetchError = err.message || 'Failed to fetch instruments';
         this.lisApiFetchStatus = 'error';
+        this.cdRef.detectChanges();
       }
     });
   }
@@ -1048,18 +1040,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
       // Store the form values before disconnecting instruments
       const updatedSettings = structuredClone(this.settingsForm.value);
 
-      // Encrypt the MySQL password before saving
-      updatedSettings.commonSettings.mysqlPassword = this.cryptoService.encrypt(updatedSettings.commonSettings.mysqlPassword);
-
-      // Encrypt LIS API credentials before saving
-      const lisApiConfig = structuredClone(updatedSettings.lisApiSettings);
-      if (lisApiConfig.credentials) {
-        lisApiConfig.credentials.token = this.cryptoService.encrypt(lisApiConfig.credentials.token || '');
-        lisApiConfig.credentials.username = this.cryptoService.encrypt(lisApiConfig.credentials.username || '');
-        lisApiConfig.credentials.password = this.cryptoService.encrypt(lisApiConfig.credentials.password || '');
-        lisApiConfig.credentials.apiKey = this.cryptoService.encrypt(lisApiConfig.credentials.apiKey || '');
-      }
-
       // Ensure all required keys exist in each instrument setting
       updatedSettings.instrumentsSettings = updatedSettings.instrumentsSettings.map(instrument => {
         return instrumentForSave(instrument);
@@ -1094,10 +1074,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
       // Wait for all disconnections to complete
       Promise.all(disconnectPromises).then(() => {
-        // Save settings to electron store
+        // The LIS login first: if it cannot be saved, the MySQL settings stay as
+        // they are, and results do not go on to a database that was replaced.
+        this.electronStoreService.set('lisApiConfig', updatedSettings.lisApiSettings);
         this.electronStoreService.set('commonConfig', updatedSettings.commonSettings);
         this.electronStoreService.set('instrumentsConfig', updatedSettings.instrumentsSettings);
-        this.electronStoreService.set('lisApiConfig', lisApiConfig);
 
         // Remove the saving notification
         savingNotification.remove();
@@ -1118,7 +1099,16 @@ export class SettingsComponent implements OnInit, OnDestroy {
         (window as any).returnFromSettings = true;
 
         // Navigate back to console after a brief delay to allow settings to take effect
-        setTimeout(() => {
+        setTimeout(async () => {
+          // A failed question must not leave the page on the old database
+          if (await this.electronService.isMysqlOutdated().catch(() => true)) {
+            // Ends all work on the old database before the new one is used. What
+            // an instrument has sent is stored first: loading again would lose it.
+            await this.connectionManagerService.waitForSaves();
+            window.location.hash = '#/console';
+            window.location.reload();
+            return;
+          }
           this.router.navigate(['/console'], {
             state: { returnFromSettings: true }
           });
@@ -1208,11 +1198,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
           message: 'MySQL Connected successfully. Please click on SAVE SETTINGS to update these settings.'
         });
       },
-      (err: string) => {
+      (err: { message?: string }) => {
         this.electronService.openDialog('showMessageBox', {
           type: 'error',
           message: `Unable to connect to MySQL database on host ${commonSettings.mysqlHost}`,
-          detail: `${err}\n\nPlease check if all the database connection settings are correct and MySQL server is running.`
+          detail: `${err?.message ?? err}\n\nPlease check if all the database connection settings are correct and MySQL server is running.`
         });
       }
     );
@@ -1283,6 +1273,21 @@ export class SettingsComponent implements OnInit, OnDestroy {
       .catch(err => {
         console.error('Could not copy text: ', err);
       });
+  }
+
+  /** Text inside an empty password field: whether a saved one stays in use. */
+  passwordHint(secret: keyof SavedSecrets, whenNotSaved = ''): string {
+    if (!this.electronStoreService.get('savedSecrets')?.[secret]) return whenNotSaved;
+    let sameTarget: boolean;
+    if (secret === 'mysqlPassword') {
+      sameTarget = sameMysqlLogin(this.electronStoreService.get('commonConfig'), this.settingsForm.get('commonSettings').value);
+    } else {
+      const saved = this.electronStoreService.get('lisApiConfig');
+      const entered = this.settingsForm.get('lisApiSettings').value;
+      sameTarget = sameServer(saved?.url, entered.url)
+        && (secret !== 'lisPassword' || (saved.credentials?.username ?? '') === (entered.credentials.username ?? ''));
+    }
+    return sameTarget ? 'Saved. Leave blank to keep it.' : 'The server or user changed. Enter it again.';
   }
 
   // Password visibility toggle
