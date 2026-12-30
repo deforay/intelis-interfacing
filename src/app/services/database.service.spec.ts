@@ -192,13 +192,13 @@ describe('DatabaseService result durability', () => {
     service.execSqlite = vi.fn(async (query: string) => {
       expect(query).toMatch(/ORDER BY id DESC LIMIT 1$/);
       const newest = [...local].sort((a, b) => b.id - a.id)[0];
-      return [{ lastResultReceived: newest.added_on }];
+      return [{ lastResultReceived: newest.added_on, order_id: `SAMPLE-00${newest.id}` }];
     });
 
     const times = await new Promise<any>((resolve, reject) =>
       service.fetchLastSyncTimes().subscribe({ next: resolve, error: reject }));
 
-    expect(times).toEqual({ lastLimsSync: '2026-09-24 10:05:00', lastResultReceived: '2026-09-24 10:01:00' });
+    expect(times).toMatchObject({ lastLimsSync: '2026-09-24 10:05:00', lastResultReceived: '2026-09-24 10:01:00', latestResult: { order_id: 'SAMPLE-008' } });
   });
 
   it('keeps a received time that is already given', async () => {
@@ -987,9 +987,9 @@ describe('DatabaseService recent results', () => {
     const database = new DatabaseSync(':memory:');
     const columns = (DatabaseService as any).SQLITE_ORDER_COLUMNS.map((column: string) => `${column} TEXT`).join(', ');
     database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, ${columns})`);
-    const insert = database.prepare('INSERT INTO orders (order_id, results, raw_text) VALUES (?, ?, ?)');
-    insert.run('SAMPLE-001', '1250', 'R|1|^^^HIV1RNA|1250');
-    insert.run('SAMPLE-002', '820', 'R|1|^^^HBVDNA|820');
+    const insert = database.prepare('INSERT INTO orders (order_id, results, raw_text, machine_used) VALUES (?, ?, ?, ?)');
+    insert.run('SAMPLE-001', '1250', 'R|1|^^^HIV1RNA|1250', 'ASTM-1');
+    insert.run('SAMPLE-002', '820', 'R|1|^^^HBVDNA|820', 'ASTM-2');
 
     const service = Object.create(DatabaseService.prototype) as any;
     service.execSqlite = vi.fn(async (query: string, values: any[]) => database.prepare(query).all(...values));
@@ -1009,6 +1009,18 @@ describe('DatabaseService recent results', () => {
     const rows = await firstValueFrom<any[]>(createService().fetchRecentResults('HIV1RNA'));
 
     expect(rows.map(row => row.order_id)).toEqual(['SAMPLE-001']);
+  });
+
+  it('shows the results of one instrument, also with a search', async () => {
+    const service = createService();
+    const samples = async (search: string, instrument: string) =>
+      (await firstValueFrom<any[]>(service.fetchRecentResults(search, instrument))).map(row => row.order_id);
+
+    expect(await samples('', 'ASTM-2')).toEqual(['SAMPLE-002']);
+    expect(await samples('HIV1RNA', 'ASTM-1')).toEqual(['SAMPLE-001']);
+    // The search has many alternatives. None of them may let another instrument in
+    expect(await samples('HIV1RNA', 'ASTM-2')).toEqual([]);
+    expect(await service.listResultInstruments()).toEqual(['ASTM-1', 'ASTM-2']);
   });
 
   it('reads the raw text of one result', async () => {

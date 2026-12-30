@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { DatabaseService } from './database.service';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { ElectronService } from '../core/services';
 import { LoggingService, LogOptions } from './logging.service';
 import { ElectronStoreService } from './electron-store.service';
@@ -19,13 +19,6 @@ export class UtilitiesService {
   private readonly moment = require('moment');
   protected timer = null;
   protected logtext = [];
-
-  protected logTextMap = new Map<string, BehaviorSubject<string[]>>();
-
-  protected lastOrdersSubject = new BehaviorSubject([]);
-  lastOrders = this.lastOrdersSubject.asObservable();
-
-
 
   constructor(
     private readonly electronService: ElectronService,
@@ -234,9 +227,13 @@ export class UtilitiesService {
   }
 
 
-  fetchRecentResults(searchParam?: string): Observable<any[]> {
+  fetchRecentResults(searchParam?: string, instrument?: string): Observable<any[]> {
     const trimmedSearchParam = (searchParam || '').trim();
-    return this.dbService.fetchRecentResults(trimmedSearchParam);
+    return this.dbService.fetchRecentResults(trimmedSearchParam, instrument);
+  }
+
+  listResultInstruments(): Promise<string[]> {
+    return this.dbService.listResultInstruments();
   }
 
 
@@ -246,19 +243,6 @@ export class UtilitiesService {
 
   fetchRecentSystemLogs(): Observable<any[]> {
     return this.dbService.fetchRecentSystemLogs();
-  }
-
-  clearLiveLog(instrumentId = null) {
-    if (instrumentId) {
-      // Clear logs for a specific instrument
-      const logSubject = this.getInstrumentLogSubject(instrumentId);
-      logSubject.next([]);
-    } else {
-      // Clear logs for all instruments
-      this.logTextMap.forEach((subject) => {
-        subject.next([]);
-      });
-    }
   }
 
   reSyncRecord(orderId: string): Observable<any> {
@@ -271,15 +255,5 @@ export class UtilitiesService {
 
   fetchLastSyncTimes(): Observable<any> {
     return this.dbService.fetchLastSyncTimes();
-  }
-
-  getInstrumentLogSubject(instrumentId: string): BehaviorSubject<string[]> {
-    if (!instrumentId) {
-      instrumentId = 'general';
-    }
-    if (!this.logTextMap.has(instrumentId)) {
-      this.logTextMap.set(instrumentId, new BehaviorSubject<string[]>([]));
-    }
-    return this.logTextMap.get(instrumentId);
   }
 }

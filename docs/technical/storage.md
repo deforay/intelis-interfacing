@@ -32,7 +32,7 @@ The same shape in SQLite and, when configured, MySQL.
 | `analysed_date_time`, `specimen_date_time`, `authorised_date_time` | As reported |
 | `result_status` | `1` final, `0` not. Every HL7 result is stored as `1`. |
 | `result_status_as_sent` | The status letter the analyzer sent: ASTM O.26 or HL7 OBX.11, such as `F`, `C`, `P`, `X` or `I`. Results stored before 4.8.4 are filled in after start from their `raw_text`, in SQLite only, when the letter is certain. Otherwise `NULL`. |
-| `lims_sync_status` | `0` pending, `1` synced, `2` the LIS did not take it. The console shows `2` as `Could not sync`. |
+| `lims_sync_status` | `0` pending, `1` synced, `2` the LIS did not take it. The Results page shows `2` as `Could not sync`. |
 | `result_webhook_status` | Result forwarding only: `0` pending, `1` delivered, `2` not queued. Local to SQLite. See [result webhook](result-webhook.md). |
 | `raw_text` | The result's own records. For ASTM: the message header, the patient record the order follows, and the order with the records after it. For HL7: the message header and the specimen's segments, or the whole message when it cannot be split by specimen. Before 4.8.0: the whole message or read buffer. |
 | `transmission_id` | The `raw_data.transmission_id` of the transmission the row was read from. `NULL` on rows stored before 4.8.0 until **Compact Storage** links them. |
@@ -50,7 +50,7 @@ cannot be undone.
 |--------|-------|
 | `data` | The transmission as received. For ASTM: one message, from its `H` to its `L` record. Framing that arrives in a later read than the end of the `L` record is not kept. Before each message had its own row: the whole session. |
 | `transmission_id` | A unique UUID, given when the transmission is stored. It is the same in SQLite and MySQL, where the row ids differ. A transmission stored before 4.8.0 gets one when it is first reprocessed, compacted or copied to MySQL. If MySQL already held a copy, each database gives its copy a different UUID. Results point to the UUID in their own database. |
-| `sha256` | SHA-256 of `data` as UTF-8, taken when it is stored. The console's original-data view checks it. |
+| `sha256` | SHA-256 of `data` as UTF-8, taken when it is stored. The original data window checks it. |
 
 The transmission is kept once. Its results point to it by `transmission_id`.
 Nothing in the tool changes or deletes a `raw_data` row. Compacting only fills
@@ -114,7 +114,7 @@ SQLite in the main process before the window opens, MySQL when the renderer
 first connects. A tool left running through an upgrade goes on with the old
 code and the old schema. It reads the version from the `package.json` beside
 `main.js` every minute, which the build can do because it ships without asar.
-When that differs from the running version, the console asks the operator to
+When that differs from the running version, the top bar asks the operator to
 restart (`update-check-installed-version` in `app/update-check.main.ts`).
 
 **An applied migration is never edited.** A machine in a laboratory has already
@@ -168,6 +168,6 @@ make a failed run read as a result.
 ## Sync state
 
 `lims_sync_status` distinguishes pending, synced and failed, and failed results
-can be re-sent from the console. Nothing marks a result synced that was not
+can be re-sent from the Results page. Nothing marks a result synced that was not
 accepted: a result that has not reached the LIS has to stay visibly unsent,
 because the alternative is a result nobody knows is missing.

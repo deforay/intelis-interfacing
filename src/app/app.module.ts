@@ -1,3 +1,4 @@
+import { LogTextPipe } from './pipes/log-text.pipe';
 import { DisplayDateTimePipe } from './pipes/display-date-time.pipe';
 import { BrowserModule } from '@angular/platform-browser';
 import { ErrorHandler, NgModule } from '@angular/core';
@@ -16,6 +17,9 @@ import { HomeModule } from './home/home.module';
 import { AppComponent } from './app.component';
 import { SettingsComponent } from './components/settings/settings.component';
 import { ConsoleComponent } from './components/console/console.component';
+import { ResultsComponent } from './components/results/results.component';
+import { TopBarComponent } from './components/top-bar/top-bar.component';
+import { LogPanelComponent } from './components/log-panel/log-panel.component';
 import { RawDataComponent } from './components/raw-data/raw-data.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 
@@ -51,6 +55,10 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
     AppComponent,
     SettingsComponent,
     ConsoleComponent,
+    ResultsComponent,
+    TopBarComponent,
+    LogPanelComponent,
+    LogTextPipe,
     RawDataComponent,
     DashboardComponent,
     TransmissionDialogComponent,

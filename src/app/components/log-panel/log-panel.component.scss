@@ -1,0 +1,73 @@
+:host {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.viewer {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--log-page);
+}
+
+.lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-width: 0;
+  padding: 0.6rem 0.9rem;
+  overflow-y: auto;
+  // The panel keeps the place itself, see render()
+  overflow-anchor: none;
+  color: var(--log-ink);
+  font-family: ui-monospace, Consolas, "Ubuntu Mono", "DejaVu Sans Mono", monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+
+  // Fills the space below the latest line, so a short log starts at the top
+  &::before {
+    content: '';
+    flex: 1 1 0;
+  }
+}
+
+.line {
+  display: grid;
+  flex: none;
+  grid-template-columns: max-content 4.2rem minmax(0, 1fr);
+  gap: 0.65rem;
+
+  &.success { color: var(--log-ok); }
+  &.warn { color: var(--log-wait); }
+  &.error { color: var(--log-bad); }
+}
+
+.time { color: var(--log-soft); }
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.none {
+  margin: auto;
+  color: var(--log-soft);
+}
+
+.jump {
+  position: absolute;
+  bottom: 0.9rem;
+  left: 50%;
+  transform: translateX(-50%);
+}

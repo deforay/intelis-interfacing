@@ -1,6 +1,6 @@
 import { FormBuilder, FormGroup } from '@angular/forms';
 import { effectiveResultRules, normalizeResultRules } from '../../../../shared/result-rules';
-import { COMMUNICATION_PROTOCOL, CommunicationProtocol } from '../../constants/domain.constants';
+import { COMMUNICATION_PROTOCOL, CommunicationProtocol, PROTOCOL_LABELS } from '../../constants/domain.constants';
 
 /**
  * The protocol each analyzer type is known to send, from the captures its
@@ -19,12 +19,6 @@ export const RECOMMENDED_PROTOCOL: Readonly<Record<string, CommunicationProtocol
   'other-astm-checksum': COMMUNICATION_PROTOCOL.ASTM_CHECKSUM,
   'other-astm-nonchecksum': COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM,
   'other-hl7': COMMUNICATION_PROTOCOL.HL7
-};
-
-const PROTOCOL_LABELS: Readonly<Record<CommunicationProtocol, string>> = {
-  [COMMUNICATION_PROTOCOL.ASTM_CHECKSUM]: 'ASTM (with checksum)',
-  [COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM]: 'ASTM (without checksum)',
-  [COMMUNICATION_PROTOCOL.HL7]: 'HL7'
 };
 
 /**

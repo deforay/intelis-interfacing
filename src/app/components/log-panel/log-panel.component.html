@@ -1,0 +1,43 @@
+<section class="ui-panel">
+  <div class="ui-panel-head">
+    <h2>{{ heading }}</h2>
+    <span class="follow">
+      <span class="ui-dot" [class.ok]="following" [class.wait]="!following"></span>
+      {{ following ? 'Live' : 'Scrolled up' }}
+    </span>
+    <span class="ui-space"></span>
+    <select class="ui-field" [ngModel]="view.level" (ngModelChange)="setLevel($event)" [attr.aria-label]="'Filter by level: ' + heading">
+      @for (level of levels; track level.value) {
+        <option [ngValue]="level.value">{{ level.label }}</option>
+      }
+    </select>
+    <input class="ui-field" type="search" [ngModel]="view.searchText" (ngModelChange)="setSearch($event)"
+      placeholder="Search logs" [attr.aria-label]="'Search: ' + heading">
+    <button type="button" class="ui-btn" (click)="copy()" [disabled]="view.shown.length === 0">
+      <i class="ph ph-copy"></i> Copy
+    </button>
+    <button type="button" class="ui-btn" (click)="clearView()" [disabled]="view.logs.length === 0">
+      <i class="ph ph-eraser"></i> Clear View
+    </button>
+    <ng-content></ng-content>
+  </div>
+
+  <div class="viewer">
+    <div #lines class="lines" tabindex="0" role="log" aria-live="off" [attr.aria-label]="heading" (scroll)="onScroll()">
+      @for (entry of view.shown; track trackLine($index, entry)) {
+        <div class="line" [class]="'line ' + entry.type">
+          <span class="time">{{ entry.timestamp | date:'yyyy-MM-dd HH:mm:ss.SSS' }}</span>
+          <span class="level">{{ entry.type }}</span>
+          <span class="text">{{ entry.message | logText }}</span>
+        </div>
+      } @empty {
+        <div class="none">{{ view.logs.length > 0 ? 'No line matches the filter.' : 'No logs to show.' }}</div>
+      }
+    </div>
+    @if (!following) {
+      <button type="button" class="ui-btn ui-btn-primary jump" (click)="jumpToLatest()">
+        <i class="ph ph-arrow-down"></i> Jump to Latest
+      </button>
+    }
+  </div>
+</section>

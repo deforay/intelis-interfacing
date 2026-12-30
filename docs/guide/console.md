@@ -2,17 +2,35 @@
 
 The console is where you connect instruments and watch results arrive.
 
+The menu at the top opens every page: **Console**, **Results**, **Raw Data**,
+**Dashboard** and **Settings**. To the right of the menu:
+
+- **MySQL Connected** or **MySQL Disconnected**: whether the tool reaches the
+  MySQL database. Press it to open the database settings. It does not appear
+  when MySQL is not set up.
+- **System Logs**: messages about the tool itself. A number counts the warnings
+  and errors since you last opened it.
+- The version of the tool.
+
 ## Instrument connections
 
-Each configured instrument is a tab across the top, showing:
+With two or more instruments, a list on the left shows each one and its state.
+Press an instrument to see its connection and its log. With one instrument, the
+list does not appear.
 
-- **Connection status**: connected, or not
-- **Connection details**: machine type, connection mode, address, protocol
-- **Connection logs**: what is happening on the wire, as it happens
+| State | What it means | What to do |
+|-------|---------------|------------|
+| **Connected** | The connection is open. | Nothing. |
+| **Receiving data** | A transmission is arriving. | Nothing. |
+| **Waiting for the instrument** | The tool is ready, in TCP Server mode. Only the instrument can start the connection. An instrument that closes its connection between runs also shows this. | On the instrument, enter the address and port that the console shows. Then start its host connection. |
+| **Starting** or **Connecting** | The tool opens the port, or calls the instrument. | Wait a few seconds. |
+| **Cannot connect** | The instrument does not answer, in TCP Client mode. The tool tries again by itself. | Check that the instrument is on, that its host connection is open, and that the address and port are correct. |
+| **Cannot start** | The tool cannot use the address or port, in TCP Server mode. The tool tries again by itself. | Check that the address belongs to this computer and that no other program uses the port. |
+| **Not connected** | The connection is stopped. | Press **Connect** or **Start Server**. |
 
-To connect: if **Skip Sign-in and Connect at Startup** is on, the tool connects everything
-at startup. If it is off, sign in and press **Connect** on each tab. For a TCP
-server the button reads **Start Server**.
+If **Skip Sign-in and Connect at Startup** is on, the tool connects every
+instrument at startup. If it is off, sign in, then press **Connect** or
+**Start Server** for each instrument.
 
 !!! warning "Results only arrive while an instrument shows as connected"
 
@@ -22,6 +40,16 @@ server the button reads **Start Server**.
     analyzer's own screen.
 
 ### Connection logs
+
+The connection log shows each line as it is written, with the newest line at the
+bottom. It shows the messages of the instrument as they were received. Each HL7
+segment or ASTM record starts on its own line.
+
+- To read earlier lines, scroll up. The log then holds still, and new lines
+  still arrive below. Press **Jump to Latest** to follow the log again.
+- To find a line, choose a level or type in **Search logs**.
+- **Copy** copies the lines that are shown, the newest first.
+- **Clear View** empties the view. The log files do not change.
 
 The log is the first place to look when something is not working, and it is
 written to be read by someone who is not a programmer. Lines you will see
@@ -38,53 +66,13 @@ regularly:
 | `Successfully saved result :` followed by the test and sample IDs | A result was stored. |
 | `Client <address>:<port> disconnected normally` | The analyzer closed the connection, which it does between runs. |
 
-## Received results
+## Last result
 
-Below the tabs, the 1,000 most recent results the tool has stored, newest
-first:
+The line below the log answers two different questions:
 
-| Column | What it is |
-|--------|------------|
-| **Instrument** | Which analyzer sent it. The test type is below it. |
-| **Sample ID** | The sample identifier, as the analyzer sent it |
-| **Result** | The result as stored, followed by its unit. The result is as the analyzer sent it, unless a [result rule](settings.md#result-rules) replaced it. |
-| **Tested On** | When the analyzer ran the test. The operator the analyzer recorded is below it. |
-| **Received On** | When this tool received it |
-| **Result Status** | What the analyzer said about the result: `Final`, `Corrected`, `Preliminary`, `Incomplete`, `Cannot be done` or `Failed`. A dash means the analyzer status is not known for a result captured before 4.8.4. |
-| **Synced to LIS** | `Yes` when the LIS has the result. `Not yet` while the result waits. `Could not sync` when the LIS did not take it. Hover over the value to see when the LIS answered. None of these values describes the test. |
+- **Last result**: the newest result that an instrument sent, and when. If
+  nothing arrives, the problem is between the instrument and the tool.
+- **Last synced to LIS**: when the LIS last took results. If results arrive but
+  do not sync, the problem is between the tool and the LIS.
 
-You can search by instrument, sample ID or test type, select results and press
-**Re-sync Selected** to send them to the LIS again, and press **Refresh** to
-reload the list. A **Notes** column appears when a listed result has notes.
-
-!!! info "Why a result can look odd"
-
-    Results are stored exactly as the analyzer reported them, unless a result
-    rule replaces them. An analyzer set to French sends `NON DÉTECTÉ` and writes
-    numbers with a decimal comma (`1420403,41`). An Abbott m2000 sends `< 40`. A
-    Roche 6800 sends a mantissa with a power-of-ten unit. None of that is corrected on the way in, because
-    correcting it would mean guessing, and a guess about a viral load is not
-    something a laboratory can check afterwards. If the LIS needs another form,
-    that conversion belongs in the LIS.
-
-## Quick stats
-
-Two timestamps between the instrument tabs and the results:
-
-- **Last Results Synced to LIS**: when the LIS last took results
-- **Last Result From Instrument**: when an analyzer last sent one
-
-They answer different questions. Results arriving but not syncing is a problem
-between the tool and the LIS. Nothing arriving at all is a problem between the
-analyzer and the tool.
-
-## Raw data
-
-**View Raw Data** shows the transmissions themselves, as received. It is the
-record of what the analyzer actually said, kept so that a result can be
-re-derived if the tool ever read one wrongly. See
-[raw data and recovery](raw-data.md). When reporting a problem with a result,
-this is the useful thing to send.
-
-**Show original data**, the file icon at the end of a result's row, shows two
-things: the result's own records, and the whole transmission they arrived in.
+Press **View All Results** to open the [results](results.md).

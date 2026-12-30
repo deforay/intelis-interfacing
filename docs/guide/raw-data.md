@@ -1,7 +1,7 @@
 # Raw data and recovery
 
 Every transmission an analyzer sends is stored exactly as it arrived, before
-the tool tries to understand it. **Console → View Raw Data** shows them: which
+the tool tries to understand it. The **Raw Data** page shows them: which
 instrument, when, and the transmission itself.
 
 The tool stores each transmission once, with an identifier and a SHA-256
@@ -10,8 +10,8 @@ identifier. The result keeps only its own records, not a copy of the whole
 transmission.
 
 To see where a result came from, press **Show original data**, the file icon
-at the end of its row in the console. The window shows the result's records and the whole transmission. It
-also shows whether the transmission still matches its fingerprint.
+at the end of its row on the [Results](results.md) page. The window shows the
+result's records and the whole transmission. It also shows whether the transmission still matches its fingerprint.
 
 That record exists for one reason. If the tool ever read a transmission wrongly,
 the analyzer does not have to send it again. The result can be worked out from
@@ -30,7 +30,7 @@ what was stored, once the reading is fixed.
 
 1. Upgrade first. Reprocessing reads transmissions with the version you are
    running now, so on an old version it reproduces the same wrong reading.
-2. Open **Console → View Raw Data**.
+2. Open **Raw Data** in the menu.
 3. Fill in the filter fields you need:
     - **Instrument**: one instrument, or all of them.
     - **Received from** and **Received to**: the first and last day. Both days

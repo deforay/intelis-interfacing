@@ -1,9 +1,10 @@
 import { NgModule } from '@angular/core';
-import { Routes, RouterModule } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes, RouterModule, RouterStateSnapshot } from '@angular/router';
 import { PageNotFoundComponent } from './shared/components';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { HomeRoutingModule } from './home/home-routing.module';
 import { ConsoleComponent } from './components/console/console.component';
+import { ResultsComponent } from './components/results/results.component';
 import { RawDataComponent } from './components/raw-data/raw-data.component';
 import { SettingsComponent } from './components/settings/settings.component';
 
@@ -19,12 +20,17 @@ const routes: Routes = [
   },
   {
     path: 'console',
-    component: ConsoleComponent,
-    data: { reloadInstruments: true }
+    component: ConsoleComponent
   },
   {
     path: 'settings',
-    component: SettingsComponent
+    component: SettingsComponent,
+    canDeactivate: [(settings: SettingsComponent, _route: ActivatedRouteSnapshot, _state: RouterStateSnapshot, next: RouterStateSnapshot) =>
+      settings.canLeave(next.url)]
+  },
+  {
+    path: 'results',
+    component: ResultsComponent
   },
   {
     path: 'raw-data',

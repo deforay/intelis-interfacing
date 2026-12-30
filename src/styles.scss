@@ -1,22 +1,168 @@
+@use './icons';
 @import 'bootstrap/dist/css/bootstrap.css';
-@import '@fortawesome/fontawesome-free/css/all.min.css';
-@import '@angular/material/prebuilt-themes/indigo-pink.css';
-@import '@angular/material/prebuilt-themes/deeppurple-amber.css';
 
+/* The shared colours and sizes. A new page takes its values from here. */
+:root {
+  --ink: #1b2a33;
+  --ink-soft: #51626d;
+  --page: #f3f6f7;
+  --surface: #ffffff;
+  --surface-soft: #f1f5f7;
+  --line: #d9e0e4;
+  --field-line: #b3c1c9;
+  --action: #1666b8;
+  --action-soft: #e8f1fa;
+  --ok: #1d7a46;
+  --ok-soft: #e5f4eb;
+  --wait: #8a5a00;
+  --wait-soft: #fdf3dc;
+  --bad: #b3261e;
+  --bad-soft: #fcebea;
+  --log-page: #17232b;
+  --log-ink: #dbe5ea;
+  --log-soft: #93a7b2;
+  --log-ok: #7fd49b;
+  --log-wait: #f0c069;
+  --log-bad: #ff9d94;
+  --text-title: 1.3rem;
+  --text: 0.875rem;
+  --text-small: 0.8125rem;
+  --radius: 6px;
+}
 
-
-
-/* Sticky footer styles
--------------------------------------------------- */
-html {
-  position: relative;
-  min-height: 100%;
+html,
+body {
+  height: 100%;
 }
 
 body {
-  /* Margin bottom by footer height */
-  position: relative;
-  margin-bottom: 60px;
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "Segoe UI", Ubuntu, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: var(--text);
+}
+
+/* The menu stays, and the page below it scrolls. */
+app-root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.page-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.1rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) { background: var(--surface-soft); }
+  &:disabled { opacity: 0.5; }
+}
+
+.ui-btn-primary {
+  border-color: var(--action);
+  background: var(--action);
+  color: #ffffff;
+
+  &:hover:not(:disabled) { background: #12549a; }
+}
+
+.ui-field {
+  height: 2.1rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text);
+}
+
+.ui-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.ui-panel-head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+
+  h2 {
+    margin: 0;
+    font-size: var(--text);
+    font-weight: 600;
+  }
+}
+
+.ui-space { flex: 1; }
+
+/* The shape differs too, so the state does not depend on colour alone. */
+.ui-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+
+  &.ok { background: var(--ok); }
+  &.wait { border: 2.5px solid #c98a10; }
+  &.bad { border-radius: 2px; background: var(--bad); }
+}
+
+.ui-pill {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 1rem;
+  font-size: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.ok { background: var(--ok-soft); color: var(--ok); }
+  &.wait { background: var(--wait-soft); color: var(--wait); }
+  &.bad { background: var(--bad-soft); color: var(--bad); }
+}
+
+.ui-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+
+  h1 { margin: 0; font-size: var(--text-title); font-weight: 600; }
+  p { margin: 0; color: var(--ink-soft); }
 }
 
 input:invalid,
@@ -30,19 +176,6 @@ select:focus:invalid,
 textarea:focus:invalid {
   box-shadow: none;
 }
-
-.footer {
-  position: fixed;
-  margin-top: 20px;
-  bottom: 0;
-  width: 100%;
-  /* Set the fixed height of the footer here */
-  height: 60px;
-  line-height: 60px;
-  /* Vertically center the text there */
-  background-color: #f5f5f5;
-}
-
 
 .dashtable th {
   text-align: center;

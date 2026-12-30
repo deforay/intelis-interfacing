@@ -16,10 +16,8 @@ export interface LogEntry {
 })
 export class LogDisplayService {
   private readonly logSubject = new Subject<LogEntry>();
-  private readonly clearLogSubject = new Subject<string | null>();
 
   log$ = this.logSubject.asObservable();
-  clear$ = this.clearLogSubject.asObservable();
 
   log(logEntry: LogEntry) {
     if (logEntry.displayInConsole === false) {
@@ -27,9 +25,5 @@ export class LogDisplayService {
     }
 
     this.logSubject.next(logEntry);
-  }
-
-  clearLogs(instrumentId?: string) {
-    this.clearLogSubject.next(instrumentId);
   }
 }

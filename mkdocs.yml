@@ -96,6 +96,7 @@ nav:
       - Install: guide/install.md
       - Settings: guide/settings.md
       - Console: guide/console.md
+      - Results: guide/results.md
       - Raw data and recovery: guide/raw-data.md
       - Backup and restore: guide/backup-restore.md
       - Troubleshooting: guide/troubleshooting.md

@@ -1,0 +1,141 @@
+<div class="results-head">
+  <h1>Results</h1>
+  <span class="ui-space"></span>
+  @if (instrumentNames.length > 1) {
+    <select class="ui-field" [(ngModel)]="instrument" (ngModelChange)="load()" aria-label="Show results of">
+      <option value="">All instruments</option>
+      @for (name of instrumentNames; track name) {
+        <option [value]="name">{{ name }}</option>
+      }
+    </select>
+  }
+  <input class="ui-field search" type="search" [ngModel]="searchText" (ngModelChange)="search($event)"
+    placeholder="Search Sample ID, test type or instrument" aria-label="Search results">
+  <button type="button" class="ui-btn" (click)="refresh()"><i class="ph ph-arrows-clockwise"></i> Refresh</button>
+  <button type="button" class="ui-btn ui-btn-primary" (click)="reSyncSelected()" [disabled]="selection.isEmpty()">
+    Re-sync Selected ({{ selection.selected.length }})
+  </button>
+</div>
+
+<section class="ui-panel">
+  <div class="table-area" tabindex="0" role="region" aria-label="Results">
+    <mat-table [dataSource]="dataSource" class="results-table" matSort matSortActive="added_on" matSortDirection="desc">
+      <!-- Checkbox Column -->
+      <ng-container matColumnDef="select">
+        <mat-header-cell *matHeaderCellDef class="checkbox-cell">
+          <mat-checkbox (change)="toggleAll()"
+            [checked]="allSelected" [indeterminate]="selection.hasValue() && !allSelected" aria-label="Select all results">
+          </mat-checkbox>
+        </mat-header-cell>
+        <mat-cell *matCellDef="let row" class="checkbox-cell">
+          <mat-checkbox (change)="selection.toggle(row)" [checked]="selection.isSelected(row)" [aria-label]="'Select ' + row.order_id">
+          </mat-checkbox>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Instrument Column -->
+      <ng-container matColumnDef="machine_used">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>
+          Instrument
+        </mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <div class="instrument-cell">
+            <span class="instrument-badge" [title]="row.machine_used">{{ row.machine_used }}</span>
+            @if (row.test_type) {
+              <span class="test-type" [title]="row.test_type">{{ row.test_type }}</span>
+            }
+          </div>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Sample/Order ID Column -->
+      <ng-container matColumnDef="order_id">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>
+          Sample ID
+        </mat-header-cell>
+        <mat-cell *matCellDef="let row"><span class="sample-id" [title]="row.order_id">{{ row.order_id }}</span></mat-cell>
+      </ng-container>
+
+      <!-- Test Result Column -->
+      <ng-container matColumnDef="results">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>Result</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <span class="result-value">{{ row.results }}@if (row.test_unit) {<span class="result-unit"> {{ row.test_unit }}</span>}</span>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Notes Column -->
+      <ng-container matColumnDef="notes">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>Notes</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <span [title]="row.notes" class="truncate-with-tooltip">{{ row.notes }}</span>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Tested On Column -->
+      <ng-container matColumnDef="analysed_date_time">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>Tested On</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <!-- The operator who ran the test sits under when it ran. -->
+          <div class="tested-cell">
+            <span class="date-time" [title]="row.analysed_date_time">{{ row.analysed_date_time | displayDateTime }}</span>
+            @if (row.tested_by) {
+              <span class="tested-by" [title]="row.tested_by">by {{ row.tested_by }}</span>
+            }
+          </div>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Received On Column -->
+      <ng-container matColumnDef="added_on">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>Received On</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <span class="date-time" [title]="row.added_on">{{ row.added_on | displayDateTime }}</span>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Result Status Column -->
+      <!-- WHY: operators read the old red "Failed" sync badge as a failed test.
+           What the analyzer said and what the LIS did are two questions, so
+           each has a column. -->
+      <ng-container matColumnDef="result_status_as_sent">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>Result Status</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          @let status = resultStatus(row);
+          <span class="result-status" [ngClass]="status.tone" [title]="status.title">{{ status.label }}</span>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Synced to LIS Column -->
+      <ng-container matColumnDef="lims_sync_status">
+        <mat-header-cell *matHeaderCellDef mat-sort-header>Synced to LIS</mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          @let lis = limsStatus(row, row.lims_sync_date_time | displayDateTime);
+          <span class="lis-state" [ngClass]="lis.state" [title]="lis.title">
+            <i class="ph" [ngClass]="lis.icon"></i> {{ lis.label }}
+          </span>
+        </mat-cell>
+      </ng-container>
+
+      <!-- Original Data Column -->
+      <ng-container matColumnDef="original">
+        <mat-header-cell *matHeaderCellDef class="original-cell"><span class="visually-hidden">Original data</span></mat-header-cell>
+        <mat-cell *matCellDef="let row" class="original-cell">
+          <button type="button" class="btn-original" (click)="showOriginal(row, $event)"
+            title="Show original data" aria-label="Show original data">
+            <i class="ph ph-file-code"></i>
+          </button>
+        </mat-cell>
+      </ng-container>
+
+      <mat-header-row *matHeaderRowDef="visibleColumns; sticky: true" class="table-header"></mat-header-row>
+      <mat-row *matRowDef="let row; columns: visibleColumns;" class="table-row"
+        [class.unsynced-row]="row.lims_sync_status == 0 || row.lims_sync_status === '0'">
+      </mat-row>
+    </mat-table>
+    @if (loaded && dataSource.data.length === 0) {
+      <p class="none">{{ searchText || instrument ? 'No result matches the search.' : 'No results yet. They appear here when an instrument sends them.' }}</p>
+    }
+  </div>
+  <mat-paginator [pageSizeOptions]="[50, 100, 250, 500]" [pageSize]="50" showFirstLastButtons></mat-paginator>
+</section>

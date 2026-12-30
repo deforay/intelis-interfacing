@@ -1,0 +1,250 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 0.9rem 1.25rem;
+}
+
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: 600;
+  }
+
+  .search { width: 20rem; }
+}
+
+.table-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.none {
+  padding: 1rem;
+  color: var(--ink-soft);
+}
+
+.results-table {
+  min-width: 1080px;
+  background: var(--surface);
+
+  .mat-mdc-header-row { min-height: 2.5rem; background: #fafbfc; }
+  .mat-mdc-row { min-height: 2.75rem; }
+  .mat-mdc-row:hover { background: var(--surface-soft); }
+  .mat-mdc-header-cell { color: var(--ink-soft); font-size: var(--text-small); font-weight: 600; }
+  .mat-mdc-cell { padding-block: 0.3rem; font-size: var(--text); letter-spacing: 0; }
+
+  .checkbox-cell {
+    width: 40px;
+    max-width: 40px;
+    padding-left: 0.75rem !important;
+    padding-right: 0.375rem !important;
+  }
+
+  .mat-column-select {
+    flex: 0 0 50px;
+    max-width: 50px;
+  }
+
+  .mat-column-original {
+    flex: 0 0 44px;
+    max-width: 44px;
+    justify-content: center;
+  }
+
+  .btn-original {
+    border: none;
+    background: transparent;
+    color: var(--action);
+    cursor: pointer;
+    padding: 0.25rem;
+  }
+
+
+  // Columns share the width instead of each holding a fixed one, so every
+  // column, the sync status included, fits a common laptop screen. The
+  // minimums keep dates and IDs readable; below them the table scrolls.
+  .mat-column-machine_used {
+    flex: 0 0 170px;
+    max-width: 170px;
+  }
+
+  .mat-column-order_id {
+    flex: 1 1 150px;
+    min-width: 110px;
+  }
+
+  .mat-column-results {
+    flex: 2 1 180px;
+    min-width: 140px;
+  }
+
+  .mat-column-notes {
+    flex: 2 1 180px;
+    min-width: 65px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+
+  // A date is never cut short: the full timestamp is what an operator
+  // matches against the analyzer's printout.
+  .mat-column-analysed_date_time,
+  .mat-column-added_on {
+    flex: 0 0 150px;
+    min-width: 150px;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .mat-column-result_status_as_sent {
+    flex: 0 0 125px;
+    max-width: 125px;
+    white-space: nowrap;
+  }
+
+  .mat-column-lims_sync_status {
+    flex: 0 0 125px;
+    max-width: 125px;
+    white-space: nowrap;
+  }
+
+  // The test type sits under the instrument that ran it.
+  .instrument-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .test-type {
+    font-size: var(--text-small);
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .instrument-badge {
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    background: var(--action-soft);
+    color: var(--action);
+    border-radius: 0.25rem;
+    font-size: var(--text-small);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  // A result is never cut short on screen: it wraps instead.
+  .result-value {
+    color: var(--ink);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  // The unit follows the value, smaller, so "1250 copies/mL" reads as one.
+  .result-unit {
+    font-size: var(--text-small);
+    color: var(--ink-soft);
+  }
+
+  // A sample ID is never cut short: a long barcode wraps instead.
+  .sample-id {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .date-time {
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tested-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+  }
+
+  .tested-by {
+    font-size: var(--text-small);
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // What the analyzer said: green for final, amber for not yet final, red
+  // for a failed run, grey when the status is not known.
+  .result-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem;
+    border-radius: 1rem;
+    font-size: var(--text-small);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: help;
+
+    &.final {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    &.pending {
+      background: var(--wait-soft);
+      color: var(--wait);
+    }
+
+    &.failed {
+      background: var(--bad-soft);
+      color: var(--bad);
+    }
+
+    &.unknown {
+      color: var(--ink-soft);
+      font-weight: 400;
+    }
+  }
+
+  // Green once sent, grey while waiting, amber when it could not sync. Red is kept
+  // for a failed test.
+  .lis-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--text-small);
+    color: var(--ink-soft);
+    white-space: nowrap;
+    cursor: help;
+
+    &.received {
+      color: var(--ok);
+      font-weight: 600;
+    }
+
+    &.could-not-sync {
+      color: var(--wait);
+      font-weight: 600;
+    }
+  }
+}

@@ -25,7 +25,7 @@ $code-bg: #f6f8fa;
   font-family: "Roboto", "Segoe UI", Arial, sans-serif;
   color: $text-color;
   background-color: $background-color;
-  min-height: 100vh;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -157,7 +157,7 @@ $code-bg: #f6f8fa;
   display: flex;
   gap: 1rem;
   padding: 0 1.5rem;
-  margin-bottom: 1.5rem;
+  margin-block: 1.5rem;
   flex-wrap: wrap;
 }
 
@@ -664,7 +664,7 @@ $code-bg: #f6f8fa;
   }
 }
 
-.fa-spin {
+.icon-spin {
   animation: spin 1s linear infinite;
 }
 

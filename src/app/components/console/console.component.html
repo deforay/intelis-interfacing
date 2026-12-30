@@ -1,513 +1,103 @@
-<!-- console.component.html -->
-<div class="app-container">
-  <div #topAnchor></div>
-
-  <!--
-    A newer version is already installed, and the running app is the old one
-    until it restarts. The operator chooses when. Nothing is wrong, so the
-    banner says what to do and nothing more.
-  -->
-  <div class="update-banner" *ngIf="installedUpdate && !installedUpdateDeferred">
-    <i class="fa fa-arrow-circle-up"></i>
-    <span class="update-text" *ngIf="!restartingForUpdate">
-      Version {{ installedUpdate.version }} is installed. Restart to finish the update.
-    </span>
-    <span class="update-text" *ngIf="restartingForUpdate && restartWaitingFor.length > 0">
-      Restarting when {{ restartWaitingFor.join(', ') }} {{ restartWaitingFor.length > 1 ? 'finish' : 'finishes' }} sending.
-    </span>
-    <span class="update-text" *ngIf="restartingForUpdate && restartWaitingFor.length === 0 && restartWaitingForSaves">
-      Restarting when the latest results are saved.
-    </span>
-    <span class="update-text" *ngIf="restartingForUpdate && restartWaitingFor.length === 0 && !restartWaitingForSaves">
-      Restarting.
-    </span>
-    <button class="btn btn-sm btn-primary" (click)="restartForInstalledUpdate()" [disabled]="restartingForUpdate">
-      <i class="fa fa-redo"></i>
-      <span>Restart Now</span>
-    </button>
-    <button class="btn btn-sm btn-link update-dismiss" (click)="deferInstalledUpdate()" *ngIf="!restartingForUpdate">
-      Later
-    </button>
-  </div>
-
-  <!--
-    Shown only when a newer release exists and has not been dismissed. It says
-    what is available and gets out of the way; nothing is downloaded, and
-    updating stays the laboratory's decision and its own moment.
-  -->
-  <div class="update-banner" *ngIf="availableUpdate && !installedUpdate">
-    <i class="fa fa-arrow-circle-up"></i>
-    <span class="update-text">
-      Version {{ availableUpdate.version }} is available. You are running {{ appVersion }}.
-    </span>
-    <button class="btn btn-sm btn-primary" (click)="openReleasesPage()">
-      <i class="fa fa-external-link-alt"></i>
-      <span>What's new</span>
-    </button>
-    <button class="btn btn-sm btn-link update-dismiss" (click)="dismissUpdate()">
-      Not now
-    </button>
-  </div>
-
-  <!-- Header Section -->
-  <header class="app-header">
-    <div class="header-left">
-      <h1 class="page-title">Interface Console</h1>
-      <div class="connection-status">
-        <!-- MySQL is optional. Without it there is nothing to be disconnected from. -->
-        <div *ngIf="mysqlConfigured" [ngClass]="{'status-pill connected': mysqlConnected, 'status-pill disconnected': !mysqlConnected}">
-          <i class="fa" [ngClass]="mysqlConnected ? 'fa-check-circle' : 'fa-circle fa-throb'"></i>
-          {{ mysqlConnected ? 'MySQL Connected' : 'MySQL Disconnected' }}
-        </div>
-        <button class="btn btn-sm system-log-toggle" [class.has-alerts]="systemLogHasAlerts" (click)="toggleSystemLogs()">
-          <i class="fa" [ngClass]="systemLogHasAlerts ? 'fa-exclamation-triangle' : 'fa-shield-alt'"></i>
-          <span>System Logs ({{ systemLogCount }})</span>
-        </button>
-      </div>
-    </div>
-    <div class="header-actions">
-      <button class="btn btn-outline-primary" (click)="scrollToResults()">
-        <i class="fa fa-arrow-down"></i>
-        <span>Received Results</span>
-      </button>
-      <button class="btn btn-primary" (click)="goToDashboard()">
-        <i class="fa fa-chart-bar"></i>
-        <span>Dashboard</span>
-      </button>
-      <button class="btn btn-secondary" routerLink="/settings">
-        <i class="fa fa-cog"></i>
-        <span>Settings</span>
-      </button>
-    </div>
-  </header>
-
-  <aside class="system-log-drawer" [class.open]="systemLogsExpanded">
-    <div class="system-log-backdrop" *ngIf="systemLogsExpanded" (click)="toggleSystemLogs()"
-      (keydown.escape)="toggleSystemLogs()"></div>
-    <div class="system-log-drawer-panel" *ngIf="systemLogsExpanded">
-      <div class="system-log-drawer-header">
-        <div class="system-log-drawer-title">
-          <i class="fa" [ngClass]="systemLogHasAlerts ? 'fa-exclamation-triangle' : 'fa-shield-alt'"></i>
-          <span>System Logs</span>
-          <span class="system-log-count">{{ systemLogCount }}</span>
-        </div>
-        <button class="btn btn-sm btn-outline-primary" (click)="toggleSystemLogs()">
-          <i class="fa fa-times"></i>
-          <span>Close</span>
-        </button>
-      </div>
-
-      <div class="system-log-drawer-controls">
-        <select class="log-level-filter" [ngClass]="'level-' + systemLogContext.logLevel"
-          [(ngModel)]="systemLogContext.logLevel" (change)="filterInstrumentLogs(systemLogContext)"
-          aria-label="Filter system logs by level">
-          <option *ngFor="let option of logLevelOptions" [ngValue]="option.value">{{ option.label }}</option>
-        </select>
-        <div class="search-box">
-          <i class="fa fa-search"></i>
-          <label for="systemLogSearch" class="visually-hidden">Search system logs</label>
-          <input id="systemLogSearch" type="text" [(ngModel)]="systemLogContext.searchText" (input)="filterInstrumentLogs(systemLogContext)"
-            placeholder="Search system logs...">
-        </div>
-        <button (click)="copyLog(systemLogContext)" class="btn btn-sm btn-outline-primary" [disabled]="!systemLogCount">
-          <i class="fa fa-copy"></i>
-          <span>Copy</span>
-        </button>
-        <button (click)="clearLiveLog(systemLogContext)" class="btn btn-sm btn-outline-secondary" [disabled]="!systemLogCount">
-          <i class="fa fa-eraser"></i>
-          <span>Clear View</span>
-        </button>
-      </div>
-
-      <div class="system-log-drawer-viewer">
-        <div class="log-entries">
-          <ng-container *ngIf="systemLogCount > 0; else emptySystemLogs">
-            <div *ngFor="let logEntry of systemLogs.filteredLogs; trackBy: trackByLogId"
-              class="log-entry" [ngClass]="'log-' + logEntry.type">
-              <span class="log-time">[{{ logEntry.timestamp | date:'yyyy-MM-dd HH:mm:ss.SSS' }}]</span>
-              <span class="log-level">[{{ logEntry.type }}]</span>
-              <span class="log-text">{{ logEntry.message }}</span>
-            </div>
-          </ng-container>
-          <ng-template #emptySystemLogs>
-            <div class="log-empty">
-              <i class="fa fa-info-circle"></i>
-              <span>No system logs to show.</span>
-            </div>
-          </ng-template>
-        </div>
-      </div>
-    </div>
+@if (instruments.length > 1) {
+  <aside class="instruments">
+    <h2>Instruments</h2>
+    <ul>
+      @for (instrument of instruments; track instrument.connectionParams.instrumentId) {
+        @let itemState = state(instrument);
+        <li>
+          <button type="button" [class.selected]="instrument === selected" [attr.aria-pressed]="instrument === selected"
+            (click)="select(instrument)">
+            <span class="ui-dot" [class]="'ui-dot ' + tone(itemState)"></span>
+            <span class="name">{{ instrument.connectionParams.instrumentId }}</span>
+            <span class="state">{{ stateLabel(instrument, itemState) }}</span>
+          </button>
+        </li>
+      }
+    </ul>
   </aside>
+}
 
-  <!-- Instrument Tabs Section -->
-  <div class="instrument-container">
-    <div class="instrument-tabs">
-      <div class="tabs-wrapper">
-        <ul class="tabs-list" role="tablist">
-          <li *ngFor="let instrument of availableInstruments; let i = index" class="tab-item"
-            [class.active]="selectedTabIndex === i" role="tab" tabindex="0"
-            [attr.aria-selected]="selectedTabIndex === i"
-            (click)="selectTab(i)" (keydown.enter)="selectTab(i)"
-            (keydown.space)="$event.preventDefault(); selectTab(i)">
-            <div class="tab-content">
-              <div class="tab-icon">
-                <i [ngClass]="{
-                    'fa': true,
-                    'fa-sync-alt': instrument.isConnected && instrument.transmissionInProgress,
-                    'fa-check-circle': instrument.isConnected && !instrument.transmissionInProgress,
-                    'fa-times-circle': !instrument.isConnected,
-                    'fa-spin': instrument.isConnected && instrument.transmissionInProgress,
-                    'connected': instrument.isConnected,
-                    'disconnected': !instrument.isConnected
-                  }"></i>
-              </div>
-              <div class="tab-info">
-                <span class="tab-name">{{instrument.connectionParams.instrumentId}}</span>
-                <span class="tab-status" [ngClass]="{
-                  'status-connected': instrument.isConnected,
-                  'status-disconnected': !instrument.isConnected
-                }">
-                  {{ instrument.isConnected ? 'Connected' : 'Disconnected' }}
-                </span>
-              </div>
-            </div>
-          </li>
-        </ul>
+<div class="page">
+  @if (selected) {
+    @let current = state(selected);
+    @let params = selected.connectionParams;
+    <div class="instrument-head">
+      <h1>{{ params.instrumentId }}</h1>
+      <span class="ui-pill" [class]="'ui-pill ' + tone(current)">{{ stateLabel(selected, current) }}</span>
+      <span class="ui-space"></span>
+      @switch (current) {
+        @case ('connected') {
+          <button type="button" class="ui-btn" (click)="disconnect(selected)">Disconnect</button>
+        }
+        @case ('receiving') {
+          <button type="button" class="ui-btn" (click)="disconnect(selected)">Disconnect</button>
+        }
+        @case ('waiting') {
+          <button type="button" class="ui-btn" (click)="restart(selected)">Restart Connection</button>
+          <button type="button" class="ui-btn" (click)="stop(selected)">Stop Waiting</button>
+        }
+        @case ('starting') {
+          <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
+        }
+        @case ('failing') {
+          <button type="button" class="ui-btn" (click)="connect(selected)">Try Now</button>
+          <button type="button" class="ui-btn" (click)="stop(selected)">Stop Trying</button>
+        }
+        @default {
+          <button type="button" class="ui-btn ui-btn-primary" (click)="connect(selected)">
+            {{ isServer(selected) ? 'Start Server' : 'Connect' }}
+          </button>
+        }
+      }
+    </div>
+    <p class="facts">{{ facts(selected, current).join(' · ') }}</p>
+
+    @if (current === 'waiting') {
+      <div class="note wait">
+        <strong>This computer is ready. The instrument must start the connection.</strong>
+        @switch (addressKind(params.host)) {
+          @case ('any') {
+            <span>On the instrument, enter the network address of this computer and port <code>{{ params.port }}</code>. Then start its host connection.</span>
+          }
+          @case ('local') {
+            <span>Only programs on this computer can connect to <code>{{ params.host }}</code>, port <code>{{ params.port }}</code>. For an instrument on the network, choose the network address of this computer in Settings.</span>
+          }
+          @default {
+            <span>On the instrument, enter address <code>{{ params.host }}</code> and port <code>{{ params.port }}</code>. Then start its host connection.</span>
+          }
+        }
       </div>
-    </div>
-
-    <!-- No Instruments Message -->
-    <div class="empty-state" *ngIf="availableInstruments.length === 0">
-      <i class="fas fa-microscope"></i>
-      <h3>No Instruments Configured</h3>
-      <p>Add instruments in settings to start monitoring connections.</p>
-      <button class="btn btn-primary" routerLink="/settings">
-        <i class="fa fa-cog"></i>
-        <span>Go to Settings</span>
-      </button>
-    </div>
-
-    <!-- Instrument Content Area -->
-    <div class="instrument-details" *ngIf="availableInstruments.length > 0">
-      <div class="tab-panel" *ngFor="let instrument of availableInstruments; let i = index"
-        [class.active]="selectedTabIndex === i">
-
-        <!-- Connection Card -->
-        <div class="connection-card">
-          <div class="connection-header">
-            <div class="connection-status-badge" [ngClass]="{
-              'connected': instrument.isConnected,
-              'disconnected': !instrument.isConnected
-            }">
-              <i class="fa" [ngClass]="instrument.isConnected ? 'fa-check-circle' : 'fa-times-circle'"></i>
-              <span>{{ instrument.isConnected ? 'Connected' : 'Disconnected' }}</span>
-            </div>
-            <div class="connection-actions">
-              <button *ngIf="!instrument.isConnected" (click)="reconnect(instrument)" class="btn btn-primary"
-                [disabled]="instrument.connectionInProcess">
-                <i class="fa fa-plug"></i>
-                <span>{{ instrument.instrumentButtonText }}</span>
-              </button>
-              <button *ngIf="instrument.isConnected" (click)="disconnect(instrument)" class="btn btn-danger">
-                <i class="fa fa-power-off"></i>
-                <span>Disconnect</span>
-              </button>
-              <button *ngIf="instrument.connectionInProcess" class="btn btn-warning btn-sm"
-                (click)="cancelConnection(instrument)">
-                <i class="fa fa-ban"></i>
-                <span>Cancel</span>
-              </button>
-              <!--
-                For a connection that does not come up: closes it, waits five
-                seconds for the port to be released, and opens it again. It
-                restarts this connection only, not the app.
-              -->
-              <button *ngIf="!instrument.isConnected && instrument.connectionInProcess"
-                class="btn btn-outline-warning btn-sm" (click)="forceRestartConnection(instrument)">
-                <i class="fa fa-redo"></i>
-                <span>Restart Connection</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Instrument Details Grid -->
-          <div class="instrument-details-grid">
-            <div class="detail-item">
-              <span class="detail-label">Machine Type</span>
-              <span>{{ instrument.connectionParams.machineType | uppercase }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Connection Mode</span>
-              <span>{{ instrument.connectionParams.connectionMode === 'tcpclient' ? 'TCP Client' : 'TCP Server'
-                }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Address</span>
-              <span>{{ instrument.connectionParams.host }}:{{ instrument.connectionParams.port }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Protocol</span>
-              <span>{{ instrument.connectionParams.connectionProtocol | uppercase }}</span>
-            </div>
-          </div>
-
-          <div class="connection-timestamps" *ngIf="instrument.lastConnectTime || instrument.lastDisconnectTime">
-            <small *ngIf="instrument.lastConnectTime">
-              <i class="fa fa-clock"></i> Last connected: {{ instrument.lastConnectTime }}
-            </small>
-            <small *ngIf="instrument.lastDisconnectTime">
-              <i class="fa fa-clock"></i> Last disconnected: {{ instrument.lastDisconnectTime }}
-            </small>
-          </div>
-        </div>
-
-        <!-- Log Viewer Card -->
-        <div class="log-card">
-          <div class="log-header">
-            <h3>
-              <i class="fa fa-terminal"></i>
-              Connection Logs
-            </h3>
-            <div class="log-controls">
-              <select class="log-level-filter" [ngClass]="'level-' + (instrument.logLevel || 'all')"
-                [ngModel]="instrument.logLevel || 'all'" (ngModelChange)="setLogLevel(instrument, $event)"
-                aria-label="Filter connection logs by level">
-                <option *ngFor="let option of logLevelOptions" [ngValue]="option.value">{{ option.label }}</option>
-              </select>
-              <div class="search-box">
-                <i class="fa fa-search"></i>
-                <label [attr.for]="'instrumentLogSearch-' + instrument.connectionParams.instrumentId" class="visually-hidden">Search logs</label>
-                <input [id]="'instrumentLogSearch-' + instrument.connectionParams.instrumentId" type="text" [(ngModel)]="instrument.searchText" (input)="filterInstrumentLogs(instrument)"
-                  placeholder="Search logs...">
-              </div>
-              <button (click)="copyLog(instrument)" class="btn btn-sm btn-outline-primary">
-                <i class="fa fa-copy"></i>
-                <span>Copy</span>
-              </button>
-              <button (click)="clearLiveLog(instrument)" class="btn btn-sm btn-outline-secondary">
-                <i class="fa fa-eraser"></i>
-                <span>Clear View</span>
-              </button>
-            </div>
-          </div>
-          <div class="log-viewer">
-            <div class="log-entries">
-              <ng-container
-                *ngIf="instrumentLogs[instrument.connectionParams.instrumentId] && instrumentLogs[instrument.connectionParams.instrumentId].filteredLogs && instrumentLogs[instrument.connectionParams.instrumentId].filteredLogs.length > 0">
-                <div *ngFor="let logEntry of instrumentLogs[instrument.connectionParams.instrumentId].filteredLogs; trackBy: trackByLogId"
-                  class="log-entry" [ngClass]="'log-' + logEntry.type">
-                  <span class="log-time">[{{ logEntry.timestamp | date:'yyyy-MM-dd HH:mm:ss.SSS' }}]</span>
-                  <span class="log-level">[{{ logEntry.type }}]</span>
-                  <span class="log-text">{{ logEntry.message }}</span>
-                </div>
-              </ng-container>
-              <div class="log-empty"
-                *ngIf="!instrumentLogs[instrument.connectionParams.instrumentId] ||
-                                            !instrumentLogs[instrument.connectionParams.instrumentId].filteredLogs ||
-                                            instrumentLogs[instrument.connectionParams.instrumentId].filteredLogs.length === 0">
-                <i class="fa fa-info-circle"></i>
-                <span>No logs to display</span>
-              </div>
-            </div>
-          </div>
-        </div>
+    }
+    @if (current === 'failing') {
+      <div class="note bad">
+        @if (isServer(selected)) {
+          <strong>This computer cannot wait for the instrument at {{ params.host }}:{{ params.port }}.</strong>
+          <span>Check that the address belongs to this computer and that no other program uses the port. The tool tries again by itself.</span>
+        } @else {
+          <strong>The instrument does not answer at {{ params.host }}:{{ params.port }}.</strong>
+          <span>Check that the instrument is on, that its host connection is open, and that the address and port are correct. The tool tries again by itself.</span>
+        }
       </div>
+    }
+
+    <app-log-panel heading="Connection Log" [logId]="params.instrumentId"></app-log-panel>
+  } @else {
+    <div class="ui-empty">
+      <h1>No Instruments Configured</h1>
+      <p>Add an instrument in Settings to receive its results.</p>
+      <a class="ui-btn ui-btn-primary" routerLink="/settings" [queryParams]="{ section: 'instruments' }">Go to Settings</a>
     </div>
+  }
+
+  <div class="results-line">
+    <span class="latest">Last result
+      @if (latestResult) {
+        <strong>{{ latestResult.order_id }}, {{ latestResult.results }} {{ latestResult.test_unit }}</strong> received {{ lastReceived }}
+      } @else {
+        <strong>None yet</strong>
+      }
+    </span>
+    <span>Last synced to LIS <strong>{{ lastSynced || 'Never' }}</strong></span>
+    <a class="ui-btn" routerLink="/results">View All Results</a>
   </div>
-
-  <!-- Quick Stats Bar -->
-  <div class="quick-stats">
-    <div class="stat-item">
-      <i class="fa fa-sync"></i>
-      <div class="stat-content">
-        <span class="stat-content-label">Last Results Synced to LIS&nbsp;:&nbsp;</span>
-        <span>{{ lastLimsSync || 'Never' }}</span>
-      </div>
-    </div>
-    <div class="stat-item">
-      <i class="fa fa-flask"></i>
-      <div class="stat-content">
-        <span class="stat-content-label">Last Result From Instrument&nbsp;:&nbsp;</span>
-        <span>{{ lastResultReceived || 'Never' }}</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Results Section -->
-  <div class="results-section" #resultsSection>
-    <div class="section-header">
-      <div class="section-title">
-        <i class="fa fa-list"></i>
-        <h2>Received Results</h2>
-      </div>
-      <div class="section-actions">
-        <button (click)="reSyncSelectedRecords();" class="btn btn-success" [disabled]="selection.selected.length === 0">
-          <i class="fa fa-sync"></i>
-          <span>Re-sync Selected ({{ selection.selected.length }})</span>
-        </button>
-        <button class="btn btn-primary" (click)="fetchRecentResults(searchTerm);">
-          <i class="fa fa-refresh"></i>
-          <span>Refresh</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Search Bar -->
-    <div class="search-bar">
-      <i class="fa fa-search"></i>
-      <label for="resultSearch" class="visually-hidden">Search results</label>
-      <input id="resultSearch" type="text" #searchInput placeholder="Search by instrument, Sample ID, or test type..."
-        [(ngModel)]="searchTerm" class="search-input">
-    </div>
-
-    <!-- Results Table -->
-    <div class="table-wrapper">
-      <mat-table [dataSource]="dataSource" class="results-table" matSort>
-        <!-- Checkbox Column -->
-        <ng-container matColumnDef="select">
-          <mat-header-cell *matHeaderCellDef class="checkbox-cell">
-            <mat-checkbox (change)="selectHandler(null, $event)"
-              [checked]="selection.selected.length === dataSource.data.length && dataSource.data.length > 0">
-            </mat-checkbox>
-          </mat-header-cell>
-          <mat-cell *matCellDef="let row" class="checkbox-cell">
-            <mat-checkbox (change)="selectHandler(row, $event)" [checked]="selection.isSelected(row)">
-            </mat-checkbox>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Instrument Column -->
-        <ng-container matColumnDef="machine_used">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>
-            Instrument
-          </mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            <div class="instrument-cell">
-              <span class="instrument-badge" [title]="row.machine_used">{{ row.machine_used }}</span>
-              @if (row.test_type) {
-                <span class="test-type" [title]="row.test_type">{{ row.test_type }}</span>
-              }
-            </div>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Sample/Order ID Column -->
-        <ng-container matColumnDef="order_id">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>
-            Sample ID
-          </mat-header-cell>
-          <mat-cell *matCellDef="let row"><span class="sample-id" [title]="row.order_id">{{ row.order_id }}</span></mat-cell>
-        </ng-container>
-
-        <!-- Test Result Column -->
-        <ng-container matColumnDef="results">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>Result</mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            <span class="result-value">{{ row.results }}@if (row.test_unit) {<span class="result-unit"> {{ row.test_unit }}</span>}</span>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Notes Column -->
-        <ng-container matColumnDef="notes">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>Notes</mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            <span [title]="row.notes" class="truncate-with-tooltip">{{ row.notes }}</span>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Tested On Column -->
-        <ng-container matColumnDef="analysed_date_time">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>Tested On</mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            <!-- The operator who ran the test sits under when it ran. -->
-            <div class="tested-cell">
-              <span class="date-time" [title]="row.analysed_date_time">{{ row.analysed_date_time | displayDateTime }}</span>
-              @if (row.tested_by) {
-                <span class="tested-by" [title]="row.tested_by">by {{ row.tested_by }}</span>
-              }
-            </div>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Received On Column -->
-        <ng-container matColumnDef="added_on">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>Received On</mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            <span class="date-time" [title]="row.added_on">{{ row.added_on | displayDateTime }}</span>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Result Status Column -->
-        <!-- WHY: operators read the old red "Failed" sync badge as a failed test.
-             What the analyzer said and what the LIS did are two questions, so
-             each has a column. -->
-        <ng-container matColumnDef="result_status_as_sent">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>Result Status</mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            @let status = resultStatus(row);
-            <span class="result-status" [ngClass]="status.tone" [title]="status.title">{{ status.label }}</span>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Synced to LIS Column -->
-        <ng-container matColumnDef="lims_sync_status">
-          <mat-header-cell *matHeaderCellDef mat-sort-header>Synced to LIS</mat-header-cell>
-          <mat-cell *matCellDef="let row">
-            @let lis = limsStatus(row, row.lims_sync_date_time | displayDateTime);
-            <span class="lis-state" [ngClass]="lis.state" [title]="lis.title">
-              <i class="fa" [ngClass]="lis.icon"></i> {{ lis.label }}
-            </span>
-          </mat-cell>
-        </ng-container>
-
-        <!-- Original Data Column -->
-        <ng-container matColumnDef="original">
-          <mat-header-cell *matHeaderCellDef class="original-cell"><span class="visually-hidden">Original data</span></mat-header-cell>
-          <mat-cell *matCellDef="let row" class="original-cell">
-            <button type="button" class="btn-original" (click)="showOriginal(row, $event)"
-              title="Show original data" aria-label="Show original data">
-              <i class="fa fa-file-code"></i>
-            </button>
-          </mat-cell>
-        </ng-container>
-
-        <mat-header-row *matHeaderRowDef="visibleColumns" class="table-header"></mat-header-row>
-        <mat-row *matRowDef="let row; columns: visibleColumns;" class="table-row"
-          [class.unsynced-row]="row.lims_sync_status == 0 || row.lims_sync_status === '0'">
-        </mat-row>
-      </mat-table>
-
-      <!-- Empty State -->
-      <div class="table-empty-state" *ngIf="dataSource.data.length === 0">
-        <i class="fa fa-inbox"></i>
-        <h3>No Results Found</h3>
-        <p>{{ searchTerm ? 'Try adjusting your search criteria' : 'Results will appear here as they are received' }}</p>
-      </div>
-    </div>
-
-    <!-- Pagination -->
-    <mat-paginator [pageSizeOptions]="[50, 100, 250, 500]" [pageSize]="50" showFirstLastButtons
-      class="table-pagination">
-    </mat-paginator>
-  </div>
-
-  <!-- Footer -->
-  <footer class="app-footer">
-    <div class="footer-left">
-      <button routerLink="/raw-data" class="btn btn-outline-dark">
-        <i class="fa fa-database"></i>
-        <span>View Raw Data</span>
-      </button>
-      <button class="btn btn-outline-primary" (click)="scrollToTop()">
-        <i class="fa fa-arrow-up"></i>
-        <span>Back to Top</span>
-      </button>
-    </div>
-    <div class="footer-right">
-      <span class="version-info" *ngIf="appVersion">
-        Version {{ appVersion }}<span *ngIf="installedUpdate"> &middot; {{ installedUpdate.version }} installed, restart to finish</span><span *ngIf="availableUpdate && !installedUpdate"> &middot; {{ availableUpdate.version }} available</span>
-      </span>
-    </div>
-  </footer>
 </div>

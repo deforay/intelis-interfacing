@@ -6,12 +6,6 @@
       <h1>Dashboard</h1>
       <p class="subtitle">Real-time monitoring and analytics</p>
     </div>
-    <div class="header-actions">
-      <button (click)="click()" routerLink="/console" class="btn btn-primary">
-        <i class="fa fa-terminal"></i>
-        <span>Back to Console</span>
-      </button>
-    </div>
   </header>
 
   <!-- Instrument Status Bar -->
@@ -35,7 +29,7 @@
     <div class="filter-card">
       <label for="instrumentSelect" class="filter-label">Select Instrument</label>
       <div class="select-wrapper">
-        <i class="fa fa-microscope select-icon"></i>
+        <i class="ph ph-microscope select-icon"></i>
         <select id="instrumentSelect" [(ngModel)]="selectedInstrument" (change)="filterByInstrument()"
           class="modern-select">
           <option value="">All Instruments</option>
@@ -51,7 +45,7 @@
   <div class="stats-grid">
     <div class="stat-card results-received">
       <div class="stat-header">
-        <i class="fa fa-chart-line"></i>
+        <i class="ph ph-chart-line"></i>
         <h3>Results Received from Instruments</h3>
       </div>
       <div class="stat-value">{{ totalReceivedFromInstrument }}</div>
@@ -60,7 +54,7 @@
 
     <div class="stat-card results-synced">
       <div class="stat-header">
-        <i class="fa fa-check-circle"></i>
+        <i class="ph ph-check-circle"></i>
         <h3>Results Synced to LIS</h3>
       </div>
       <div class="stat-value">{{ syncedToLIS }}</div>
@@ -69,7 +63,7 @@
 
     <div class="stat-card results-pending">
       <div class="stat-header">
-        <i class="fa fa-clock"></i>
+        <i class="ph ph-clock"></i>
         <h3>Awaiting Sync to LIS</h3>
       </div>
       <div class="stat-value">{{ pendingSyncToLIS }}</div>
@@ -78,7 +72,7 @@
 
     <div class="stat-card results-failed">
       <div class="stat-header">
-        <i class="fa fa-exclamation-triangle"></i>
+        <i class="ph ph-warning"></i>
         <h3>Could Not Sync to LIS</h3>
       </div>
       <div class="stat-value">{{ unableSyncToLIS }}</div>
@@ -92,7 +86,7 @@
       <h2>Recent Activity</h2>
       <div class="section-actions">
         <button class="btn btn-sm btn-outline-primary" (click)="fetchDashboardData()">
-          <i class="fa fa-refresh"></i>
+          <i class="ph ph-arrows-clockwise"></i>
           <span>Refresh</span>
         </button>
       </div>
@@ -101,7 +95,7 @@
     <div class="activity-grid">
       <div class="activity-card">
         <div class="activity-icon sync-icon">
-          <i class="fa fa-sync"></i>
+          <i class="ph ph-arrows-clockwise"></i>
         </div>
         <div class="activity-content">
           <h4>Last Results Synced to LIS</h4>
@@ -112,7 +106,7 @@
 
       <div class="activity-card">
         <div class="activity-icon result-icon">
-          <i class="fa fa-flask"></i>
+          <i class="ph ph-flask"></i>
         </div>
         <div class="activity-content">
           <h4>Last Result Received from Instrument</h4>
@@ -139,21 +133,21 @@
             <span class="session-id">{{ session.mode }}</span>
             <div class="session-times">
               <div class="time-block start-time">
-                <i class="fa fa-play-circle"></i>
+                <i class="ph ph-play-circle"></i>
                 <span>{{ session.startTime }}</span>
               </div>
               <div class="time-block end-time" *ngIf="session.endTime !== 'N/A'">
-                <i class="fa fa-stop-circle"></i>
+                <i class="ph ph-stop-circle"></i>
                 <span>{{ session.endTime }}</span>
               </div>
               <div class="time-block active"
                 *ngIf="session.endTime === 'N/A' && isInstrumentCurrentlyAvailable(session.mode)">
-                <i class="fa fa-circle active-indicator"></i>
+                <i class="ph ph-circle active-indicator"></i>
                 <span>Active</span>
               </div>
               <div class="time-block unknown"
                 *ngIf="session.endTime === 'N/A' && !isInstrumentCurrentlyAvailable(session.mode)">
-                <i class="fa fa-question-circle"></i>
+                <i class="ph ph-question"></i>
                 <span>No end time recorded</span>
               </div>
             </div>

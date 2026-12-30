@@ -1,0 +1,80 @@
+@if (signedIn) {
+  <!--
+    A newer version is already installed, and the running app is the old one
+    until it restarts. The operator chooses when.
+  -->
+  @if (installedUpdate && !installedUpdateDeferred) {
+    <div class="update-banner">
+      <i class="ph ph-arrow-circle-up"></i>
+      @if (!restartingForUpdate) {
+        <span class="update-text">Version {{ installedUpdate.version }} is installed. Restart to finish the update.</span>
+      } @else if (restartWaitingFor.length > 0) {
+        <span class="update-text">Restarting when these instruments finish sending: {{ restartWaitingFor.join(', ') }}</span>
+      } @else if (restartWaitingForSaves) {
+        <span class="update-text">Restarting when the latest results are saved.</span>
+      } @else {
+        <span class="update-text">Restarting.</span>
+      }
+      <button type="button" class="ui-btn ui-btn-primary" (click)="restartForInstalledUpdate()" [disabled]="restartingForUpdate">Restart Now</button>
+      @if (!restartingForUpdate) {
+        <button type="button" class="ui-btn" (click)="installedUpdateDeferred = true">Later</button>
+      }
+    </div>
+  }
+
+  <!-- Nothing is downloaded: the laboratory decides when to update. -->
+  @if (availableUpdate && !installedUpdate) {
+    <div class="update-banner">
+      <i class="ph ph-arrow-circle-up"></i>
+      <span class="update-text">Version {{ availableUpdate.version }} is available. You are running {{ appVersion }}.</span>
+      <button type="button" class="ui-btn ui-btn-primary" (click)="openReleasesPage()">See What Is New</button>
+      <button type="button" class="ui-btn" (click)="dismissUpdate()">Not Now</button>
+    </div>
+  }
+
+  <header class="top-bar">
+    <div class="brand">
+      <span class="brand-name">InteLIS Interfacing</span>
+      @if (labName) {
+        <span class="lab-name" [title]="labName">{{ labName }}</span>
+      }
+    </div>
+
+    <nav aria-label="Pages">
+      @for (page of pages; track page.path) {
+        <a [routerLink]="page.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ page.label }}</a>
+      }
+    </nav>
+
+    <div class="tool-state">
+      @if (mysql !== 'off') {
+        <a class="state-link" [class.problem]="mysql === 'disconnected'" routerLink="/settings"
+          [queryParams]="{ section: 'database' }" title="Open the database settings">
+          <span class="ui-dot" [class.ok]="mysql === 'connected'" [class.bad]="mysql === 'disconnected'"></span>
+          {{ mysql === 'connected' ? 'MySQL Connected' : 'MySQL Disconnected' }}
+        </a>
+      }
+      <button type="button" class="state-link" [class.problem]="systemAlerts > 0" [attr.aria-expanded]="systemLogsOpen"
+        (click)="toggleSystemLogs()">
+        System Logs
+        @if (systemAlerts > 0) {
+          <span>({{ systemAlerts }})</span>
+        }
+      </button>
+      @if (appVersion) {
+        <span class="version" [title]="installedUpdate ? 'Version ' + installedUpdate.version + ' is installed. Restart to finish the update.' : ''">
+          v{{ appVersion }}
+        </span>
+      }
+    </div>
+  </header>
+
+  @if (systemLogsOpen) {
+    <div class="drawer-backdrop" (click)="toggleSystemLogs()" (keydown.escape)="toggleSystemLogs()"></div>
+    <aside class="drawer" aria-label="System Logs">
+      <app-log-panel heading="System Logs" [logId]="systemLogId">
+        <button type="button" class="ui-btn" (click)="toggleSystemLogs()">Close</button>
+      </app-log-panel>
+    </aside>
+  }
+}
