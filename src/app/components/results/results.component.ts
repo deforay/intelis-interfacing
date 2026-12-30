@@ -14,6 +14,7 @@ import { BackgroundSyncService } from '../../services/background-sync.service';
 import { SyncFilter } from '../../services/database.service';
 import { InstrumentInterfaceService } from '../../services/instrument-interface.service';
 import { UtilitiesService } from '../../services/utilities.service';
+import { WindowStateService } from '../../services/window-state.service';
 import { TransmissionDialogComponent } from '../transmission-dialog/transmission-dialog.component';
 
 /** The newest stored results, and whether the LIS has them. */
@@ -66,6 +67,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly dialog: MatDialog,
     private readonly snackBar: MatSnackBar,
     private readonly cdRef: ChangeDetectorRef,
+    private readonly windowState: WindowStateService,
     private readonly route: ActivatedRoute
   ) { }
 
@@ -93,7 +95,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.subscriptions.add(this.typed.pipe(debounceTime(300)).subscribe(() => this.load()));
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
       // Reads 1,000 results again, so not for each one while many arrive
-      .pipe(throttleTime(2000, undefined, { leading: true, trailing: true }))
+      .pipe(throttleTime(2000, undefined, { leading: true, trailing: true }), this.windowState.whenShown())
       .subscribe(() => {
         this.reload.next();
         // The list then leaves out a new instrument, so show() cannot see it

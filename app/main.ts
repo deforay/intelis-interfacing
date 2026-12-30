@@ -588,6 +588,17 @@ function createWindow(): BrowserWindow {
     win.loadURL(url);
   }
 
+  // The page does not draw while nobody can see it. It cannot find this out
+  // itself, because backgroundThrottling is off.
+  const tellShown = (shown: boolean) => {
+    if (win && !win.isDestroyed()) win.webContents.send('window-shown', shown);
+  };
+  win.on('minimize', () => tellShown(false));
+  win.on('hide', () => tellShown(false));
+  win.on('restore', () => tellShown(true));
+  win.on('show', () => tellShown(true));
+  win.on('focus', () => tellShown(true));
+
   win.on('closed', () => {
     win = null;
   });

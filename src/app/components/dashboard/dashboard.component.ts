@@ -11,6 +11,7 @@ import { ElectronStoreService } from '../../services/electron-store.service';
 import { InstrumentInterfaceService } from '../../services/instrument-interface.service';
 import { IntelisConnectionService } from '../../services/intelis-connection.service';
 import { LogBufferService } from '../../services/log-buffer.service';
+import { WindowStateService } from '../../services/window-state.service';
 
 type Period = '7 days' | '30 days' | '12 months';
 type Status = 'synced' | 'waiting' | 'notSynced';
@@ -88,29 +89,31 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private readonly backgroundSync: BackgroundSyncService,
     private readonly logBuffer: LogBufferService,
     private readonly store: ElectronStoreService,
-    private readonly intelis: IntelisConnectionService
+    private readonly intelis: IntelisConnectionService,
+    private readonly windowState: WindowStateService
   ) { }
 
   ngOnInit(): void {
+    this.subscriptions.add(this.windowState.shown$.subscribe(() => this.draw()));
     this.subscriptions.add(this.connectionManager.getActiveInstruments().subscribe(instruments => {
       this.instruments = instruments;
       this.show();
     }));
     this.subscriptions.add(this.backgroundSync.mysql$.subscribe(state => {
       this.mysql = state;
-      this.cdRef.detectChanges();
+      this.draw();
     }));
     // A connection can change without a change in the list above. It writes a log line.
     this.subscriptions.add(this.logBuffer.changes$.pipe(throttleTime(1000, undefined, { leading: false, trailing: true }))
-      .subscribe(() => this.cdRef.detectChanges()));
+      .subscribe(() => this.draw()));
     const saved = merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
-      .pipe(throttleTime(5000, undefined, { leading: true, trailing: true }));
+      .pipe(throttleTime(5000, undefined, { leading: true, trailing: true }), this.windowState.whenShown());
     this.subscriptions.add(merge(saved, this.periodChanged).pipe(startWith(null), concatMap(() => from(this.count()).pipe(
       // One failed read must not stop the reads after it
       catchError(error => {
         console.error('Could not count the results:', error);
         this.counted = 'failed';
-        this.cdRef.detectChanges();
+        this.draw();
         return EMPTY;
       })
     ))).subscribe(() => this.show()));
@@ -282,6 +285,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return [2, 4, 6, 8, 10, 20].map(step => step * size).find(step => step >= count);
   }
 
+  private draw(): void {
+    if (this.windowState.shown) this.cdRef.detectChanges();
+  }
+
   /** The instruments in Settings first, then the ones that only have results. */
   private show(): void {
     const known = this.instruments.map(instrument => instrument.connectionParams.instrumentId);
@@ -308,6 +315,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     };
     this.lastReceived = this.counts.reduce<ResultCounts | null>((latest, item) =>
       latest && latest.newestId > item.newestId ? latest : item, null)?.lastReceived ?? null;
-    this.cdRef.detectChanges();
+    this.draw();
   }
 }

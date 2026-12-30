@@ -9,6 +9,7 @@ import { InstrumentInterfaceService } from '../../services/instrument-interface.
 import { LogBufferService } from '../../services/log-buffer.service';
 import { TcpConnectionService } from '../../services/tcp-connection.service';
 import { UtilitiesService } from '../../services/utilities.service';
+import { WindowStateService } from '../../services/window-state.service';
 
 /** The instruments, the state of their connections and their live logs. */
 @Component({
@@ -50,11 +51,13 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     private readonly router: Router,
     private readonly route: ActivatedRoute,
     private readonly host: ElementRef<HTMLElement>,
-    private readonly zone: NgZone
+    private readonly zone: NgZone,
+    private readonly windowState: WindowStateService
   ) { }
 
   ngOnInit(): void {
     this.pulse();
+    this.subscriptions.add(this.windowState.shown$.subscribe(() => this.draw()));
     document.addEventListener('visibilitychange', this.visibilityChangeHandler);
     // The Dashboard links to one instrument: ?instrument=<name>
     ConsoleComponent.chosenId = this.route.snapshot.queryParamMap.get('instrument') ?? ConsoleComponent.chosenId;
@@ -63,16 +66,16 @@ export class ConsoleComponent implements OnInit, OnDestroy {
       this.instruments = instruments;
       this.selected = this.instrumentToShow();
       this.reconnectAfterSettings();
-      this.cdRef.detectChanges();
+      this.draw();
     }));
 
     // A server starts to listen, or an instrument leaves, without a change in
     // the list above. Both write a log line.
     this.subscriptions.add(this.logBuffer.changes$.pipe(throttleTime(250, undefined, { leading: false, trailing: true }))
-      .subscribe(() => this.cdRef.detectChanges()));
+      .subscribe(() => this.draw()));
 
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
-      .pipe(debounceTime(250), startWith(null), switchMap(() => this.utilitiesService.fetchLastSyncTimes().pipe(
+      .pipe(debounceTime(250), this.windowState.whenShown(), startWith(null), switchMap(() => this.utilitiesService.fetchLastSyncTimes().pipe(
         // One failed read must not stop the reads after it
         catchError(error => {
           console.error('Could not read the last sync times:', error);
@@ -83,7 +86,7 @@ export class ConsoleComponent implements OnInit, OnDestroy {
         this.latestResult = times.latestResult;
         this.lastReceived = this.utilitiesService.humanReadableDateTime(times.lastResultReceived);
         this.lastSynced = this.utilitiesService.humanReadableDateTime(times.lastLimsSync);
-        this.cdRef.detectChanges();
+        this.draw();
       }));
   }
 
@@ -166,7 +169,7 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     clearInterval(this.tryTimer);
     this.tryTimer = setInterval(() => {
       if (!this.instruments.some(item => this.isTrying(item))) clearInterval(this.tryTimer);
-      this.cdRef.detectChanges();
+      this.draw();
     }, 250);
   }
 
@@ -212,8 +215,14 @@ export class ConsoleComponent implements OnInit, OnDestroy {
    */
   private pulse(): void {
     this.zone.runOutsideAngular(() => {
-      this.pulseTimer = setInterval(() => this.host.nativeElement.classList.toggle('dim'), 1200);
+      this.pulseTimer = setInterval(() => {
+        if (this.windowState.shown) this.host.nativeElement.classList.toggle('dim');
+      }, 1200);
     });
+  }
+
+  private draw(): void {
+    if (this.windowState.shown) this.cdRef.detectChanges();
   }
 
   private verifyConnections(): void {
@@ -222,7 +231,7 @@ export class ConsoleComponent implements OnInit, OnDestroy {
         this.connectionManager.refreshConnectionStatus(instrument);
       }
     });
-    this.cdRef.detectChanges();
+    this.draw();
   }
 
   /** Saving Settings disconnects the instruments and opens the console with this mark. */
