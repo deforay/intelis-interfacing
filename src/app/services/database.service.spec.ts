@@ -176,6 +176,18 @@ describe('DatabaseService result durability', () => {
     expect(results.map(row => row.id)).toEqual([2, 1]);
   });
 
+  it('reads the last sync time locally while the MySQL tables are not ready', async () => {
+    const service = createService();
+    service.checkMysqlConnection = vi.fn((_params, success) => success());
+    service.execQuery = vi.fn((_query, _values, _success, failed) => failed({ error: 'Database Connection not found' }));
+    service.execSqlite = vi.fn(async (query: string) =>
+      query.includes('lastLimsSync') ? [{ lastLimsSync: '2026-09-24 10:05:00' }] : [{ order_id: 'SAMPLE-008' }]);
+
+    expect(await firstValueFrom(service.fetchLastSyncTimes())).toMatchObject({
+      lastLimsSync: '2026-09-24 10:05:00', latestResult: { order_id: 'SAMPLE-008' }
+    });
+  });
+
   it('reports the newest local row as the last result received, even when MySQL copied it first', async () => {
     const service = createService();
     service.checkMysqlConnection = vi.fn((_params, success) => success());
@@ -987,12 +999,12 @@ describe('DatabaseService recent results', () => {
     const database = new DatabaseSync(':memory:');
     const columns = (DatabaseService as any).SQLITE_ORDER_COLUMNS.map((column: string) => `${column} TEXT`).join(', ');
     database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, ${columns})`);
-    const insert = database.prepare('INSERT INTO orders (order_id, results, raw_text, machine_used) VALUES (?, ?, ?, ?)');
+    const insert = database.prepare("INSERT INTO orders (order_id, results, raw_text, machine_used, test_unit) VALUES (?, ?, ?, ?, 'copies/mL')");
     insert.run('SAMPLE-001', '1250', 'R|1|^^^HIV1RNA|1250', 'ASTM-1');
     insert.run('SAMPLE-002', '820', 'R|1|^^^HBVDNA|820', 'ASTM-2');
 
     const service = Object.create(DatabaseService.prototype) as any;
-    service.execSqlite = vi.fn(async (query: string, values: any[]) => database.prepare(query).all(...values));
+    service.execSqlite = vi.fn(async (query: string, values: any[]) => database.prepare(query).all(...(values ?? [])));
     return service;
   };
 
@@ -1021,6 +1033,15 @@ describe('DatabaseService recent results', () => {
     // The search has many alternatives. None of them may let another instrument in
     expect(await samples('HIV1RNA', 'ASTM-2')).toEqual([]);
     expect(await service.listResultInstruments()).toEqual(['ASTM-1', 'ASTM-2']);
+  });
+
+  it('reads the newest result with its unit for the console', async () => {
+    const service = createService();
+    service.checkMysqlConnection = vi.fn((_params, _success, failed) => failed());
+
+    expect(await firstValueFrom(service.fetchLastSyncTimes())).toMatchObject({
+      latestResult: { order_id: 'SAMPLE-002', results: '820', test_unit: 'copies/mL' }
+    });
   });
 
   it('reads the raw text of one result', async () => {

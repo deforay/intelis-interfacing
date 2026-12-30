@@ -2186,19 +2186,19 @@ export class DatabaseService {
         });
     };
 
-    this.checkMysqlConnection(null, () => {
-      this.execQuery(syncQuery, null, (res) => finish(res[0]), (err) => {
-        subject.error(err);
-        subject.complete();
-      });
-    }, () => {
+    // MySQL can answer a check before its tables are ready, as at startup
+    const readLocally = () => {
       this.execSqlite(syncQuery, null)
         .then(res => finish(res[0]))
         .catch(error => {
           subject.error(error);
           subject.complete();
         });
-    });
+    };
+
+    this.checkMysqlConnection(null,
+      () => this.execQuery(syncQuery, null, (res) => finish(res[0]), readLocally),
+      readLocally);
 
     return subject.asObservable();
   }

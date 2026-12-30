@@ -59,6 +59,14 @@ describe('ConnectionManagerService.connectionState', () => {
     expect(state({ isConnected: true, connectionInProcess: false }, { connected: false, listening: true })).toBe('waiting');
   });
 
+  // The old port stayed open, and took results for an instrument that was removed
+  it('closes a port that waits between runs when its instrument is removed or changed', () => {
+    const service = Object.create(ConnectionManagerService.prototype) as any;
+    service.tcpService = { isListening: () => true };
+
+    expect(service.hasOpenConnection({ isConnected: false, connectionInProcess: false, connectionParams: {} })).toBe(true);
+  });
+
   it('records when an instrument left', () => {
     const instrument = { connectionParams: { instrumentId: 'HL7-1' }, isConnected: true } as any;
     const service = Object.create(ConnectionManagerService.prototype) as any;

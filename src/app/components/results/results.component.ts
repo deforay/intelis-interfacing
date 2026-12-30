@@ -82,10 +82,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.reload.next();
     this.backgroundSync.syncResults();
-    this.utilitiesService.listResultInstruments().then(names => {
-      this.instrumentNames = names;
-      if (!this.destroyed) this.cdRef.detectChanges();
-    }).catch(error => console.error('Could not list the instruments with results:', error));
+    this.listInstruments();
   }
 
   ngAfterViewInit(): void {
@@ -188,8 +185,11 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private get destroyed(): boolean {
-    return this.subscriptions.closed;
+  private listInstruments(): void {
+    this.utilitiesService.listResultInstruments().then(names => {
+      this.instrumentNames = names;
+      if (!this.subscriptions.closed) this.cdRef.detectChanges();
+    }).catch(error => console.error('Could not list the instruments with results:', error));
   }
 
   private show(rows: any[]): void {
@@ -199,6 +199,10 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     const listed = new Set(rows.map(row => row.id));
     this.selection.deselect(...this.selection.selected.filter(row => !listed.has(row.id)));
     this.dataSource.data = rows;
+    // The first result of an instrument arrived while the page was open
+    if (this.loaded && rows.some(row => row.machine_used && !this.instrumentNames.includes(row.machine_used))) {
+      this.listInstruments();
+    }
     this.loaded = true;
     this.cdRef.detectChanges();
   }

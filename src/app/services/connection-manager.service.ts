@@ -86,8 +86,7 @@ export class ConnectionManagerService implements OnDestroy {
         console.log(`Instrument removed from settings: ${instrumentId}`);
         const instrument = this.activeInstruments.get(instrumentId);
         if (instrument) {
-          // Force disconnect if connected
-          if (instrument.isConnected || instrument.connectionInProcess) {
+          if (this.hasOpenConnection(instrument)) {
             this.tcpService.disconnect(instrument.connectionParams);
           }
           this.clearInstrumentResources(instrumentId);
@@ -136,7 +135,7 @@ export class ConnectionManagerService implements OnDestroy {
 
         // If connected and settings changed that affect the connection,
         // force disconnect before updating parameters
-        if (settingsChanged && (instrument.isConnected || instrument.connectionInProcess)) {
+        if (settingsChanged && this.hasOpenConnection(instrument)) {
           console.log(`Important settings changed for ${instrumentId}, disconnecting...`);
           this.tcpService.disconnect(instrument.connectionParams);
 
@@ -190,6 +189,12 @@ export class ConnectionManagerService implements OnDestroy {
     this.notifyInstrumentsChanged();
   }
 
+
+  /** Also true for a server that waits at its port between two runs. */
+  private hasOpenConnection(instrument: any): boolean {
+    return instrument.isConnected || instrument.connectionInProcess
+      || this.tcpService.isListening(instrument.connectionParams);
+  }
 
   private haveConnectionSettingsChanged(oldParams: ConnectionParams, newParams: ConnectionParams): boolean {
     return (

@@ -55,10 +55,11 @@ describe('BackgroundSyncService', () => {
     service.start();
     service.start();
     const before = utilities.syncLimsStatusToSQLite.mock.calls.length;
+    changed.mockClear();
     vi.advanceTimersByTime(30_000);
 
     expect(utilities.syncLimsStatusToSQLite.mock.calls.length).toBe(before + 1);
-    expect(changed).toHaveBeenCalled();
+    expect(changed).toHaveBeenCalledOnce();
     service.ngOnDestroy();
   });
 });
