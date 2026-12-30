@@ -9,6 +9,7 @@ import { ASTMFrameToken, ASTMHelperService, ASTMProcessingResult } from './astm-
 import { ElectronStoreService } from './electron-store.service';
 import { applyResultRules, effectiveResultRules, ResultRule } from '../../../shared/result-rules';
 import { receivedText } from '../../../shared/received-text';
+import { instrumentNamed } from '../../../shared/instrument-name';
 import { BehaviorSubject, Observable, Subject, Subscription } from 'rxjs';
 import { COMMUNICATION_PROTOCOL, LIMS_SYNC_STATUS } from '../constants/domain.constants';
 import { v4 as uuidv4 } from 'uuid';
@@ -96,11 +97,7 @@ export class InstrumentInterfaceService {
       return effectiveResultRules({ resultRules: instrumentConnectionData.resultRules }, instrumentConnectionData.connectionProtocol);
     }
     const instruments = this.electronStoreService?.get?.('instrumentsConfig');
-    const name = (instrumentConnectionData.instrumentId ?? '').trim().toLowerCase();
-    const instrument = Array.isArray(instruments)
-      ? instruments.find((candidate: any) => String(candidate?.analyzerMachineName ?? '').trim().toLowerCase() === name)
-      : undefined;
-    return effectiveResultRules(instrument, instrumentConnectionData.connectionProtocol);
+    return effectiveResultRules(instrumentNamed(instrumentConnectionData.instrumentId, instruments), instrumentConnectionData.connectionProtocol);
   }
 
 
