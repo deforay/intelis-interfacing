@@ -326,7 +326,7 @@ test.describe('Console', () => {
     // The form of the new instrument is open already
     await expect(page.getByLabel('Port Number')).toBeVisible();
     // An explanation shows only when someone asks for it
-    const help = page.getByText('The settings of the instrument show which one you need.');
+    const help = page.locator('.help-tip-text', { hasText: 'TCP Server: the instrument connects to this computer.' });
     await expect(help).toHaveCount(0);
     await page.locator('.form-group', { hasText: 'Connection Mode' }).getByRole('button', { name: 'Help' }).click();
     await expect(help).toBeVisible();
