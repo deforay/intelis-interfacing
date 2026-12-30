@@ -104,12 +104,16 @@ export class ResultWebhookSyncService implements OnDestroy {
     const state = await this.webhook.load();
     if (!state.ok || !state.data?.enabled) return true;
 
-    let page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, [...this.refused]);
-    if (page.results.length === 0 && this.refused.size > 0) {
-      // Every other result had its turn, so the refused ones are tried again
+    const complete = await this.deliverNextPage();
+    // Every other result had its turn, so the next run tries the refused ones again
+    if (this.refused.size > 0 && (await this.database.fetchPendingResultWebhookResults(1, [...this.refused])).results.length === 0) {
       this.refused.clear();
-      page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, []);
     }
+    return complete;
+  }
+
+  private async deliverNextPage(): Promise<boolean> {
+    const page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, [...this.refused]);
     if (page.results.length === 0) return true;
 
     let everythingDelivered = true;
@@ -148,10 +152,7 @@ export class ResultWebhookSyncService implements OnDestroy {
     // Continue straight on while results are moving. A page that moves nothing
     // falls back to the retry delay, so a stuck result cannot cause a busy loop.
     if (page.hasMore && progressed) this.rerunRequested = true;
-    const noneRefused = this.refused.size === 0;
-    // At the end of the queue the next run starts from the beginning again
-    if (!page.hasMore) this.refused.clear();
-    return everythingDelivered && noneRefused;
+    return everythingDelivered && this.refused.size === 0;
   }
 
   /**

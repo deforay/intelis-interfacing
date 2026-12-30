@@ -139,13 +139,16 @@ describe('ResultWebhookSyncService', () => {
       ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
     webhook.submit.mockResolvedValue({ ok: false, error: { code: 'http_422', message: 'Unprocessable', httpStatus: 422 } });
 
-    for (const id of [1, 2]) {
-      waiting.push({ id });
+    // One new result at a time, and then three, which end the run early
+    for (const ids of [[1], [2], [3, 4, 5], [6, 7, 8]]) {
+      waiting.push(...ids.map(id => ({ id })));
       webhook.submit.mockClear();
       expect(await (service as any).synchronize()).toBe(false);
+      if (ids[0] !== 1 && ids[0] !== 6) expect(webhook.submit.mock.calls.flat(2).map((row: any) => row.id)).toContain(1);
     }
-
-    expect(webhook.submit.mock.calls.flat(2).map((row: any) => row.id)).toContain(1);
+    for (let retry = 0; retry < 4; retry++) await (service as any).synchronize();
+    const tried = webhook.submit.mock.calls.filter(([batch]: any[]) => batch.length === 1).map(([[row]]: any[]) => row.id);
+    expect(new Set(tried)).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8]));
   });
 
   it('backs off without splitting when the receiver rejects the credentials', async () => {
