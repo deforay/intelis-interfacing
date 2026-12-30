@@ -104,16 +104,18 @@ export class ResultWebhookSyncService implements OnDestroy {
     const state = await this.webhook.load();
     if (!state.ok || !state.data?.enabled) return true;
 
-    const complete = await this.deliverNextPage();
-    // Every other result had its turn, so the next run tries the refused ones again
-    if (this.refused.size > 0 && (await this.database.fetchPendingResultWebhookResults(1, [...this.refused])).results.length === 0) {
-      this.refused.clear();
+    const page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, [...this.refused]);
+    const complete = await this.deliverPage(page);
+    if (this.refused.size > 0 && !page.hasMore) {
+      // When every other result had its turn, the next run tries the refused
+      // ones again. A result that arrived during this run does not count.
+      const [next] = (await this.database.fetchPendingResultWebhookResults(1, [...this.refused])).results;
+      if (!next || next.id > (page.results.at(-1)?.id ?? 0)) this.refused.clear();
     }
     return complete;
   }
 
-  private async deliverNextPage(): Promise<boolean> {
-    const page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, [...this.refused]);
+  private async deliverPage(page: { results: ResultWebhookResult[]; hasMore: boolean }): Promise<boolean> {
     if (page.results.length === 0) return true;
 
     let everythingDelivered = true;
