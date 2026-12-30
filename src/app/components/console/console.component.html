@@ -28,7 +28,7 @@
 
     <!-- One box for every state, always in the same place -->
     <div class="status" [class]="'status ' + (current === 'stopped' ? 'off' : tone(current))">
-      <i class="ph" [class]="'ph ' + icon(current)" [class.icon-spin]="current === 'starting'"></i>
+      <i class="ph" [class]="'ph ' + icon(current)" [class.icon-spin]="current === 'starting'" [class.icon-pulse]="current === 'waiting'"></i>
       <div class="status-text" role="status">
         @switch (current) {
           @case ('connected') {
@@ -65,6 +65,8 @@
                 }
               }
             }
+            @let failedAt = failedAgainAt(selected);
+            @if (failedAt) { <span class="last-try">Last try at {{ failedAt }}. It did not work.</span> }
           }
           @default {
             <strong>{{ stateLabel(selected, current) }}</strong>
@@ -90,7 +92,9 @@
             <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
           }
           @case ('failing') {
-            <button type="button" class="ui-btn" (click)="connect(selected)">{{ isServer(selected) ? 'Open Port Now' : 'Connect Now' }}</button>
+            <button type="button" class="ui-btn" (click)="tryAgain(selected)" [disabled]="isTrying(selected)">
+              @if (isTrying(selected)) { <i class="ph ph-circle-notch icon-spin"></i> Trying… } @else { Try Again Now }
+            </button>
             <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
           }
           @default {

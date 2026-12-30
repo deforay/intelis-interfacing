@@ -30,8 +30,8 @@ export class TcpConnectionService implements OnDestroy {
 
   public connectionStack: Map<string, InstrumentConnectionStack> = new Map();
   private readonly connectionHealth: Map<string, ConnectionHealth> = new Map();
-  /** The error code of each connection that fails now. */
-  private readonly activeConnectionOutages = new Map<string, string>();
+  /** The last failed try of each connection that fails now. */
+  private readonly activeConnectionOutages = new Map<string, { code: string; at: number }>();
   private readonly lastConnectionOutageLogAt = new Map<string, number>();
 
   public connectionTimeout = 300000; // 5 minutes in milliseconds
@@ -400,7 +400,7 @@ export class TcpConnectionService implements OnDestroy {
     const now = Date.now();
     const known = this.activeConnectionOutages.get(key);
     // The reason can change, such as when a cable comes back but the port is in use
-    this.activeConnectionOutages.set(key, failureCode);
+    this.activeConnectionOutages.set(key, { code: failureCode, at: now });
     if (known !== undefined) {
       const lastLoggedAt = this.lastConnectionOutageLogAt.get(key) ?? 0;
       if (now - lastLoggedAt < TcpConnectionService.OUTAGE_LOG_REMINDER_INTERVAL_MS) return false;
@@ -584,7 +584,12 @@ export class TcpConnectionService implements OnDestroy {
 
   /** The error code of the failed attempts, such as EADDRINUSE. */
   connectionError(connectionParams: ConnectionParams): string | undefined {
-    return this.activeConnectionOutages.get(this._generateConnectionOutageKey(connectionParams));
+    return this.activeConnectionOutages.get(this._generateConnectionOutageKey(connectionParams))?.code;
+  }
+
+  /** When the last try failed, in milliseconds, or 0 when the connection does not fail. */
+  lastFailedTry(connectionParams: ConnectionParams): number {
+    return this.activeConnectionOutages.get(this._generateConnectionOutageKey(connectionParams))?.at ?? 0;
   }
 
   // Conservative connection checking - only checks obvious failures

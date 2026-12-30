@@ -154,7 +154,12 @@ test.describe('Console', () => {
     await start([instrument('HL7-1', PORT + 1, 1), { ...instrument('HL7-2', PORT, 2), analyzerMachineHost: '192.0.2.10' }]);
     await page.locator('.instruments button', { hasText: 'HL7-2' }).click();
     await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now');
-    await expect(page.getByRole('button', { name: 'Open Port Now' })).toBeVisible();
+
+    // A try that fails for the same reason still gives an answer
+    await page.getByRole('button', { name: 'Try Again Now' }).click();
+    await expect(page.getByRole('button', { name: 'Trying…' })).toBeDisabled();
+    await expect(page.locator('.last-try')).toHaveText(/^Last try at \d\d:\d\d:\d\d\. It did not work\.$/, { timeout: 15000 });
+    await expect(page.getByRole('button', { name: 'Try Again Now' })).toBeEnabled();
 
     // The Dashboard names the problem, and opens this instrument in the console
     await page.locator('.instruments button', { hasText: 'HL7-1' }).click();
