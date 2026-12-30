@@ -93,6 +93,9 @@ test.describe('Console', () => {
     await page.getByLabel('Show results by LIS sync').selectOption('Could Not Sync');
     await expect(page.locator('app-results mat-row')).toHaveCount(0);
     await expect(page.locator('app-results .none')).toContainText('No result matches the search and the choices above.');
+    await page.getByPlaceholder('Search Sample ID, test type or instrument').fill('');
+    await expect(page.locator('app-results .none')).toContainText('No result matches the search and the choices above.');
+    await page.getByPlaceholder('Search Sample ID, test type or instrument').fill('FIRST-30');
     await page.getByLabel('Show results by LIS sync').selectOption('Not Yet Synced');
     await expect(page.locator('app-results mat-row')).toHaveCount(1);
     await open('Dashboard');
@@ -319,8 +322,14 @@ test.describe('Console', () => {
   test('asks before it leaves Settings with changes that are not saved', async () => {
     await start([]);
     await expect(page.getByRole('heading', { name: 'No Instruments Added' })).toBeVisible();
-    await page.getByRole('link', { name: 'Go to Settings' }).click();
-    await expect(page.getByRole('heading', { name: 'Instruments' })).toBeVisible();
+    await page.getByRole('link', { name: 'Add Instrument' }).click();
+    // The form of the new instrument is open already
+    await expect(page.getByLabel('Port Number')).toBeVisible();
+    // An explanation shows only when someone asks for it
+    const help = page.locator('.help-tip-text', { hasText: 'TCP Server: the instrument connects to this computer.' });
+    await expect(help).toHaveCount(0);
+    await page.locator('.form-group', { hasText: 'Connection Mode' }).getByRole('button', { name: 'Help' }).click();
+    await expect(help).toBeVisible();
     await page.getByText('System', { exact: true }).click();
     await page.getByLabel('Lab Name').first().fill('Changed Lab');
 

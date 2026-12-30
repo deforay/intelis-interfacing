@@ -181,10 +181,11 @@ describe('ConnectionManagerService restarts', () => {
     expect(restarts).toHaveBeenCalledOnce();
   });
 
-  it('restarts once when the settings are saved twice', () => {
+  // After 3 seconds the first restart waits for the port to close
+  it.each([1000, 3000])('restarts once when the settings are saved again after %i ms', wait => {
     const { save, restarts } = setup();
     save(5002);
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(wait);
     save(5003);
     vi.advanceTimersByTime(20_000);
     expect(restarts).toHaveBeenCalledOnce();

@@ -168,6 +168,11 @@ form + .config-card {
   }
 }
 
+// The help sign stands on the line of its label
+.form-group label:not(.checkbox-label):has(+ app-help-tip) { display: inline-block; }
+.checkbox-label:has(+ app-help-tip) { display: inline-flex; }
+app-help-tip + .btn { display: flex; width: fit-content; }
+
 .help-text {
   display: block;
   margin-top: 0.25rem;
@@ -415,21 +420,6 @@ select.form-control {
   .choice-title { display: block; font-weight: 600; }
   .choice-description { color: var(--ink-soft); }
   .choice-arrow { color: var(--action); }
-}
-
-.choice-help {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
-  margin-top: 1.25rem;
-    color: $text-light;
-  font-size: 0.82rem;
-  line-height: 1.45;
-
-  i {
-    margin-top: 0.15rem;
-    color: $primary-color;
-  }
 }
 
 .header-subtitle {
@@ -806,25 +796,6 @@ select.form-control {
   }
 
   .result-rule-case { justify-content: center; }
-}
-
-// Loading state
-// Notification styles (for the save in progress)
-.retention-notice {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
-  margin-bottom: 1rem;
-
-  > i {
-    margin-top: 0.15rem;
-    color: $primary-color;
-  }
-
-  p {
-    margin: 0.35rem 0 0;
-    color: $text-light;
-  }
 }
 
 .housekeeping-status {

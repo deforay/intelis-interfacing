@@ -176,6 +176,8 @@ export class ConnectionManagerService implements OnDestroy {
 
         // If auto-connect is enabled and settings changed, reconnect after a delay
         if (settingsChanged && connectionParams.interfaceAutoConnect === AUTO_CONNECT.ENABLED) {
+          // A restart from an earlier change must not run as well
+          this.clearInstrumentTimers(instrumentId);
           this.scheduleInstrumentTask(instrumentId, () => {
             console.log(`Reconnecting ${instrumentId} after settings change`);
             this.reconnect(instrument);

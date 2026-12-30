@@ -258,6 +258,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     this.sectionSubscription = this.route.queryParamMap.subscribe(params => {
       const section = params.get('section');
       if (this.sections.some(item => item.id === section)) this.setActiveSection(section);
+      if (params.has('add') && this.instrumentsSettings.length === 0) this.addInstrument();
       const linked = this.instrumentsSettings.controls.find(item => item.get('analyzerMachineName').value === params.get('instrument'));
       if (linked) {
         this.openInstruments.add(linked);
@@ -1099,8 +1100,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   addressHelp(instrument: AbstractControl): string {
     const address: string = instrument.get('analyzerMachineHost').value;
+    if (instrument.get('interfaceConnectionMode').value !== 'tcpserver') return 'The IP address of the instrument.';
     if (address === '0.0.0.0') return 'The tool uses every IP address of this computer. Enter one of them on the instrument.';
-    if (address.startsWith('127.')) return 'Only programs on this computer can connect. For a separate instrument, choose another address.';
     return 'Enter this address and port on the instrument.';
   }
 
