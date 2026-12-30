@@ -1,894 +1,733 @@
-## 11.0.0 (2022-07-20)
+## <small>5.0.2 (2026-12-30)</small>
+
+* Restart an instrument once after its settings change ([cd6302d](https://github.com/deforay/intelis-interfacing/commit/cd6302d))
+* Show the new sync state after Re-sync Selected ([d6db0b0](https://github.com/deforay/intelis-interfacing/commit/d6db0b0))
+* Write 1 second in the log, not 1 seconds ([58e181f](https://github.com/deforay/intelis-interfacing/commit/58e181f))
+* Write the user guide in plain language, with six videos (#118) ([993adb4](https://github.com/deforay/intelis-interfacing/commit/993adb4)), closes [#118](https://github.com/deforay/intelis-interfacing/issues/118)
+
+## <small>5.0.1 (2026-12-30)</small>
+
+* Give each sample of an HL7 list only its own data (#116) ([9f9a59f](https://github.com/deforay/intelis-interfacing/commit/9f9a59f)), closes [#116](https://github.com/deforay/intelis-interfacing/issues/116)
+* Release 5.0.1 (#117) ([74142dc](https://github.com/deforay/intelis-interfacing/commit/74142dc)), closes [#117](https://github.com/deforay/intelis-interfacing/issues/117)
+
+## 5.0.0 (2026-12-30)
+
+* Answer the user when a new try to connect fails ([6f34ddc](https://github.com/deforay/intelis-interfacing/commit/6f34ddc))
+* Block other pages and foreign scripts in the window (#104) ([40536c8](https://github.com/deforay/intelis-interfacing/commit/40536c8)), closes [#104](https://github.com/deforay/intelis-interfacing/issues/104)
+* Bring the guide in line with the new pages ([7687cec](https://github.com/deforay/intelis-interfacing/commit/7687cec))
+* Check the packages inside the installer for known problems ([f603702](https://github.com/deforay/intelis-interfacing/commit/f603702))
+* Close a waiting port when its instrument is removed ([d7fba45](https://github.com/deforay/intelis-interfacing/commit/d7fba45))
+* Close the notice about settings that are not saved when it is pressed ([0eb353a](https://github.com/deforay/intelis-interfacing/commit/0eb353a))
+* Close two gaps in syncing with MySQL ([802efb2](https://github.com/deforay/intelis-interfacing/commit/802efb2))
+* Connect the instruments again when the settings cannot be saved ([c191aea](https://github.com/deforay/intelis-interfacing/commit/c191aea))
+* Copy result statuses from MySQL 8, each to its own result ([73c89df](https://github.com/deforay/intelis-interfacing/commit/73c89df))
+* Count failed runs as the instrument sent them, and only inside the chosen period ([4892174](https://github.com/deforay/intelis-interfacing/commit/4892174))
+* Do not count the time of a run as a result, and load again after a partial save ([8fc6bc2](https://github.com/deforay/intelis-interfacing/commit/8fc6bc2))
+* Do not draw the pages while the window is minimized ([8e4059e](https://github.com/deforay/intelis-interfacing/commit/8e4059e))
+* Do not let new results keep the refused ones waiting ([4177475](https://github.com/deforay/intelis-interfacing/commit/4177475))
+* Do not let one result hold back the others on their way to the LIS ([688cfad](https://github.com/deforay/intelis-interfacing/commit/688cfad))
+* Do not offer Undo for a removed instrument once Settings are saved ([ba370f9](https://github.com/deforay/intelis-interfacing/commit/ba370f9))
+* Do not store a wrong result from unusual HL7 and ASTM messages ([fcdf5e9](https://github.com/deforay/intelis-interfacing/commit/fcdf5e9))
+* Draw only the latest lines of a live log ([157eaf5](https://github.com/deforay/intelis-interfacing/commit/157eaf5))
+* End a new try also when the clock of the computer changes ([5cd1f20](https://github.com/deforay/intelis-interfacing/commit/5cd1f20))
+* Find the newest result on the Dashboard with a comparison ([2e5a6f9](https://github.com/deforay/intelis-interfacing/commit/2e5a6f9))
+* Give the icon font a fallback ([22a8f78](https://github.com/deforay/intelis-interfacing/commit/22a8f78))
+* Keep saying that a log is cleared after another page was open ([7869bec](https://github.com/deforay/intelis-interfacing/commit/7869bec))
+* Keep settings and passwords in the main process (#107) ([2681e95](https://github.com/deforay/intelis-interfacing/commit/2681e95)), closes [#107](https://github.com/deforay/intelis-interfacing/issues/107)
+* Keep the instrument filter complete while it is in use ([9d54bb6](https://github.com/deforay/intelis-interfacing/commit/9d54bb6))
+* Leave sending a result again as it was ([de9618e](https://github.com/deforay/intelis-interfacing/commit/de9618e))
+* Load the raw text of a result only when it is opened (#102) ([ae0557f](https://github.com/deforay/intelis-interfacing/commit/ae0557f)), closes [#102](https://github.com/deforay/intelis-interfacing/issues/102)
+* Make the advice of the Dashboard work in every laboratory ([565240b](https://github.com/deforay/intelis-interfacing/commit/565240b))
+* Never use the settings of an instrument with a similar name ([aef1b74](https://github.com/deforay/intelis-interfacing/commit/aef1b74))
+* Open the results that need attention from the Dashboard ([099b1d6](https://github.com/deforay/intelis-interfacing/commit/099b1d6))
+* Read accented ASTM text, and never take the time of a run as a test name ([7be2378](https://github.com/deforay/intelis-interfacing/commit/7be2378))
+* Read ASTM frame ends without control characters in patterns ([dd48a48](https://github.com/deforay/intelis-interfacing/commit/dd48a48))
+* Release 5.0.0 (#115) ([a2b76c9](https://github.com/deforay/intelis-interfacing/commit/a2b76c9)), closes [#115](https://github.com/deforay/intelis-interfacing/issues/115)
+* Reset the refused results in one place, after each run ([0e745e5](https://github.com/deforay/intelis-interfacing/commit/0e745e5))
+* Save a message with a very large number of results ([44483f8](https://github.com/deforay/intelis-interfacing/commit/44483f8))
+* Save an ASTM message before its last frame is acknowledged ([c0d33c8](https://github.com/deforay/intelis-interfacing/commit/c0d33c8))
+* Save an HL7 result before telling the instrument it is received (#105) ([6d14ba6](https://github.com/deforay/intelis-interfacing/commit/6d14ba6)), closes [#105](https://github.com/deforay/intelis-interfacing/issues/105)
+* Say in an empty log why no line shows ([351db2b](https://github.com/deforay/intelis-interfacing/commit/351db2b))
+* Say in one line what is wrong with a connection and what to do ([cf1fcb0](https://github.com/deforay/intelis-interfacing/commit/cf1fcb0))
+* Send all values of a sample and test again together ([d0e3fbc](https://github.com/deforay/intelis-interfacing/commit/d0e3fbc))
+* Send only the selected result again when there is no MySQL ([7f4905d](https://github.com/deforay/intelis-interfacing/commit/7f4905d))
+* Show adding an instrument in the settings guide (#100) ([74e9d8f](https://github.com/deforay/intelis-interfacing/commit/74e9d8f)), closes [#100](https://github.com/deforay/intelis-interfacing/issues/100)
+* Show on the Dashboard what needs attention and how many results arrive ([986fa6c](https://github.com/deforay/intelis-interfacing/commit/986fa6c))
+* Show one status box for each connection, and a shorter instrument form ([90f6958](https://github.com/deforay/intelis-interfacing/commit/90f6958))
+* Show settings and the dashboard without boxes, in plain words ([98744ab](https://github.com/deforay/intelis-interfacing/commit/98744ab))
+* Show the live log first and give results their own page ([b11df2f](https://github.com/deforay/intelis-interfacing/commit/b11df2f))
+* Show the message of an empty log in the middle, with a larger icon ([1f59b0b](https://github.com/deforay/intelis-interfacing/commit/1f59b0b))
+* Start each queue again from the beginning, and say when a result cannot be marked ([fcfbc71](https://github.com/deforay/intelis-interfacing/commit/fcfbc71))
+* Stop after three refusals also for very large results ([0950090](https://github.com/deforay/intelis-interfacing/commit/0950090))
+* Stop waiting for the disk while results arrive (#103) ([efb4ada](https://github.com/deforay/intelis-interfacing/commit/efb4ada)), closes [#103](https://github.com/deforay/intelis-interfacing/issues/103)
+* Store no result when a short HL7 list does not say whose it is ([29af8a3](https://github.com/deforay/intelis-interfacing/commit/29af8a3))
+* Test a new try while the clock of the computer is set back ([c485346](https://github.com/deforay/intelis-interfacing/commit/c485346))
+* Try refused results again although new refused ones come in ([779f5a4](https://github.com/deforay/intelis-interfacing/commit/779f5a4))
+* Update Angular and the development packages ([901866c](https://github.com/deforay/intelis-interfacing/commit/901866c))
+* Update the libraries that laboratories run ([a8cd5c7](https://github.com/deforay/intelis-interfacing/commit/a8cd5c7))
+* Use a changed instrument name at once, and connect again after an early error ([ffea30a](https://github.com/deforay/intelis-interfacing/commit/ffea30a))
+* Use clearer icons for starting, connected and not connected ([6711f9e](https://github.com/deforay/intelis-interfacing/commit/6711f9e))
+
+## <small>4.8.5 (2026-10-28)</small>
+
+* Ask for a restart when a new version is installed under the running one ([9beb4c2](https://github.com/deforay/intelis-interfacing/commit/9beb4c2))
+* Fix console, dashboard and settings behaviour found in a language review ([e73c515](https://github.com/deforay/intelis-interfacing/commit/e73c515))
+* Release 4.8.5 (#99) ([9b894b7](https://github.com/deforay/intelis-interfacing/commit/9b894b7)), closes [#99](https://github.com/deforay/intelis-interfacing/issues/99)
+* Use a neutral operator name in the Alinity m fixture ([49117f9](https://github.com/deforay/intelis-interfacing/commit/49117f9))
+* Wait for received data to be saved before restarting ([94cd17a](https://github.com/deforay/intelis-interfacing/commit/94cd17a))
+
+## <small>4.8.4 (2026-10-27)</small>
+
+* Keep the status letter the analyzer sent with each result ([3940a70](https://github.com/deforay/intelis-interfacing/commit/3940a70))
+* Release 4.8.4 (#97) ([6083c6b](https://github.com/deforay/intelis-interfacing/commit/6083c6b)), closes [#97](https://github.com/deforay/intelis-interfacing/issues/97)
+* Show French failure outcomes as Failed, and compare status when reprocessing ([2001ab6](https://github.com/deforay/intelis-interfacing/commit/2001ab6))
+* Show the result status apart from the LIS sync state ([ab1dbe5](https://github.com/deforay/intelis-interfacing/commit/ab1dbe5))
+
+## <small>4.8.3 (2026-10-22)</small>
+
+* Generate release notes in one build job only (#93) ([3688fa8](https://github.com/deforay/intelis-interfacing/commit/3688fa8)), closes [#93](https://github.com/deforay/intelis-interfacing/issues/93)
+* Release 4.8.3 (#95) ([bd71334](https://github.com/deforay/intelis-interfacing/commit/bd71334)), closes [#95](https://github.com/deforay/intelis-interfacing/issues/95)
+* Repair a missing MySQL table without a restart ([9b13a3a](https://github.com/deforay/intelis-interfacing/commit/9b13a3a))
+* Test that a search containing ! finds its transmission ([a78fe01](https://github.com/deforay/intelis-interfacing/commit/a78fe01))
+* Upgrade Angular to 22.2.3 for the router advisories ([24420a5](https://github.com/deforay/intelis-interfacing/commit/24420a5))
+
+## <small>4.8.2 (2026-10-19)</small>
+
+* Add Open Logs Folder to Settings, and point the repair dialog at it (#89) ([6ccd198](https://github.com/deforay/intelis-interfacing/commit/6ccd198)), closes [#89](https://github.com/deforay/intelis-interfacing/issues/89)
+* Flatten the MySQL resync promise chain (#88) ([c139a6b](https://github.com/deforay/intelis-interfacing/commit/c139a6b)), closes [#88](https://github.com/deforay/intelis-interfacing/issues/88)
+* Keep HL7 control IDs within 20 characters (#91) ([68d1a87](https://github.com/deforay/intelis-interfacing/commit/68d1a87)), closes [#91](https://github.com/deforay/intelis-interfacing/issues/91)
+* Release 4.8.2 (#92) ([0906e29](https://github.com/deforay/intelis-interfacing/commit/0906e29)), closes [#92](https://github.com/deforay/intelis-interfacing/issues/92)
+* Use randomUUID instead of Math.random for reply channels and ACK IDs (#90) ([ef39f4d](https://github.com/deforay/intelis-interfacing/commit/ef39f4d)), closes [#90](https://github.com/deforay/intelis-interfacing/issues/90)
+
+## <small>4.8.1 (2026-10-18)</small>
+
+* Build Linux in electronuserland/builder:24 rather than latest ([01073b1](https://github.com/deforay/intelis-interfacing/commit/01073b1))
+* Call parseInt and isNaN through Number ([49faa6b](https://github.com/deforay/intelis-interfacing/commit/49faa6b))
+* Check every commit after the ledger's start, not after its newest entry ([e4c7e4d](https://github.com/deforay/intelis-interfacing/commit/e4c7e4d))
+* Clear each database's replay flag once that database has replayed ([8f692a1](https://github.com/deforay/intelis-interfacing/commit/8f692a1))
+* Clone settings with structuredClone ([3c3e135](https://github.com/deforay/intelis-interfacing/commit/3c3e135))
+* Correct the docs against the code ([605dcce](https://github.com/deforay/intelis-interfacing/commit/605dcce)), closes [#result-forwarding](https://github.com/deforay/intelis-interfacing/issues/result-forwarding)
+* Document the automatic database repair and the restart notice (#85) ([827a0fc](https://github.com/deforay/intelis-interfacing/commit/827a0fc)), closes [#85](https://github.com/deforay/intelis-interfacing/issues/85)
+* Drop null from unions that already allow any ([3bbcd19](https://github.com/deforay/intelis-interfacing/commit/3bbcd19))
+* Handle every promise SonarCloud's reliability rules flag ([278c43c](https://github.com/deforay/intelis-interfacing/commit/278c43c))
+* Import Node built-ins with the node: prefix ([62f8c74](https://github.com/deforay/intelis-interfacing/commit/62f8c74))
+* Keep the review mark in .git/reviewed instead of a commit ([07a4cd7](https://github.com/deforay/intelis-interfacing/commit/07a4cd7))
+* Mark members that are never reassigned as readonly ([6dbb21e](https://github.com/deforay/intelis-interfacing/commit/6dbb21e))
+* Move unit tests to Vitest 5 ([7644391](https://github.com/deforay/intelis-interfacing/commit/7644391))
+* Name positional parameters and repeated values in the install scripts ([b455dfb](https://github.com/deforay/intelis-interfacing/commit/b455dfb))
+* Read the main checkout's .env when bin/review runs in a worktree ([cfbf112](https://github.com/deforay/intelis-interfacing/commit/cfbf112))
+* Record the read of 31e4ad7..438f28f ([79b6fb8](https://github.com/deforay/intelis-interfacing/commit/79b6fb8))
+* Record the read of 49ae24a..c245f3c ([31e4ad7](https://github.com/deforay/intelis-interfacing/commit/31e4ad7))
+* Refer to this directly instead of through a that alias ([0106d69](https://github.com/deforay/intelis-interfacing/commit/0106d69))
+* Refresh dependencies ([e058246](https://github.com/deforay/intelis-interfacing/commit/e058246))
+* Release 4.8.1 ([337387f](https://github.com/deforay/intelis-interfacing/commit/337387f))
+* Remove empty stylesheets and a commented-out logo ([0d98272](https://github.com/deforay/intelis-interfacing/commit/0d98272))
+* Remove notifications with Element.remove ([a516ae7](https://github.com/deforay/intelis-interfacing/commit/a516ae7))
+* Remove the unused mysql-test-connection handler ([a232f5f](https://github.com/deforay/intelis-interfacing/commit/a232f5f))
+* Repair database drift without a restart, and restart only when that fails ([629859a](https://github.com/deforay/intelis-interfacing/commit/629859a))
+* Review with a per-commit ledger, a refuting pass and a fallback reader ([acff009](https://github.com/deforay/intelis-interfacing/commit/acff009))
+* Show the log cleanup message as soon as it is known ([7d81902](https://github.com/deforay/intelis-interfacing/commit/7d81902))
+* Simplify the audit, migration, safety and packaging scripts ([62c046a](https://github.com/deforay/intelis-interfacing/commit/62c046a))
+* Simplify the docs navigation and widen what search finds ([c748122](https://github.com/deforay/intelis-interfacing/commit/c748122))
+* Test search escaping, Basic authentication and the settled-results check ([883092e](https://github.com/deforay/intelis-interfacing/commit/883092e))
+* Test the byte decoder and the HTML entity decoder ([322066a](https://github.com/deforay/intelis-interfacing/commit/322066a))
+* Trim trailing slashes from URLs without a regex ([aa22b29](https://github.com/deforay/intelis-interfacing/commit/aa22b29))
+* Unnest ternaries, template literals and resync callbacks ([ef2fff6](https://github.com/deforay/intelis-interfacing/commit/ef2fff6))
+* Use built-ins that say what the code means ([7fa7c6a](https://github.com/deforay/intelis-interfacing/commit/7fa7c6a))
+* Use button and dialog elements in Settings ([8b7d085](https://github.com/deforay/intelis-interfacing/commit/8b7d085))
+* Use optional chaining for guarded property reads ([122d6a7](https://github.com/deforay/intelis-interfacing/commit/122d6a7))
+* Use replaceAll for literal global replacements ([2d887ca](https://github.com/deforay/intelis-interfacing/commit/2d887ca))
+* Write HL7 and ASTM delimiters with String.raw ([487bb31](https://github.com/deforay/intelis-interfacing/commit/487bb31))
+
+## 4.8.0 (2026-09-24)
+
+* Clear the SonarCloud findings on background compaction ([c012ac2](https://github.com/deforay/intelis-interfacing/commit/c012ac2))
+* Clear the SonarCloud findings on the time zone work ([c99b842](https://github.com/deforay/intelis-interfacing/commit/c99b842))
+* Collapse result rules to one line when there are none ([017a000](https://github.com/deforay/intelis-interfacing/commit/017a000))
+* Compact older results by themselves after an upgrade ([564f0b7](https://github.com/deforay/intelis-interfacing/commit/564f0b7))
+* Compact only settled results, and shrink the file at the next start ([157cdf9](https://github.com/deforay/intelis-interfacing/commit/157cdf9))
+* Count only certain cases as having no results ([8c97b69](https://github.com/deforay/intelis-interfacing/commit/8c97b69))
+* Count space freed by a failed run, and always rebuild MySQL ([a219710](https://github.com/deforay/intelis-interfacing/commit/a219710))
+* Count transmissions with no results apart from failures ([3f11c17](https://github.com/deforay/intelis-interfacing/commit/3f11c17))
+* Hold background compaction while an operator run is active ([f709ddb](https://github.com/deforay/intelis-interfacing/commit/f709ddb))
+* Keep each specimen's own result when skipping run-time ranges ([826871b](https://github.com/deforay/intelis-interfacing/commit/826871b))
+* Keep each transmission once and reprocess raw data by filter ([ad2023d](https://github.com/deforay/intelis-interfacing/commit/ad2023d))
+* Keep keyboard focus in the copy-rules menu ([9959f38](https://github.com/deforay/intelis-interfacing/commit/9959f38))
+* Keep the compaction record out of exported settings ([1d0893e](https://github.com/deforay/intelis-interfacing/commit/1d0893e))
+* Lay out each instrument as full-width rows of fields ([1c08843](https://github.com/deforay/intelis-interfacing/commit/1c08843))
+* Let Clear reset a Raw Data date the field could not read ([fe29039](https://github.com/deforay/intelis-interfacing/commit/fe29039))
+* Never store an HL7 run-time range as a result ([0999d69](https://github.com/deforay/intelis-interfacing/commit/0999d69))
+* Rebuild MySQL even when nothing is left to link ([0b31e51](https://github.com/deforay/intelis-interfacing/commit/0b31e51))
+* Record received times in a Settings time zone ([24c5a6c](https://github.com/deforay/intelis-interfacing/commit/24c5a6c))
+* Record the read of 151a28f..c79df40 ([1b48bd7](https://github.com/deforay/intelis-interfacing/commit/1b48bd7))
+* Record the read of 3c3bcef..d71c806 ([49ae24a](https://github.com/deforay/intelis-interfacing/commit/49ae24a))
+* Record the read of 65fca38..8d4c8a6 ([d19766c](https://github.com/deforay/intelis-interfacing/commit/d19766c))
+* Record the read of 8d4c8a6..151a28f ([bedbbce](https://github.com/deforay/intelis-interfacing/commit/bedbbce))
+* Record the read of 9959f38..65fca38 ([ea50d2a](https://github.com/deforay/intelis-interfacing/commit/ea50d2a))
+* Record the read of ad2f19e..3c3bcef ([3600525](https://github.com/deforay/intelis-interfacing/commit/3600525))
+* Record the read of c79df40..ee5aa9a ([fd715f4](https://github.com/deforay/intelis-interfacing/commit/fd715f4))
+* Record the read of ee5aa9a..ad2f19e ([17e03f5](https://github.com/deforay/intelis-interfacing/commit/17e03f5))
+* Refuse a typed day that is not a real day in the Raw Data filter ([ce529e3](https://github.com/deforay/intelis-interfacing/commit/ce529e3))
+* Release 4.8.0 ([dca2dda](https://github.com/deforay/intelis-interfacing/commit/dca2dda))
+* Rename Date Format to Display Date Format ([0d24676](https://github.com/deforay/intelis-interfacing/commit/0d24676))
+* Report reprocessing that did not read everything ([9260266](https://github.com/deforay/intelis-interfacing/commit/9260266))
+* Report the app's own version when running unpackaged ([8e7908b](https://github.com/deforay/intelis-interfacing/commit/8e7908b))
+* Rewrite SQLite only at start, and let Compact Storage restart for it ([0617b2f](https://github.com/deforay/intelis-interfacing/commit/0617b2f))
+* Show a progress window during the start-up rewrite ([f989ecd](https://github.com/deforay/intelis-interfacing/commit/f989ecd))
+* Show Raw Data date fields in the Display Date Format ([588f2e7](https://github.com/deforay/intelis-interfacing/commit/588f2e7))
+* Show System settings two fields to a row ([adece97](https://github.com/deforay/intelis-interfacing/commit/adece97))
+
+## 4.7.0 (2026-09-23)
+
+* Log no more than 4 KB of a message ([ab366f7](https://github.com/deforay/intelis-interfacing/commit/ab366f7))
+* Read an HL7 message that shares a TCP read with ASTM bytes ([69181d4](https://github.com/deforay/intelis-interfacing/commit/69181d4))
+* Read every GeneXpert outcome and refuse a message in the other protocol ([0217ec6](https://github.com/deforay/intelis-interfacing/commit/0217ec6))
+* Record the read of 5d5c862..b956a87 ([be8e6b3](https://github.com/deforay/intelis-interfacing/commit/be8e6b3))
+* Release 4.7.0 ([b956a87](https://github.com/deforay/intelis-interfacing/commit/b956a87))
+* Say when a value is stored with the analyzer's own outcome name ([5aeb579](https://github.com/deforay/intelis-interfacing/commit/5aeb579))
+* Set the protocol an analyzer is known to send when its type is chosen ([13f73e4](https://github.com/deforay/intelis-interfacing/commit/13f73e4))
+
+## 4.6.0 (2026-09-16)
+
+* Give the buffer-limit tests time to decode several megabytes ([5751044](https://github.com/deforay/intelis-interfacing/commit/5751044))
+* Install the documentation build from hashed, locked dependencies ([81e93df](https://github.com/deforay/intelis-interfacing/commit/81e93df))
+* Let the laboratory choose how dates are shown ([65dcda8](https://github.com/deforay/intelis-interfacing/commit/65dcda8))
+* Refresh dependencies ([dc799eb](https://github.com/deforay/intelis-interfacing/commit/dc799eb))
+* Release 4.6.0 ([5d5c862](https://github.com/deforay/intelis-interfacing/commit/5d5c862))
+* Settle the smaller maintainability findings ([6b11382](https://github.com/deforay/intelis-interfacing/commit/6b11382))
+* Settle what the quality analysis found in the console and settings ([4c3a460](https://github.com/deforay/intelis-interfacing/commit/4c3a460))
+* Show a date as stored unless all of it is a real date ([5a974a2](https://github.com/deforay/intelis-interfacing/commit/5a974a2))
+
+## 4.5.0 (2026-09-16)
+
+* Keep the sync status on screen in the results table ([9e86335](https://github.com/deforay/intelis-interfacing/commit/9e86335))
+* Let each instrument's result rules say what to store for a result ([3cb68c7](https://github.com/deforay/intelis-interfacing/commit/3cb68c7))
+* Name no laboratory or place in the capture fixtures ([954d4b4](https://github.com/deforay/intelis-interfacing/commit/954d4b4))
+* Quote the docs install command so the workflow parses ([24d421e](https://github.com/deforay/intelis-interfacing/commit/24d421e))
+* Release 4.5.0 ([e5b18bf](https://github.com/deforay/intelis-interfacing/commit/e5b18bf))
+
+## 4.4.0 (2026-09-16)
+
+* Close the paths Sonar found into files, releases and installs ([af8f589](https://github.com/deforay/intelis-interfacing/commit/af8f589)), closes [softprops/action-#release](https://github.com/softprops/action-/issues/release)
+* Forward results to any HTTP receiver ([a13ab26](https://github.com/deforay/intelis-interfacing/commit/a13ab26))
+* Give every form field a label a screen reader can find ([7befb82](https://github.com/deforay/intelis-interfacing/commit/7befb82))
+* Measure unit test coverage ([a2e2f83](https://github.com/deforay/intelis-interfacing/commit/a2e2f83))
+* Never lose an ASTM result quietly, however the bytes arrive ([14f7c78](https://github.com/deforay/intelis-interfacing/commit/14f7c78))
+* Read each specimen of a batch HL7 message from its own segments ([a0e3928](https://github.com/deforay/intelis-interfacing/commit/a0e3928))
+* Read results back from stored ASTM the way they were read live ([c2d9da7](https://github.com/deforay/intelis-interfacing/commit/c2d9da7))
+* Release 4.4.0 ([fe6c518](https://github.com/deforay/intelis-interfacing/commit/fe6c518))
+* Remove what Sonar found unused ([f4a549a](https://github.com/deforay/intelis-interfacing/commit/f4a549a))
+* Replay Roche TaqMan results as the analyzer logs them ([80a9515](https://github.com/deforay/intelis-interfacing/commit/80a9515))
+* Reprocess a stored transmission exactly as it was read live ([6022bc2](https://github.com/deforay/intelis-interfacing/commit/6022bc2))
+* Stop configuring a platform this tool does not ship for ([3c71f4b](https://github.com/deforay/intelis-interfacing/commit/3c71f4b))
+
+## 4.3.0 (2026-09-05)
+
+* Check the version installed, and stop the test passing when it fails ([eba7769](https://github.com/deforay/intelis-interfacing/commit/eba7769))
+* Do not call a failed install a completed one ([87a8837](https://github.com/deforay/intelis-interfacing/commit/87a8837))
+* Do not call a half-installed package a working one ([b4f105c](https://github.com/deforay/intelis-interfacing/commit/b4f105c))
+* Do not fail the build when the audit could not be run ([546f86f](https://github.com/deforay/intelis-interfacing/commit/546f86f))
+* Document raw data, and what recovering from it really costs ([d92f0e9](https://github.com/deforay/intelis-interfacing/commit/d92f0e9))
+* Fix what the read of 5e1ca4e..546f86f found ([38bce79](https://github.com/deforay/intelis-interfacing/commit/38bce79))
+* Name the data directory instead of deriving it from the product ([80d784a](https://github.com/deforay/intelis-interfacing/commit/80d784a))
+* Publish a documentation site, and let the README point at it ([9997a0a](https://github.com/deforay/intelis-interfacing/commit/9997a0a))
+* Read a package's status the way dpkg means it ([2067d1d](https://github.com/deforay/intelis-interfacing/commit/2067d1d))
+* Record the read of 546f86f..2067d1d ([1bc7316](https://github.com/deforay/intelis-interfacing/commit/1bc7316))
+* Release 4.3.0 ([c2d349a](https://github.com/deforay/intelis-interfacing/commit/c2d349a))
+* Rename the product to intelis-interfacing ([88e44ad](https://github.com/deforay/intelis-interfacing/commit/88e44ad))
+* Render the documentation icons, and keep the review process off the site ([87ee0d1](https://github.com/deforay/intelis-interfacing/commit/87ee0d1))
+* Stop tracking two files .gitignore already excludes ([fd55495](https://github.com/deforay/intelis-interfacing/commit/fd55495))
+* Tell the operator when a newer version has been published ([d9ea3a5](https://github.com/deforay/intelis-interfacing/commit/d9ea3a5))
+
+## <small>4.2.1 (2026-09-04)</small>
+
+* Add a second reader, and a record of what it has read ([7663e16](https://github.com/deforay/intelis-interfacing/commit/7663e16))
+* Do not lose a block that was waiting for its terminator ([23b63c5](https://github.com/deforay/intelis-interfacing/commit/23b63c5))
+* Fix what the read of 991e072..7663e16 found ([4283d0d](https://github.com/deforay/intelis-interfacing/commit/4283d0d))
+* Record the read of 7663e16..5e1ca4e ([50c4a7c](https://github.com/deforay/intelis-interfacing/commit/50c4a7c))
+* Record the read of 991e072..7663e16 ([f27b320](https://github.com/deforay/intelis-interfacing/commit/f27b320))
+* Release 4.2.1 ([5e1ca4e](https://github.com/deforay/intelis-interfacing/commit/5e1ca4e))
+* Replay the French GeneXpert 6.5 capture from Haut-Katanga ([a0258b7](https://github.com/deforay/intelis-interfacing/commit/a0258b7))
+
+## 4.2.0 (2026-09-03)
+
+* Add wire-level ASTM and HL7 conformance tests and fix the defects they found ([bc97845](https://github.com/deforay/intelis-interfacing/commit/bc97845))
+* Pick up the fast-uri advisory fix in the app package ([c0d2428](https://github.com/deforay/intelis-interfacing/commit/c0d2428))
+* Release 4.2.0 ([d9607e2](https://github.com/deforay/intelis-interfacing/commit/d9607e2))
+* Replay production analyzer captures in tests and fix what they revealed ([7129b81](https://github.com/deforay/intelis-interfacing/commit/7129b81))
+* Store analyzer values exactly as sent ([f3e096c](https://github.com/deforay/intelis-interfacing/commit/f3e096c))
+* Update Electron 44, ESLint 10, ngx-translate 18, uuid 14, Font Awesome 7 and tooling ([d3f9aff](https://github.com/deforay/intelis-interfacing/commit/d3f9aff))
+* Update to Angular 22, TypeScript 6 and angular-eslint 22 ([81ae5f1](https://github.com/deforay/intelis-interfacing/commit/81ae5f1))
+
+## <small>4.1.16 (2026-09-02)</small>
+
+* Fail the build on changes that would make the privileged renderer unsafe ([174842b](https://github.com/deforay/intelis-interfacing/commit/174842b))
+* README updated ([2bf7a7b](https://github.com/deforay/intelis-interfacing/commit/2bf7a7b))
+* Release 4.1.16 ([ce1f215](https://github.com/deforay/intelis-interfacing/commit/ce1f215))
+* Update mysql2, typescript-eslint and wait-on ([1ae57ac](https://github.com/deforay/intelis-interfacing/commit/1ae57ac))
+* Verify ASTM checksums, send NAK on corrupt frames, wrap frame numbers, and frame HL7 by MLLP block ([8acd239](https://github.com/deforay/intelis-interfacing/commit/8acd239))
+
+## <small>4.1.15 (2026-08-13)</small>
+
+* Move to Electron 43 ([0553184](https://github.com/deforay/intelis-interfacing/commit/0553184))
+* Release 4.1.15 ([991e072](https://github.com/deforay/intelis-interfacing/commit/991e072))
+
+## <small>4.1.14 (2026-08-13)</small>
+
+* Release 4.1.12 ([28f105b](https://github.com/deforay/intelis-interfacing/commit/28f105b))
+* Release 4.1.13 ([308218f](https://github.com/deforay/intelis-interfacing/commit/308218f))
+* Release 4.1.14 ([dd53cc7](https://github.com/deforay/intelis-interfacing/commit/dd53cc7))
+* Update Angular to the current 21.2.x patches ([2804c19](https://github.com/deforay/intelis-interfacing/commit/2804c19))
+* Update Angular, Electron and audited transitive dependencies ([22dcbc2](https://github.com/deforay/intelis-interfacing/commit/22dcbc2))
+
+## <small>4.1.11 (2026-08-03)</small>
+
+* Back settings up on change rather than on a timer ([4e6d373](https://github.com/deforay/intelis-interfacing/commit/4e6d373))
+* Make releases single-step and fail-fast ([fffc25c](https://github.com/deforay/intelis-interfacing/commit/fffc25c))
+* Make settings backup and restore complete and automatic ([e2b6b4a](https://github.com/deforay/intelis-interfacing/commit/e2b6b4a))
+* Package the shared/ modules the main process imports ([710e7d5](https://github.com/deforay/intelis-interfacing/commit/710e7d5))
+* Release 4.1.11 ([0aecdee](https://github.com/deforay/intelis-interfacing/commit/0aecdee))
+* Scope release write permissions to the jobs that publish ([8bab2da](https://github.com/deforay/intelis-interfacing/commit/8bab2da)), closes [action-#release](https://github.com/action-/issues/release)
+* Stop the Windows portable build overwriting the installer ([7dbdcbf](https://github.com/deforay/intelis-interfacing/commit/7dbdcbf))
+* Thin old backups by week and month instead of by count alone ([0aaed4f](https://github.com/deforay/intelis-interfacing/commit/0aaed4f))
+
+## <small>4.1.10 (2026-08-03)</small>
+
+* Add LIS connection setup ([f97e4ba](https://github.com/deforay/intelis-interfacing/commit/f97e4ba))
+* Add local telemetry storage (#63) ([0459b15](https://github.com/deforay/intelis-interfacing/commit/0459b15)), closes [#63](https://github.com/deforay/intelis-interfacing/issues/63)
+* Add managed result delivery (#66) ([38ede87](https://github.com/deforay/intelis-interfacing/commit/38ede87)), closes [#66](https://github.com/deforay/intelis-interfacing/issues/66)
+* Add safe log housekeeping (#69) ([0e4dde1](https://github.com/deforay/intelis-interfacing/commit/0e4dde1)), closes [#69](https://github.com/deforay/intelis-interfacing/issues/69)
+* Add usage statistics delivery (#72) ([a900e27](https://github.com/deforay/intelis-interfacing/commit/a900e27)), closes [#72](https://github.com/deforay/intelis-interfacing/issues/72)
+* Fix ASTM sample identifiers (#64) ([ccd1fa0](https://github.com/deforay/intelis-interfacing/commit/ccd1fa0)), closes [#64](https://github.com/deforay/intelis-interfacing/issues/64)
+* Fix dependency audit (#73) ([82acc60](https://github.com/deforay/intelis-interfacing/commit/82acc60)), closes [#73](https://github.com/deforay/intelis-interfacing/issues/73)
+* Fix install URL branch in README ([c96147d](https://github.com/deforay/intelis-interfacing/commit/c96147d))
+* Fix tray icon size (#65) ([ff1264d](https://github.com/deforay/intelis-interfacing/commit/ff1264d)), closes [#65](https://github.com/deforay/intelis-interfacing/issues/65)
+* Improve log hygiene (#61) ([4d8b2e6](https://github.com/deforay/intelis-interfacing/commit/4d8b2e6)), closes [#61](https://github.com/deforay/intelis-interfacing/issues/61)
+* Limit connection failure events (#67) ([a180ecf](https://github.com/deforay/intelis-interfacing/commit/a180ecf)), closes [#67](https://github.com/deforay/intelis-interfacing/issues/67)
+* Prevent log queue deadlock and unbounded growth ([1ffdb48](https://github.com/deforay/intelis-interfacing/commit/1ffdb48))
+* Reduce connection log noise (#68) ([734c7c9](https://github.com/deforay/intelis-interfacing/commit/734c7c9)), closes [#68](https://github.com/deforay/intelis-interfacing/issues/68)
+* Release 4.1.10 ([6325b91](https://github.com/deforay/intelis-interfacing/commit/6325b91))
+* Shorten connection codes ([b288322](https://github.com/deforay/intelis-interfacing/commit/b288322))
+* Simplify log cleanup summary (#70) ([f847aec](https://github.com/deforay/intelis-interfacing/commit/f847aec)), closes [#70](https://github.com/deforay/intelis-interfacing/issues/70)
+* Suppress retry stop logs (#71) ([5e69ac4](https://github.com/deforay/intelis-interfacing/commit/5e69ac4)), closes [#71](https://github.com/deforay/intelis-interfacing/issues/71)
+
+## <small>4.1.9 (2026-07-15)</small>
+
+* Harden result replication ([a2082ce](https://github.com/deforay/intelis-interfacing/commit/a2082ce))
+* Improve console logs ([61c3bcf](https://github.com/deforay/intelis-interfacing/commit/61c3bcf))
+* Release 4.1.9 ([42e43be](https://github.com/deforay/intelis-interfacing/commit/42e43be))
+
+## <small>4.1.8 (2026-07-15)</small>
+
+* Add reliability tests (#53) ([c6187f1](https://github.com/deforay/intelis-interfacing/commit/c6187f1)), closes [#53](https://github.com/deforay/intelis-interfacing/issues/53)
+* Fix console log display (#58) ([3f4d331](https://github.com/deforay/intelis-interfacing/commit/3f4d331)), closes [#58](https://github.com/deforay/intelis-interfacing/issues/58)
+* Fix migration CI (#54) ([0745c8d](https://github.com/deforay/intelis-interfacing/commit/0745c8d)), closes [#54](https://github.com/deforay/intelis-interfacing/issues/54)
+* Fix SQLite backups ([5ea51a1](https://github.com/deforay/intelis-interfacing/commit/5ea51a1))
+* Harden result reprocessing (#57) ([3037f30](https://github.com/deforay/intelis-interfacing/commit/3037f30)), closes [#57](https://github.com/deforay/intelis-interfacing/issues/57)
+* Limit protocol buffers (#55) ([b66f355](https://github.com/deforay/intelis-interfacing/commit/b66f355)), closes [#55](https://github.com/deforay/intelis-interfacing/issues/55)
+* Release 4.1.8 (#59) ([732bb7e](https://github.com/deforay/intelis-interfacing/commit/732bb7e)), closes [#59](https://github.com/deforay/intelis-interfacing/issues/59)
+* Type SQLite backups ([6489b34](https://github.com/deforay/intelis-interfacing/commit/6489b34))
+
+## <small>4.1.7 (2026-07-14)</small>
+
+* Fix release lockfiles (#52) ([0b4b95a](https://github.com/deforay/intelis-interfacing/commit/0b4b95a)), closes [#52](https://github.com/deforay/intelis-interfacing/issues/52)
+
+## <small>4.1.6 (2026-07-14)</small>
+
+* Document curl install usage in install.sh header ([f2b362b](https://github.com/deforay/intelis-interfacing/commit/f2b362b))
+* Pin Windows CI to windows-2022 to fix native module build (#51) ([3bf6de4](https://github.com/deforay/intelis-interfacing/commit/3bf6de4)), closes [#51](https://github.com/deforay/intelis-interfacing/issues/51)
+* Release 4.1.6 reliability update ([19b3544](https://github.com/deforay/intelis-interfacing/commit/19b3544))
+
+## <small>4.1.5 (2026-05-26)</small>
+
+* Generalize LIMS-pull comment — any external LIS, not just PHP ([a9e2f8a](https://github.com/deforay/intelis-interfacing/commit/a9e2f8a))
+* Version 4.1.5 — Build with generalized LIMS-pull comment ([b87c497](https://github.com/deforay/intelis-interfacing/commit/b87c497))
+
+## <small>4.1.4 (2026-05-26)</small>
+
+* Version 4.1.4 — Surface LIMS sync updates within 30s ([7eb2ef3](https://github.com/deforay/intelis-interfacing/commit/7eb2ef3))
+
+## <small>4.1.3 (2026-05-26)</small>
+
+* Render console log messages as text instead of trusted HTML ([70f0529](https://github.com/deforay/intelis-interfacing/commit/70f0529))
+* Version 4.1.3 — Batch MySQL/SQLite resync, slow background timers ([b9f0432](https://github.com/deforay/intelis-interfacing/commit/b9f0432))
+
+## <small>4.1.2 (2026-05-26)</small>
+
+* Version 4.1.2 — Speed up console log rendering, clearer EADDRNOTAVAIL message ([45ce003](https://github.com/deforay/intelis-interfacing/commit/45ce003))
+
+## <small>4.1.1 (2026-04-20)</small>
 
-* misc/ Upgrade to Angular 14 & Electron 19 ([dbacec7](https://github.com/maximegris/angular-electron/commit/dbacec7))
-* chore: Included githubactions in the dependabot config ([36f2a66](https://github.com/maximegris/angular-electron/commit/36f2a66))
-* chore: Set permissions for GitHub actions ([ca54dda](https://github.com/maximegris/angular-electron/commit/ca54dda))
+* Version 4.1.1 — Restart TCP server after errors, heartbeat while idle ([acf54dd](https://github.com/deforay/intelis-interfacing/commit/acf54dd))
+
+## 4.1.0 (2026-04-16)
 
+* Version 4.1.0 — Log table name and query in MySQL error paths ([fb0f2b4](https://github.com/deforay/intelis-interfacing/commit/fb0f2b4))
 
+## <small>4.0.9 (2026-04-16)</small>
 
-## <small>10.5.2 (2022-04-23)</small>
+* Version 4.0.9 — Restore missing orders.instrument_id migration ([ee2c62e](https://github.com/deforay/intelis-interfacing/commit/ee2c62e))
 
-* [Bumped Version] 10.5.2 ([c26be0a](https://github.com/maximegris/angular-electron/commit/c26be0a))
-* Bump plist from 3.0.4 to 3.0.5 ([bedaba3](https://github.com/maximegris/angular-electron/commit/bedaba3))
-* fix/ macos action ([f1d89b1](https://github.com/maximegris/angular-electron/commit/f1d89b1))
-* misc/ add electron-reloader ([c885a24](https://github.com/maximegris/angular-electron/commit/c885a24))
+## <small>4.0.8 (2026-04-16)</small>
 
+* Filter MySQL sync insert columns ([9eeb6ef](https://github.com/deforay/intelis-interfacing/commit/9eeb6ef))
 
+## <small>4.0.7 (2026-04-16)</small>
 
-## <small>10.5.1 (2022-04-02)</small>
+* Repair MySQL schema before retry ([8ac3ef6](https://github.com/deforay/intelis-interfacing/commit/8ac3ef6))
 
-* [Bumped Version] 10.5.1 ([ad23ace](https://github.com/maximegris/angular-electron/commit/ad23ace))
-* fix/ macos action ([ff71c32](https://github.com/maximegris/angular-electron/commit/ff71c32))
-* fix/ remove demo.gif ([ccd468d](https://github.com/maximegris/angular-electron/commit/ccd468d))
-* migrate to main branch ([2c7cd98](https://github.com/maximegris/angular-electron/commit/2c7cd98))
-* misc/ Upgrade to Electron 18 ([7251676](https://github.com/maximegris/angular-electron/commit/7251676))
-* Set theme jekyll-theme-cayman ([1f0ba34](https://github.com/maximegris/angular-electron/commit/1f0ba34))
-* fix: github action ([d6b5784](https://github.com/maximegris/angular-electron/commit/d6b5784))
+## <small>4.0.6 (2026-04-16)</small>
 
+* Suppress schema alert log drawer ([84d379f](https://github.com/deforay/intelis-interfacing/commit/84d379f))
 
+## <small>4.0.5 (2026-04-16)</small>
 
-## 10.5.0 (2022-02-24)
+* Fix forced migration replay ([6e6703e](https://github.com/deforay/intelis-interfacing/commit/6e6703e))
+* Fix installer temp cleanup trap ([1a69a11](https://github.com/deforay/intelis-interfacing/commit/1a69a11))
 
-* [Bumped Version] 10.5.0 ([92fe8ed](https://github.com/maximegris/angular-electron/commit/92fe8ed))
-* Bump follow-redirects from 1.14.5 to 1.14.7 ([606d54d](https://github.com/maximegris/angular-electron/commit/606d54d))
-* Bump log4js from 6.3.0 to 6.4.0 ([27adf26](https://github.com/maximegris/angular-electron/commit/27adf26))
-* Bump nanoid from 3.1.30 to 3.2.0 ([e05d98b](https://github.com/maximegris/angular-electron/commit/e05d98b))
-* fix/ global error in console when building web app only ([58424a2](https://github.com/maximegris/angular-electron/commit/58424a2))
-* misc/ github actions on 14.x, 16.x, 17.x ([4fe8c2c](https://github.com/maximegris/angular-electron/commit/4fe8c2c))
-* misc/ Upgrade to Electron 17 ([4964bae](https://github.com/maximegris/angular-electron/commit/4964bae))
-* use local electron from devDependencies instead of npx ([a029060](https://github.com/maximegris/angular-electron/commit/a029060))
+## <small>4.0.4 (2026-04-15)</small>
 
+* Add GitHub release installer script ([addf1ab](https://github.com/deforay/intelis-interfacing/commit/addf1ab))
+* Version 4.0.4 — Permissive MySQL migrations + drop AFTER clause ([acdbe79](https://github.com/deforay/intelis-interfacing/commit/acdbe79))
 
+## <small>4.0.3 (2026-04-09)</small>
 
-## <small>10.4.1 (2021-11-17)</small>
+* Version 4.0.3 — Daily SQLite backups + WAL orphan cleanup ([384b242](https://github.com/deforay/intelis-interfacing/commit/384b242))
 
-* [Bumped Version] 10.4.0 ([7a4f527](https://github.com/maximegris/angular-electron/commit/7a4f527))
-* [Bumped Version] 10.4.1 ([c5096fa](https://github.com/maximegris/angular-electron/commit/c5096fa))
-* misc/ Upgrade eslint version ([4321d9d](https://github.com/maximegris/angular-electron/commit/4321d9d))
-* misc/ upgrade to Angular 12.2.13 ([74df637](https://github.com/maximegris/angular-electron/commit/74df637))
-* misc/ Upgrade to Angular 13.0.0 ([99e9f35](https://github.com/maximegris/angular-electron/commit/99e9f35))
-* misc/ upgrade to Electron 16 ([65d285c](https://github.com/maximegris/angular-electron/commit/65d285c))
-* misc/ upgrade wait-on dependency ([e427f26](https://github.com/maximegris/angular-electron/commit/e427f26))
+## <small>4.0.2 (2026-04-09)</small>
 
+* Version 4.0.2 — Self-healing migrations + actionable schema-error dialog ([8888ed1](https://github.com/deforay/intelis-interfacing/commit/8888ed1))
+* CI: make Windows build opt-in via workflow_dispatch ([9e76f01](https://github.com/deforay/intelis-interfacing/commit/9e76f01))
 
-
-## <small>10.3.1 (2021-11-17)</small>
-
-* [Bumped Version] 10.3.1 ([ebde830](https://github.com/maximegris/angular-electron/commit/ebde830))
-* fix/ TS Config : module resolution in main process ([a9d3044](https://github.com/maximegris/angular-electron/commit/a9d3044))
-
-
-
-## 10.3.0 (2021-11-15)
-
-* [Bumped Version] 10.3.0 ([20e9142](https://github.com/maximegris/angular-electron/commit/20e9142))
-* fix/Polyfill Node.js core modules in Webpack (5+) ([e3c0d9f](https://github.com/maximegris/angular-electron/commit/e3c0d9f))
-* ref/ move angularCompilerOptions to tsconfig ([e07410b](https://github.com/maximegris/angular-electron/commit/e07410b))
-* remove include statement from base tsconfig.json ([aebec1a](https://github.com/maximegris/angular-electron/commit/aebec1a))
-* Update README.md ([47fc3ff](https://github.com/maximegris/angular-electron/commit/47fc3ff))
-
-
-
-## 10.2.0 (2021-11-14)
-
-* [Bumped Version] 10.2.0 ([edb5269](https://github.com/maximegris/angular-electron/commit/edb5269))
-* add missing @ on the SCSS import for Material theme fix ([dc9ee14](https://github.com/maximegris/angular-electron/commit/dc9ee14))
-* bugfix/ electron builder 22.11 needs Node 14+ ([c7dbb3f](https://github.com/maximegris/angular-electron/commit/c7dbb3f))
-* Bump electron from 13.1.7 to 13.3.0 ([fe0280a](https://github.com/maximegris/angular-electron/commit/fe0280a))
-* remove screenshot test ([62facb1](https://github.com/maximegris/angular-electron/commit/62facb1))
-* replace Spectron by Playwright ([558c646](https://github.com/maximegris/angular-electron/commit/558c646))
-* Update README.md ([4b44d8b](https://github.com/maximegris/angular-electron/commit/4b44d8b))
-* Update README.md ([c385d6a](https://github.com/maximegris/angular-electron/commit/c385d6a))
-
-
-
-## 10.1.0 (2021-07-17)
-
-* [Bumped Version] 10.1.0 ([f399d75](https://github.com/maximegris/angular-electron/commit/f399d75))
-* Fix typo & some spacing ([d2b6ee0](https://github.com/maximegris/angular-electron/commit/d2b6ee0))
-* Fix typo in branch section ([623d0fa](https://github.com/maximegris/angular-electron/commit/623d0fa))
-* ref/action-xvfb-linux ([60b591b](https://github.com/maximegris/angular-electron/commit/60b591b))
-* Upgrade to Angular 12.1.2 / Electron 13.1.7 ([8274ae3](https://github.com/maximegris/angular-electron/commit/8274ae3))
-
-
-
-## <small>10.0.2 (2021-06-25)</small>
-
-* [Bumped Version] 10.0.2 ([e8f36a3](https://github.com/maximegris/angular-electron/commit/e8f36a3))
-* ci/ workflow ubuntu without test ([2b819d7](https://github.com/maximegris/angular-electron/commit/2b819d7))
-* fix/ spectron e2e test ([742095f](https://github.com/maximegris/angular-electron/commit/742095f))
-* ref/ set default angular eslint rules ([7d531d1](https://github.com/maximegris/angular-electron/commit/7d531d1))
-
-
-
-## <small>10.0.1 (2021-06-19)</small>
-
-* [Bumped Version] 10.0.1 ([9b79616](https://github.com/maximegris/angular-electron/commit/9b79616))
-* fix/ use node 3rd party libraries in renderer process ([1fb08a7](https://github.com/maximegris/angular-electron/commit/1fb08a7))
-* ref/ eslint conf ([af0a677](https://github.com/maximegris/angular-electron/commit/af0a677))
-* update README (electron builder two package structure) ([2e29232](https://github.com/maximegris/angular-electron/commit/2e29232))
-* Update README.md ([33f5f6d](https://github.com/maximegris/angular-electron/commit/33f5f6d))
-
-
-
-## 10.0.0 (2021-05-30)
-
-* [Bumped Version] 10.0.0 ([987e996](https://github.com/maximegris/angular-electron/commit/987e996))
-* [Bumped Version] 10.0.0 ([38f58de](https://github.com/maximegris/angular-electron/commit/38f58de))
-* add HOW_TO.md ([3a85294](https://github.com/maximegris/angular-electron/commit/3a85294))
-* fix/ github actions - angular-cli need node 12+ ([154d3fc](https://github.com/maximegris/angular-electron/commit/154d3fc))
-* fix/ github actions - angular12 need node 11+ ([323aeb8](https://github.com/maximegris/angular-electron/commit/323aeb8))
-* github action - node 12/14/15 ([dd9cf0d](https://github.com/maximegris/angular-electron/commit/dd9cf0d))
-* ref/ electron builder two packages build ([d533e49](https://github.com/maximegris/angular-electron/commit/d533e49))
-* ref/ move how to install with ng add in HOW_TO.md ([34e1232](https://github.com/maximegris/angular-electron/commit/34e1232))
-* Upgrade to Angular 12 / Electron 13 ([fc006d2](https://github.com/maximegris/angular-electron/commit/fc006d2))
-
-
-
-## <small>9.0.8 (2021-05-30)</small>
-
-* [Bumped Version] 9.0.8 ([21197ab](https://github.com/maximegris/angular-electron/commit/21197ab))
-* Added how to install Angular Material to readme ([d904101](https://github.com/maximegris/angular-electron/commit/d904101))
-* fix README typo ([aa691d9](https://github.com/maximegris/angular-electron/commit/aa691d9))
-* Update electron version ([b1f4451](https://github.com/maximegris/angular-electron/commit/b1f4451))
-* Update electron version ([494c607](https://github.com/maximegris/angular-electron/commit/494c607))
-* fix: solving bug related in fsevents/fsevents#320 ([5b091ca](https://github.com/maximegris/angular-electron/commit/5b091ca)), closes [fsevents/fsevents#320](https://github.com/fsevents/fsevents/issues/320)
-
-
-
-## <small>9.0.7 (2021-04-07)</small>
-
-* [Bumped Version] 9.0.7 ([b8371ee](https://github.com/maximegris/angular-electron/commit/b8371ee))
-* Account for the change in context isolation with Electron 12 ([d08ae8f](https://github.com/maximegris/angular-electron/commit/d08ae8f))
-* fix/ angular.json - files to lint ([ec7ce0c](https://github.com/maximegris/angular-electron/commit/ec7ce0c))
-* misc/ vscode debug ([f4225a3](https://github.com/maximegris/angular-electron/commit/f4225a3))
-* montée version Angular 11.2.8 / Electrion 12.0.2 ([371dafa](https://github.com/maximegris/angular-electron/commit/371dafa))
-* Update FUNDING.yml ([54a42eb](https://github.com/maximegris/angular-electron/commit/54a42eb))
-* Update FUNDING.yml ([3749cfa](https://github.com/maximegris/angular-electron/commit/3749cfa))
-
-
-
-## <small>9.0.6 (2021-03-21)</small>
-
-* [Bumped Version] 9.0.6 ([0a7842f](https://github.com/maximegris/angular-electron/commit/0a7842f))
-* Create pull_request_template.md ([adac86e](https://github.com/maximegris/angular-electron/commit/adac86e))
-* fix/ eslint parsing 'parserOptions.project' ([08ce022](https://github.com/maximegris/angular-electron/commit/08ce022))
-* img for loading the portable .exe ([5c18d64](https://github.com/maximegris/angular-electron/commit/5c18d64))
-* misc/ add code of conduct ([742c9fb](https://github.com/maximegris/angular-electron/commit/742c9fb))
-* misc/ readme typo ([f4d3ebb](https://github.com/maximegris/angular-electron/commit/f4d3ebb))
-* misc/ remove useless files from final package ([414d61b](https://github.com/maximegris/angular-electron/commit/414d61b))
-* misc/ Update issue templates ([2dede45](https://github.com/maximegris/angular-electron/commit/2dede45))
-
-
-
-## <small>9.0.5 (2021-03-19)</small>
-
-* [Bumped version] 9.0.5 ([2e8e630](https://github.com/maximegris/angular-electron/commit/2e8e630))
-* add github actions badges ([6b505e3](https://github.com/maximegris/angular-electron/commit/6b505e3))
-* github actions on master & puul request ([e474264](https://github.com/maximegris/angular-electron/commit/e474264))
-* misc / upgrade to angular 11.2.6 ([982cbac](https://github.com/maximegris/angular-electron/commit/982cbac))
-* misc/ upgrade angular-eslint to 2.0.2 ([b8230c9](https://github.com/maximegris/angular-electron/commit/b8230c9))
-* misc/ upgrade to Electron 12.0.1 ([d2f9fc2](https://github.com/maximegris/angular-electron/commit/d2f9fc2))
-* redirect to github actions when click on badges ([a26d5f1](https://github.com/maximegris/angular-electron/commit/a26d5f1))
-* ref/ replace electron.remote (deprecated) by @electron/remote ([8a4b624](https://github.com/maximegris/angular-electron/commit/8a4b624))
-* remove travisci ([831ea51](https://github.com/maximegris/angular-electron/commit/831ea51))
-* set github actions ([edb6f2a](https://github.com/maximegris/angular-electron/commit/edb6f2a))
-
-
-
-## <small>9.0.4 (2021-02-13)</small>
-
-* [Bumped Version] 9.0.4 ([e6d0aa6](https://github.com/maximegris/angular-electron/commit/e6d0aa6))
-* extractCss true by default & deprecated ([4af9def](https://github.com/maximegris/angular-electron/commit/4af9def))
-* Fix typo in introduction ([c3b8258](https://github.com/maximegris/angular-electron/commit/c3b8258))
-* misc/ upgrade to Angular 11.2.0 & Electrion 11.2.0 ([0662793](https://github.com/maximegris/angular-electron/commit/0662793))
-* spelling ([3b7f69a](https://github.com/maximegris/angular-electron/commit/3b7f69a))
-* target only chrome 85 matching electron version ([b947d2d](https://github.com/maximegris/angular-electron/commit/b947d2d))
-* Update README.md ([bdb91e4](https://github.com/maximegris/angular-electron/commit/bdb91e4))
-
-
-
-## <small>9.0.3 (2020-12-08)</small>
-
-* [Bumped Version] 9.0.3 ([fe55273](https://github.com/maximegris/angular-electron/commit/fe55273))
-* fix/ upgrade angular to 11.0.2 ([203e608](https://github.com/maximegris/angular-electron/commit/203e608))
-* misc/ upgrade dependencies ([922bbf9](https://github.com/maximegris/angular-electron/commit/922bbf9))
-* misc/ upgrade to Electron 11 ([becaa73](https://github.com/maximegris/angular-electron/commit/becaa73))
-
-
-
-## <small>9.0.2 (2020-11-15)</small>
-
-* [Bumped Version] 9.0.2 ([be43e09](https://github.com/maximegris/angular-electron/commit/be43e09))
-* Fix typo in eslint rule ([b8429b8](https://github.com/maximegris/angular-electron/commit/b8429b8))
-* misc/ remove old code ([9933622](https://github.com/maximegris/angular-electron/commit/9933622))
-
-
-
-## <small>9.0.1 (2020-11-14)</small>
-
-* [Bumped Version] 9.0.1 ([066dcdb](https://github.com/maximegris/angular-electron/commit/066dcdb))
-* ref/ support remote module in unit test ([04d9e8a](https://github.com/maximegris/angular-electron/commit/04d9e8a))
-
-
-
-## 9.0.0 (2020-11-14)
-
-* [Bumped Version] 9.0.0 ([a7964be](https://github.com/maximegris/angular-electron/commit/a7964be))
-* misc/ upgrade to Angular 11 ([d265dfa](https://github.com/maximegris/angular-electron/commit/d265dfa))
-
-
-
-## <small>8.0.6 (2020-11-14)</small>
-
-* [Bumped Version] 8.0.6 ([e0fb539](https://github.com/maximegris/angular-electron/commit/e0fb539))
-* fix/ zonejs version ([0b9b8b3](https://github.com/maximegris/angular-electron/commit/0b9b8b3))
-
-
-
-## <small>8.0.5 (2020-09-28)</small>
-
-* [Bumped Version] 8.0.5 ([2374427](https://github.com/maximegris/angular-electron/commit/2374427))
-* misc/ ci - remove fast finish option ([d4ce11d](https://github.com/maximegris/angular-electron/commit/d4ce11d))
-* misc/ enable remote module in renderer process (needed for spectron) ([3309855](https://github.com/maximegris/angular-electron/commit/3309855))
-* misc/ revert electron because spectron cannot handle: electron-userland/spectron#693 ([b1affd0](https://github.com/maximegris/angular-electron/commit/b1affd0)), closes [electron-userland/spectron#693](https://github.com/electron-userland/spectron/issues/693)
-* misc/ upgrade to Electron 10 & Angular 10.1 ([07786a2](https://github.com/maximegris/angular-electron/commit/07786a2))
-
-
-
-## <small>8.0.4 (2020-08-30)</small>
-
-* [Bumped Version] 8.0.4 ([ac3682d](https://github.com/maximegris/angular-electron/commit/ac3682d))
-* fix/ ng lint config ([753f828](https://github.com/maximegris/angular-electron/commit/753f828))
-* fix/ README typo (e2e chapter) ([85aaf86](https://github.com/maximegris/angular-electron/commit/85aaf86))
-* fix/ travis ci conf ([2632a2d](https://github.com/maximegris/angular-electron/commit/2632a2d))
-* misc/ clarify node lib import ([f41ce65](https://github.com/maximegris/angular-electron/commit/f41ce65))
-* misc/ upgrade Electron 10 ([b71c514](https://github.com/maximegris/angular-electron/commit/b71c514))
-* ref/ clean custom webpack target ('electron-renderer' or 'web') ([e3a4e01](https://github.com/maximegris/angular-electron/commit/e3a4e01))
-* Update README.md ([5cf5e2b](https://github.com/maximegris/angular-electron/commit/5cf5e2b))
-* Update README.md ([0b70270](https://github.com/maximegris/angular-electron/commit/0b70270))
-
-
-
-## <small>8.0.3 (2020-08-12)</small>
-
-* [Bumped Version] 8.0.2 ([84598a5](https://github.com/maximegris/angular-electron/commit/84598a5))
-* [Bumped Version] 8.0.3 ([00ce410](https://github.com/maximegris/angular-electron/commit/00ce410))
-* fix/ e2e tests with Spectron ([472afc8](https://github.com/maximegris/angular-electron/commit/472afc8))
-* fix/ require error with nodeIntegration = false ([61c5c6b](https://github.com/maximegris/angular-electron/commit/61c5c6b))
-* misc/ Upgrade Angular (10.0.9) and Electron (9.2.0) ([e3d2fca](https://github.com/maximegris/angular-electron/commit/e3d2fca))
-
-
-
-## <small>8.0.1 (2020-08-12)</small>
-
-* [Bumped Version] 8.0.1 ([e032729](https://github.com/maximegris/angular-electron/commit/e032729))
-* fix/ eslint on main.ts file ([4b17ab6](https://github.com/maximegris/angular-electron/commit/4b17ab6))
-* misc/ remove warinng npm start ( tsconfg.app include key) ([8a73b4a](https://github.com/maximegris/angular-electron/commit/8a73b4a))
-* misc/ upgrade Angular ([a1ef40d](https://github.com/maximegris/angular-electron/commit/a1ef40d))
-
-
-
-## 8.0.0 (2020-07-13)
-
-* [Bumped Version] 8.0.0 ([78a4c9e](https://github.com/maximegris/angular-electron/commit/78a4c9e))
-* added "style" key to "schematics" ([6f5bbc5](https://github.com/maximegris/angular-electron/commit/6f5bbc5))
-* Create FUNDING.yml ([087570a](https://github.com/maximegris/angular-electron/commit/087570a))
-* misc/ update README (Angular & Electron version) ([2d33b15](https://github.com/maximegris/angular-electron/commit/2d33b15))
-* ref/ Upgrade to Angular 10.3 & Electron 9.1 ([84f0519](https://github.com/maximegris/angular-electron/commit/84f0519))
-* Update README.md ([11d0a17](https://github.com/maximegris/angular-electron/commit/11d0a17))
-
-
-
-## <small>7.2.1 (2020-06-20)</small>
-
-* [Bumped Version] 7.2.1 ([cabd11e](https://github.com/maximegris/angular-electron/commit/cabd11e))
-* ref/ keep only 1 eslint config ([e942747](https://github.com/maximegris/angular-electron/commit/e942747))
-
-
-
-## 7.2.0 (2020-06-20)
-
-* [Bumped Version] 7.2.0 ([a98a84a](https://github.com/maximegris/angular-electron/commit/a98a84a))
-* feat/ merge electron-builder npm scripts ([ddd92b3](https://github.com/maximegris/angular-electron/commit/ddd92b3))
-* fix/ ng lint with eslint ([92d7419](https://github.com/maximegris/angular-electron/commit/92d7419))
-* misc/ upgrade Electron (9.0.4) / Angular (9.1.11) ([21f7401](https://github.com/maximegris/angular-electron/commit/21f7401))
-* ref/ electron remote deprecated ([a8628fc](https://github.com/maximegris/angular-electron/commit/a8628fc))
-
-
-
-## 7.1.0 (2020-05-02)
-
-* [Bumped Version] 7.1.0 ([8dffcea](https://github.com/maximegris/angular-electron/commit/8dffcea))
-* feat/ VSCode : add Debugging config for man process (#465) + Karma ([acc62d9](https://github.com/maximegris/angular-electron/commit/acc62d9)), closes [#465](https://github.com/maximegris/angular-electron/issues/465)
-* fix/ Karma configuration to debug easily  ([273e752](https://github.com/maximegris/angular-electron/commit/273e752))
-
-
-
-## <small>7.0.5 (2020-04-26)</small>
-
-* [Bumped Version] 7.0.5 ([63eed52](https://github.com/maximegris/angular-electron/commit/63eed52))
-* Upgrade Angular 9.1.3 & Electron 8.2.3 ([00b9d43](https://github.com/maximegris/angular-electron/commit/00b9d43))
-
-
-
-## <small>7.0.4 (2020-04-20)</small>
-
-* [Bumped Version] 7.0.4 ([dbce7a0](https://github.com/maximegris/angular-electron/commit/dbce7a0))
-* ref/ make app reloading/working with and without usehash routing strategy ([386ce67](https://github.com/maximegris/angular-electron/commit/386ce67))
-* Transparent background issue fix for Linux ([4c0c169](https://github.com/maximegris/angular-electron/commit/4c0c169))
-
-
-
-## <small>7.0.3 (2020-04-11)</small>
-
-* [Bumped Version] 7.0.2 ([c4c36f6](https://github.com/maximegris/angular-electron/commit/c4c36f6))
-* [Bumped Version] 7.0.3 ([6206066](https://github.com/maximegris/angular-electron/commit/6206066))
-* Fix a typo in README.md ([86ac910](https://github.com/maximegris/angular-electron/commit/86ac910))
-* fix/ polyfills in tsconfig ([cf4f172](https://github.com/maximegris/angular-electron/commit/cf4f172))
-* misc/ changelog ([19f6027](https://github.com/maximegris/angular-electron/commit/19f6027))
-* misc/ Changelog ([67437ba](https://github.com/maximegris/angular-electron/commit/67437ba))
-* misc/ maj angular 9.1.1 & electron 8.2.1 ([061e01e](https://github.com/maximegris/angular-electron/commit/061e01e))
-* misc/ maj eslint dep ([09fc1f7](https://github.com/maximegris/angular-electron/commit/09fc1f7))
-* moved all app icons to assets/icons folder ([7d6bb69](https://github.com/maximegris/angular-electron/commit/7d6bb69))
-* ref/ set allowRendererProcessReuse to true ([7c5c43b](https://github.com/maximegris/angular-electron/commit/7c5c43b))
-
-
-
-## <small>7.0.1 (2020-02-22)</small>
-
-* [Bumped Version] 7.0.1 ([7a84ca0](https://github.com/maximegris/angular-electron/commit/7a84ca0))
-* fix/ README dependencies version ([7276d96](https://github.com/maximegris/angular-electron/commit/7276d96))
-* misc/ upgrade Angular 9.0.2 & Electron 8.0.1 ([174b36f](https://github.com/maximegris/angular-electron/commit/174b36f))
-* ref/ travis test node 10 & 12 ([8b7ee5b](https://github.com/maximegris/angular-electron/commit/8b7ee5b))
-
-
-
-## 7.0.0 (2020-02-09)
-
-* [Bumped Version] 7.0.0 ([0f304d2](https://github.com/maximegris/angular-electron/commit/0f304d2))
-* cast isElectron to boolean #429 ([ee06695](https://github.com/maximegris/angular-electron/commit/ee06695)), closes [#429](https://github.com/maximegris/angular-electron/issues/429)
-* feat/ update angular 8 deps ([7df49ff](https://github.com/maximegris/angular-electron/commit/7df49ff))
-* feat/ update to Angular 9 & Electron 8 ([a304034](https://github.com/maximegris/angular-electron/commit/a304034))
-* fix/ e2e tests ([395d2da](https://github.com/maximegris/angular-electron/commit/395d2da))
-* hot reload note ([28e1854](https://github.com/maximegris/angular-electron/commit/28e1854))
-* ref/ upgrade electron to v8 ([320ce2f](https://github.com/maximegris/angular-electron/commit/320ce2f))
-
-
-
-## <small>6.4.1 (2019-12-25)</small>
-
-* feat/ update Electron (7.1.2) ([3d76ff5](https://github.com/maximegris/angular-electron/commit/3d76ff5))
-* misc/ maj changelog ([eb46727](https://github.com/maximegris/angular-electron/commit/eb46727))
-* reef/ update stale bot ([671b7c9](https://github.com/maximegris/angular-electron/commit/671b7c9))
-* ref/ remove usunsed files ([9bf5824](https://github.com/maximegris/angular-electron/commit/9bf5824))
-
-
-
-## 6.4.0 (2019-11-19)
-
-* [Bumped Version] 6.4.0 ([fac9eef](https://github.com/maximegris/angular-electron/commit/fac9eef))
-* #412 change selector of WebviewDirective ([76e7918](https://github.com/maximegris/angular-electron/commit/76e7918)), closes [#412](https://github.com/maximegris/angular-electron/issues/412)
-* eslint-migration ([7637f45](https://github.com/maximegris/angular-electron/commit/7637f45))
-* eslint-migration - disable warnings/errors ([99e7ec0](https://github.com/maximegris/angular-electron/commit/99e7ec0))
-* eslint-migration - fix removed translation import ([2f64f37](https://github.com/maximegris/angular-electron/commit/2f64f37))
-* eslint-migration - remove tslint.json configuration ([3c1f9f6](https://github.com/maximegris/angular-electron/commit/3c1f9f6))
-* karma-electron ([21f97fd](https://github.com/maximegris/angular-electron/commit/21f97fd))
-* karma-electron - remove chrome deps for travis ([0f09907](https://github.com/maximegris/angular-electron/commit/0f09907))
-* misc/ add npmrc ([9d94f9c](https://github.com/maximegris/angular-electron/commit/9d94f9c))
-* misc/ typo README ([d52b03a](https://github.com/maximegris/angular-electron/commit/d52b03a))
-* permissive eslint rules to remove linter warnings ([964b57f](https://github.com/maximegris/angular-electron/commit/964b57f))
-* require is not defined ([632c454](https://github.com/maximegris/angular-electron/commit/632c454))
-
-
-
-## <small>6.3.1 (2019-11-01)</small>
-
-* [Bumped Version]  6.3.1 ([671b6a3](https://github.com/maximegris/angular-electron/commit/671b6a3))
-* #395 - require is not defined ([c4b2cb6](https://github.com/maximegris/angular-electron/commit/c4b2cb6)), closes [#395](https://github.com/maximegris/angular-electron/issues/395)
-* changelog ([39b0bca](https://github.com/maximegris/angular-electron/commit/39b0bca))
-
-
-
-## 6.3.0 (2019-10-25)
-
-* [Bumped Version] 6.3.0 ([09f9646](https://github.com/maximegris/angular-electron/commit/09f9646))
-* misc/ change Electron version to 7.0.0 in README ([6a4e2de](https://github.com/maximegris/angular-electron/commit/6a4e2de))
-* misc/ remove link to dependenciesci ([93d5a8c](https://github.com/maximegris/angular-electron/commit/93d5a8c))
-* misc/ upgrade Electron 7 ([d732340](https://github.com/maximegris/angular-electron/commit/d732340))
-
-
-
-## 6.2.0 (2019-09-29)
-
-* [Bumped Version] 6.2.0 ([8838e0e](https://github.com/maximegris/angular-electron/commit/8838e0e))
-* Maj Changelog ([bc4c950](https://github.com/maximegris/angular-electron/commit/bc4c950))
-* misc/ add Stale to close unactive issues ([398bdf1](https://github.com/maximegris/angular-electron/commit/398bdf1))
-* Upgrade Angular 8.2.8 & Electron 6.0.10 ([2ecda63](https://github.com/maximegris/angular-electron/commit/2ecda63))
-
-
-
-## 6.1.0 (2019-08-15)
-
-* [Bumped Version] 6.1.0 ([b47c594](https://github.com/maximegris/angular-electron/commit/b47c594))
-* [DELETE]: vscode settings removed ([becc9b4](https://github.com/maximegris/angular-electron/commit/becc9b4))
-* [UPDATE]: Typescript version fixes ([a284c23](https://github.com/maximegris/angular-electron/commit/a284c23))
-* Angular src restructured as modular as per angular official guidelines, .travis.yml support added fo ([5983703](https://github.com/maximegris/angular-electron/commit/5983703))
-* bump tslint & codelyzer versions, update tslint rules & alphabetize ([8425cdc](https://github.com/maximegris/angular-electron/commit/8425cdc))
-* Corejs path updates ([88056d6](https://github.com/maximegris/angular-electron/commit/88056d6))
-* Electron 6.0.0 ([1aef350](https://github.com/maximegris/angular-electron/commit/1aef350))
-* fix/ Version Electron in README ([acf0d4f](https://github.com/maximegris/angular-electron/commit/acf0d4f))
-* misc/ upgrade Angular 8.2 / Spectron 7 ([6e2211f](https://github.com/maximegris/angular-electron/commit/6e2211f))
-* Update dependencies ([bd51f28](https://github.com/maximegris/angular-electron/commit/bd51f28))
-
-
-
-## <small>6.0.1 (2019-05-31)</small>
-
-* [Bumped Version] 6.0.1 ([4f9cef3](https://github.com/maximegris/angular-electron/commit/4f9cef3))
-* Add CI for macOS. ([3ba02e3](https://github.com/maximegris/angular-electron/commit/3ba02e3))
-* ref/ strict version build-angular & zonejs ([5a24b56](https://github.com/maximegris/angular-electron/commit/5a24b56))
-* ref/ strict version codelyzer ([6ede0c8](https://github.com/maximegris/angular-electron/commit/6ede0c8))
-* Remove Node.js v12. ([ccbf6cd](https://github.com/maximegris/angular-electron/commit/ccbf6cd))
-* Run CI for Node.js version 10 ([2538965](https://github.com/maximegris/angular-electron/commit/2538965))
-* Use service xvfb. ([4db31e3](https://github.com/maximegris/angular-electron/commit/4db31e3))
-
-
-
-## 6.0.0 (2019-05-31)
-
-* [Bumped Version] 6.0.0 ([fb719ab](https://github.com/maximegris/angular-electron/commit/fb719ab))
-* bump angular version ([7a564a0](https://github.com/maximegris/angular-electron/commit/7a564a0))
-* Fix Travis CI link ([10aaa4c](https://github.com/maximegris/angular-electron/commit/10aaa4c))
-* Not gitignore src/karma.conf.js ([7599320](https://github.com/maximegris/angular-electron/commit/7599320))
-* ref/ upgrade Angular 8 and Electron 5 ([92334cf](https://github.com/maximegris/angular-electron/commit/92334cf))
-* update versions and prepare for electron 5 ([07a5786](https://github.com/maximegris/angular-electron/commit/07a5786))
-* version bump ([bb1d6bb](https://github.com/maximegris/angular-electron/commit/bb1d6bb))
-* feat(CI): update Ubuntu and Node versions in Travis ([e0ff557](https://github.com/maximegris/angular-electron/commit/e0ff557))
-* fix: type conflicts ([a2971bf](https://github.com/maximegris/angular-electron/commit/a2971bf))
-* fix(e2e): add mocha types ([20e1e89](https://github.com/maximegris/angular-electron/commit/20e1e89))
-* fix(e2e): without devTools ([2581983](https://github.com/maximegris/angular-electron/commit/2581983)), closes [/github.com/electron/spectron/issues/174#issuecomment-319242097](https://github.com//github.com/electron/spectron/issues/174/issues/issuecomment-319242097)
-* chore: Spectron for e2e tests ([901438a](https://github.com/maximegris/angular-electron/commit/901438a))
-
-
-
-## 5.1.0 (2018-11-30)
-
-* [Bumped Version] 5.1.0 ([b790e12](https://github.com/maximegris/angular-electron/commit/b790e12))
-* fix/ typo Angular 7 ([fde371f](https://github.com/maximegris/angular-electron/commit/fde371f))
-* fix/ typo README ([723233c](https://github.com/maximegris/angular-electron/commit/723233c))
-* fix/ typo script npm electron:windows ([45bab44](https://github.com/maximegris/angular-electron/commit/45bab44))
-* ref/ remve npx - fix vulnerabilities ([41aeb57](https://github.com/maximegris/angular-electron/commit/41aeb57))
-* update README ([f146d5d](https://github.com/maximegris/angular-electron/commit/f146d5d))
-
-
-
-## 5.0.0 (2018-11-11)
-
-* Fix typos in README file ([0440ee9](https://github.com/maximegris/angular-electron/commit/0440ee9))
-* ref/ Generate changelog ([a89b3ce](https://github.com/maximegris/angular-electron/commit/a89b3ce))
-* ref/ Upgrade to Angular 7 ([315a79b](https://github.com/maximegris/angular-electron/commit/315a79b))
-* Update electron-builder.json files rule ([82c7bcf](https://github.com/maximegris/angular-electron/commit/82c7bcf))
-* Update Version Electron 2 to 3 #hacktoberfest ([f083328](https://github.com/maximegris/angular-electron/commit/f083328))
-
-
-
-## <small>4.2.2 (2018-08-22)</small>
-
-* fix/ build serve & electron with single tsc command ([9106c8f](https://github.com/maximegris/angular-electron/commit/9106c8f))
-* fix/ typo README ([a9448aa](https://github.com/maximegris/angular-electron/commit/a9448aa))
-
-
-
-## <small>4.2.1 (2018-08-22)</small>
-
-* fix/ jslib in main process error ([ef33f5e](https://github.com/maximegris/angular-electron/commit/ef33f5e))
-
-
-
-## 4.2.0 (2018-08-19)
-
-* [Bumped Version] V4.2.0 ([0da3856](https://github.com/maximegris/angular-electron/commit/0da3856))
-* fix/ electron builder output directories #200 ([f4535e5](https://github.com/maximegris/angular-electron/commit/f4535e5)), closes [#200](https://github.com/maximegris/angular-electron/issues/200)
-* Make sure tsconfig be used. ([961c8b1](https://github.com/maximegris/angular-electron/commit/961c8b1))
-* ref/ remove some directories of tsconfig.app.json ([1adad4a](https://github.com/maximegris/angular-electron/commit/1adad4a))
-* Upgrade Angular (6.1.2) deps ([d8818c1](https://github.com/maximegris/angular-electron/commit/d8818c1))
-
-
-
-## 4.1.0 (2018-06-27)
-
-* Allow Angular Using Electron Modules ([ec705ee](https://github.com/maximegris/angular-electron/commit/ec705ee))
-* fix/ version angular (revert 6.0.6 -> 6.0.5) ([63a41b8](https://github.com/maximegris/angular-electron/commit/63a41b8))
-* fix/ version ts-node ([0d8341a](https://github.com/maximegris/angular-electron/commit/0d8341a))
-* ref/ postinstall web & electron ([50657d0](https://github.com/maximegris/angular-electron/commit/50657d0))
-* update README ([1d48e32](https://github.com/maximegris/angular-electron/commit/1d48e32))
-* feat(zone): add zone-patch-electron to patch Electron native APIs in polyfills ([01842e2](https://github.com/maximegris/angular-electron/commit/01842e2))
-
-
-
-## 4.0.0 (2018-05-25)
-
-* misc/ remove unused packages ([a7e33b6](https://github.com/maximegris/angular-electron/commit/a7e33b6))
-* misc/ update Changelog ([b758122](https://github.com/maximegris/angular-electron/commit/b758122))
-* ref/ upgrade angular to 6.0.3 ([e7fac6e](https://github.com/maximegris/angular-electron/commit/e7fac6e))
-* refactor: update electron, electron-builder to latest (2.0.2, 20.14.7) ([f19e6ee](https://github.com/maximegris/angular-electron/commit/f19e6ee))
-* refactor: upgrade to NodeJS 8, Angular 6, CLI 6, Electron 2.0, RxJS 6.1 ([e37efdb](https://github.com/maximegris/angular-electron/commit/e37efdb))
-* refactor(hooks): replace hooks to ng-cli fileReplacements logic ([c940037](https://github.com/maximegris/angular-electron/commit/c940037))
-* fix(test): create polyfills-test.ts for karma test & setup Travis CI ([7fbc68c](https://github.com/maximegris/angular-electron/commit/7fbc68c))
-* fix(travis): set progress to false (speed up npm) ([be48531](https://github.com/maximegris/angular-electron/commit/be48531))
-
-
-
-## <small>3.4.1 (2018-05-25)</small>
-
-* misc/ update changelog ([70b359f](https://github.com/maximegris/angular-electron/commit/70b359f))
-* Modify electron builder configuration to remove source code and tests ([0cf6899](https://github.com/maximegris/angular-electron/commit/0cf6899))
-* version 3.4.1 ([308ea9c](https://github.com/maximegris/angular-electron/commit/308ea9c))
-
-
-
-## 3.4.0 (2018-05-25)
-
-* misc/ update changelog ([7d5eeb3](https://github.com/maximegris/angular-electron/commit/7d5eeb3))
-* ref/ remove contributors ([6dc97a1](https://github.com/maximegris/angular-electron/commit/6dc97a1))
-* The file is unused  ([05c9e39](https://github.com/maximegris/angular-electron/commit/05c9e39))
-* Translation issue ([35354b1](https://github.com/maximegris/angular-electron/commit/35354b1))
-* version 3.4.0 ([06d6b0f](https://github.com/maximegris/angular-electron/commit/06d6b0f))
-
-
-
-## 3.3.0 (2018-04-15)
-
-* add Changelog file ([71083f1](https://github.com/maximegris/angular-electron/commit/71083f1))
-* fix/ typo README.md (production variables) ([a8c2b63](https://github.com/maximegris/angular-electron/commit/a8c2b63))
-* version 3.3.0 ([a88bda6](https://github.com/maximegris/angular-electron/commit/a88bda6))
-* version 3.3.0 changelog ([ddfbbf9](https://github.com/maximegris/angular-electron/commit/ddfbbf9))
-
-
-
-## 3.2.0 (2018-04-15)
-
-* fix e2e tests based on PR #161 and terminate the npm process after test execution ([fccf348](https://github.com/maximegris/angular-electron/commit/fccf348)), closes [#161](https://github.com/maximegris/angular-electron/issues/161)
-* fix/ app e2e spec ([8046b2a](https://github.com/maximegris/angular-electron/commit/8046b2a))
-* Including electron to eliminate Electron not found err sg ([d78203f](https://github.com/maximegris/angular-electron/commit/d78203f))
-* provide webFrame access ([6bd044e](https://github.com/maximegris/angular-electron/commit/6bd044e))
-* ref/ add node/electron module import as exemple : fs and remote ([e3ad12d](https://github.com/maximegris/angular-electron/commit/e3ad12d))
-* remove copyfiles ([9af5138](https://github.com/maximegris/angular-electron/commit/9af5138))
-* update dependencies ([89963ab](https://github.com/maximegris/angular-electron/commit/89963ab))
-* version 3.2.0 ([8dc69fa](https://github.com/maximegris/angular-electron/commit/8dc69fa))
-
-
-
-## 3.1.0 (2018-03-15)
-
-* Added option -o to script npm run ng:serve so that it really open the browser ([72aff8d](https://github.com/maximegris/angular-electron/commit/72aff8d))
-* Fix to change environment ([448d68b](https://github.com/maximegris/angular-electron/commit/448d68b))
-* version 3.1.0 ([f7c71e7](https://github.com/maximegris/angular-electron/commit/f7c71e7))
-
-
-
-## <small>3.0.1 (2018-03-07)</small>
-
-* fix/ icon app ([22699ef](https://github.com/maximegris/angular-electron/commit/22699ef))
-* version 3.0.1 ([5258ff1](https://github.com/maximegris/angular-electron/commit/5258ff1))
-
-
-
-## 3.0.0 (2018-02-25)
-
-* fix/ TranslateModule test ([7863aa9](https://github.com/maximegris/angular-electron/commit/7863aa9))
-* Ng not ejected anymore ([67ab31c](https://github.com/maximegris/angular-electron/commit/67ab31c))
-* pin all dependency versions ([0558d6a](https://github.com/maximegris/angular-electron/commit/0558d6a))
-* update dependencies and fix unit tests ([4d3ca6e](https://github.com/maximegris/angular-electron/commit/4d3ca6e))
-
-
-
-## <small>2.7.1 (2018-02-15)</small>
-
-* ref/ dernière version cli ([3df8158](https://github.com/maximegris/angular-electron/commit/3df8158))
-* version 2.7.1 ([1ae6f7a](https://github.com/maximegris/angular-electron/commit/1ae6f7a))
-
-
-
-## 2.7.0 (2018-02-15)
-
-* Correction of a word. ([d6655c7](https://github.com/maximegris/angular-electron/commit/d6655c7))
-* feat/ add webview directive ([e1b5600](https://github.com/maximegris/angular-electron/commit/e1b5600))
-* migrate Angular to 5.2.0 ([b8cf343](https://github.com/maximegris/angular-electron/commit/b8cf343))
-* ref/ Remove sponsor ([2a28239](https://github.com/maximegris/angular-electron/commit/2a28239))
-* ref/ update angular & dep ([e3b1fab](https://github.com/maximegris/angular-electron/commit/e3b1fab))
-* ref/ upgrade electron (security issue) ([f6a0c4e](https://github.com/maximegris/angular-electron/commit/f6a0c4e))
-* version bump + logo resize ([3545d16](https://github.com/maximegris/angular-electron/commit/3545d16))
-* fix: fixes maximegris/angular-electron#118 ([6d21e69](https://github.com/maximegris/angular-electron/commit/6d21e69)), closes [maximegris/angular-electron#118](https://github.com/maximegris/angular-electron/issues/118)
-* fix: fixes maximegris/angular-electron#98 ([136344b](https://github.com/maximegris/angular-electron/commit/136344b)), closes [maximegris/angular-electron#98](https://github.com/maximegris/angular-electron/issues/98)
-
-
-
-## <small>2.4.1 (2017-12-14)</small>
-
-* fix/ Manage icons for linux binary generation ([ccd0601](https://github.com/maximegris/angular-electron/commit/ccd0601))
-* version 2.4.1 ([5fcfca0](https://github.com/maximegris/angular-electron/commit/5fcfca0))
-
-
-
-## 2.4.0 (2017-12-08)
-
-* Use HttpClientModule ([5704e2e](https://github.com/maximegris/angular-electron/commit/5704e2e))
-* version 2.4.0 ([0437b33](https://github.com/maximegris/angular-electron/commit/0437b33))
-
-
-
-## 2.3.0 (2017-12-04)
-
-* add ngx translate ([facda37](https://github.com/maximegris/angular-electron/commit/facda37))
-
-
-
-## 2.2.0 (2017-11-28)
-
-* Brought back scripts defined in webpack.config.js ([441da3d](https://github.com/maximegris/angular-electron/commit/441da3d))
-* migrate to Angular 5.0.3 ([f4bc5b2](https://github.com/maximegris/angular-electron/commit/f4bc5b2))
-* Update LICENSE badge ([fa783aa](https://github.com/maximegris/angular-electron/commit/fa783aa))
-* Update to electron-builder ([0e94b52](https://github.com/maximegris/angular-electron/commit/0e94b52))
-
-
-
-## <small>2.1.1 (2017-11-19)</small>
-
-* Move codesponsor ([064be4c](https://github.com/maximegris/angular-electron/commit/064be4c))
-
-
-
-## 2.1.0 (2017-11-19)
-
-* Add codesponsor ([87e695d](https://github.com/maximegris/angular-electron/commit/87e695d))
-* Add script for winportable ([2be2dae](https://github.com/maximegris/angular-electron/commit/2be2dae))
-* Add support for building a Windows self-contained executable ([7cfa790](https://github.com/maximegris/angular-electron/commit/7cfa790))
-* fix/ electron-packager need favicon >= 256x256 on Windows ([d2c253f](https://github.com/maximegris/angular-electron/commit/d2c253f))
-* fix/ refact webpack config (inspired by ng eject Angular 5) ([d1c30ac](https://github.com/maximegris/angular-electron/commit/d1c30ac))
-* fix/ replace aotPlugin in no prod mode ([a0caf1e](https://github.com/maximegris/angular-electron/commit/a0caf1e))
-* fix/ Replace AotPlugin to AngularCompilerPlugin ([bef106e](https://github.com/maximegris/angular-electron/commit/bef106e))
-* fix/ Update README Angular 5 ([93c6949](https://github.com/maximegris/angular-electron/commit/93c6949))
-* fix/ webpack template path ([518b66b](https://github.com/maximegris/angular-electron/commit/518b66b))
-* Mgrate to Angular 5.0.2 ([bd7bed6](https://github.com/maximegris/angular-electron/commit/bd7bed6))
-* Update package.json ([b16cf73](https://github.com/maximegris/angular-electron/commit/b16cf73))
-* Version 2.1.0 ([fccef2f](https://github.com/maximegris/angular-electron/commit/fccef2f))
-
-
-
-## 2.0.0 (2017-11-13)
-
-* Add buffer to externals ([7e797f0](https://github.com/maximegris/angular-electron/commit/7e797f0))
-* Edit a typo on README ([956a2bc](https://github.com/maximegris/angular-electron/commit/956a2bc))
-* Fix #55 , and also added functionality for scripts global building ([012a894](https://github.com/maximegris/angular-electron/commit/012a894)), closes [#55](https://github.com/maximegris/angular-electron/issues/55)
-* Fix #55 removed bootstraps.css which for example purpose before. ([41445eb](https://github.com/maximegris/angular-electron/commit/41445eb)), closes [#55](https://github.com/maximegris/angular-electron/issues/55)
-* License MIT ([73494b7](https://github.com/maximegris/angular-electron/commit/73494b7))
-* Migrate to Angular 5 ([3a3ffe1](https://github.com/maximegris/angular-electron/commit/3a3ffe1))
-
-
-
-## 1.9.0 (2017-09-22)
-
-* feat/  launch electron & webpack in // (npm run start) ([8c37cc4](https://github.com/maximegris/angular-electron/commit/8c37cc4))
-* ref/ Exclude node_modules (tslint) ([412a0a5](https://github.com/maximegris/angular-electron/commit/412a0a5))
-
-
-
-## <small>1.8.1 (2017-09-22)</small>
-
-* ref/ add package-lock in gitignore ([4edd98d](https://github.com/maximegris/angular-electron/commit/4edd98d))
-* remove package-lock ([8e98627](https://github.com/maximegris/angular-electron/commit/8e98627))
-* upgrade angular version 4.4.3 ([10d0f87](https://github.com/maximegris/angular-electron/commit/10d0f87))
-* version 1.8.1 ([70879d1](https://github.com/maximegris/angular-electron/commit/70879d1))
-
-
-
-## 1.8.0 (2017-09-09)
-
-* upgrade lib version ([2ac2aa0](https://github.com/maximegris/angular-electron/commit/2ac2aa0))
-
-
-
-## 1.7.0 (2017-08-18)
-
-* ref/ Update Angular (4.3.5) / Electron (1.7.2) / Electron Packager (8.7.2) / Typescript (2.5.0) ([f97cd81](https://github.com/maximegris/angular-electron/commit/f97cd81))
-
-
-
-## <small>1.6.1 (2017-07-27)</small>
-
-* fix/  angular-cli error in prod compilation with aot ([c26a5ae](https://github.com/maximegris/angular-electron/commit/c26a5ae))
-* version 1.6.1 ([899babd](https://github.com/maximegris/angular-electron/commit/899babd))
-
-
-
-## 1.6.0 (2017-07-16)
-
-* ajout package-lock npm v5 ([09c0840](https://github.com/maximegris/angular-electron/commit/09c0840))
-* Change background img ([7e58717](https://github.com/maximegris/angular-electron/commit/7e58717))
-* Fix npm run build:prod ([c23bade](https://github.com/maximegris/angular-electron/commit/c23bade))
-* fix/ Bindings not updating automatically #44 ([2a90191](https://github.com/maximegris/angular-electron/commit/2a90191)), closes [#44](https://github.com/maximegris/angular-electron/issues/44)
-* fix/ e2e test with jasmine2 ([9c51f32](https://github.com/maximegris/angular-electron/commit/9c51f32))
-* fix/ typescript issues ([bb0a6ab](https://github.com/maximegris/angular-electron/commit/bb0a6ab))
-* increment version deps ([bde452c](https://github.com/maximegris/angular-electron/commit/bde452c))
-* Revert last pull request - break production compilation ([ccc9064](https://github.com/maximegris/angular-electron/commit/ccc9064))
-* upgrade angular version to 4.3.0 ([ab16959](https://github.com/maximegris/angular-electron/commit/ab16959))
-
-
-
-## 1.5.0 (2017-06-10)
-
-* fix/ karma Unit test ([ea13d6d](https://github.com/maximegris/angular-electron/commit/ea13d6d))
-* fix/ remove yarn because of error with module dep in prod builds ([8a49a45](https://github.com/maximegris/angular-electron/commit/8a49a45))
-* update yarn lock ([18c0e62](https://github.com/maximegris/angular-electron/commit/18c0e62))
-
-
-
-## <small>1.4.4 (2017-06-08)</small>
-
-* fix/ Fix npm run lint ([db7972a](https://github.com/maximegris/angular-electron/commit/db7972a))
-* ref/ electron ./dist more generic ([7e71add](https://github.com/maximegris/angular-electron/commit/7e71add))
-* Replace const icon to let icon ([dadf65f](https://github.com/maximegris/angular-electron/commit/dadf65f))
-
-
-
-## <small>1.4.3 (2017-06-06)</small>
-
-* fix/ favicon path during packaging ([aa2b012](https://github.com/maximegris/angular-electron/commit/aa2b012))
-* remove build node 8 till node-sass failed ([34f201d](https://github.com/maximegris/angular-electron/commit/34f201d))
-* v1.4.3 ([4961fb0](https://github.com/maximegris/angular-electron/commit/4961fb0))
-
-
-
-## <small>1.4.2 (2017-05-31)</small>
-
-* Change dep versions ([62d08d3](https://github.com/maximegris/angular-electron/commit/62d08d3))
-* install npm dep when building ([56948d0](https://github.com/maximegris/angular-electron/commit/56948d0))
-* Minor update ([5f282b7](https://github.com/maximegris/angular-electron/commit/5f282b7))
-* No hot reload in browser ([7892f0d](https://github.com/maximegris/angular-electron/commit/7892f0d))
-* update Electron v1.6.10 ([f2f2080](https://github.com/maximegris/angular-electron/commit/f2f2080))
-* upgrade ng/electron dependencies ([78b0f27](https://github.com/maximegris/angular-electron/commit/78b0f27))
-* chore(package): bump dependencies ([b62c7b6](https://github.com/maximegris/angular-electron/commit/b62c7b6))
-
-
-
-## 1.4.0 (2017-05-23)
-
-* 1.4.0 ([23213c4](https://github.com/maximegris/angular-electron/commit/23213c4))
-* Change style home page ([93dcc52](https://github.com/maximegris/angular-electron/commit/93dcc52))
-* Fixed compiler warnings ([fca6b15](https://github.com/maximegris/angular-electron/commit/fca6b15))
-* ref/ electron main from js to ts ([835d32b](https://github.com/maximegris/angular-electron/commit/835d32b))
-* Remove caret & tilde ([dd98155](https://github.com/maximegris/angular-electron/commit/dd98155))
-
-
-
-## <small>1.3.5 (2017-05-18)</small>
-
-* Add new tags ([cd07a86](https://github.com/maximegris/angular-electron/commit/cd07a86))
-* v 1.3.5 ([d528a71](https://github.com/maximegris/angular-electron/commit/d528a71))
-
-
-
-## <small>1.3.4 (2017-05-12)</small>
-
-* feat/ add nodejs native lib in webpack config ([27d9bc6](https://github.com/maximegris/angular-electron/commit/27d9bc6))
-* Fix issue #15 ([d77cbf1](https://github.com/maximegris/angular-electron/commit/d77cbf1)), closes [#15](https://github.com/maximegris/angular-electron/issues/15)
-* Ref/ Electron packager in external file ([17b04e8](https://github.com/maximegris/angular-electron/commit/17b04e8))
-* version 1.3.4 ([374af16](https://github.com/maximegris/angular-electron/commit/374af16))
-
-
-
-## <small>1.3.3 (2017-05-10)</small>
-
-* Chapters order ([a772b9c](https://github.com/maximegris/angular-electron/commit/a772b9c))
-* Chapters order ([06547e5](https://github.com/maximegris/angular-electron/commit/06547e5))
-* Delete spec file of electron.service ([083498e](https://github.com/maximegris/angular-electron/commit/083498e))
-* Fix issue #15 ([e7cd6e6](https://github.com/maximegris/angular-electron/commit/e7cd6e6)), closes [#15](https://github.com/maximegris/angular-electron/issues/15)
-* Move Browser mode chapter ([8818750](https://github.com/maximegris/angular-electron/commit/8818750))
-* Version 1.3.3 ([f4db75b](https://github.com/maximegris/angular-electron/commit/f4db75b))
-
-
-
-## <small>1.3.2 (2017-05-05)</small>
-
-* Add comments of how conditional import works ([e6c1b3b](https://github.com/maximegris/angular-electron/commit/e6c1b3b))
-* Conditional import of Electron/NodeJS libs - The app can be launch in browser mode ([c434f8a](https://github.com/maximegris/angular-electron/commit/c434f8a))
-* Fix indentation ([6a9836a](https://github.com/maximegris/angular-electron/commit/6a9836a))
-* Fix prepree2e script ([b2af4fd](https://github.com/maximegris/angular-electron/commit/b2af4fd))
-* Set e2e tests ([d223974](https://github.com/maximegris/angular-electron/commit/d223974))
-* Suround electron browser by try/catch ([88be472](https://github.com/maximegris/angular-electron/commit/88be472))
-* Update @types/node ([9d43304](https://github.com/maximegris/angular-electron/commit/9d43304))
-* Update readme with e2e info ([01bbf13](https://github.com/maximegris/angular-electron/commit/01bbf13))
-* update version ([0849a0a](https://github.com/maximegris/angular-electron/commit/0849a0a))
-
-
-
-## <small>1.3.1 (2017-05-05)</small>
-
-* Add routing module ([7334ce8](https://github.com/maximegris/angular-electron/commit/7334ce8))
-* Fixed hardcoded path in glob copy, blocking assets after eject ([815d519](https://github.com/maximegris/angular-electron/commit/815d519))
-* update comments in dev/prod env files ([7cf6a51](https://github.com/maximegris/angular-electron/commit/7cf6a51))
-* Version 1.3.1 ([f18ac77](https://github.com/maximegris/angular-electron/commit/f18ac77))
-
-
-
-## 1.3.0 (2017-05-01)
-
-* Fix webpack prod/dev env ([8549da1](https://github.com/maximegris/angular-electron/commit/8549da1))
-
-
-
-## <small>1.2.1 (2017-04-30)</small>
-
-* allowJs ([4efd188](https://github.com/maximegris/angular-electron/commit/4efd188))
-* Example url background in scss ([3705a35](https://github.com/maximegris/angular-electron/commit/3705a35))
-* Fix electron build (extract-zip workaround) ([a7ee90e](https://github.com/maximegris/angular-electron/commit/a7ee90e))
-* Fix webpack config url in css ([cea4be5](https://github.com/maximegris/angular-electron/commit/cea4be5))
-* html loader ([c55558a](https://github.com/maximegris/angular-electron/commit/c55558a))
-* update version 1.2.1 ([78e8da7](https://github.com/maximegris/angular-electron/commit/78e8da7))
-
-
-
-## 1.2.0 (2017-04-19)
-
-* Set one example of css class in app component ([a15775f](https://github.com/maximegris/angular-electron/commit/a15775f))
-* Update npm dependencies ([0a93ebe](https://github.com/maximegris/angular-electron/commit/0a93ebe))
-
-
-
-## <small>1.1.2 (2017-04-18)</small>
-
-* Fix typo & fix script electron:mac ([bd06859](https://github.com/maximegris/angular-electron/commit/bd06859))
-* Set theme jekyll-theme-architect ([644d857](https://github.com/maximegris/angular-electron/commit/644d857))
-* update README ([97fa63d](https://github.com/maximegris/angular-electron/commit/97fa63d))
-* update README ([23fc0a9](https://github.com/maximegris/angular-electron/commit/23fc0a9))
-* update README ([a8dcf6a](https://github.com/maximegris/angular-electron/commit/a8dcf6a))
-* v1.1.2 ([e29e467](https://github.com/maximegris/angular-electron/commit/e29e467))
-
-
-
-## <small>1.1.1 (2017-04-12)</small>
-
-* Fix webpack.config file path (travisci) ([a172df9](https://github.com/maximegris/angular-electron/commit/a172df9))
-* live reload on disk ([7bb2f8b](https://github.com/maximegris/angular-electron/commit/7bb2f8b))
-* Remove unused dependency (webpack-dev-server) ([e9150f4](https://github.com/maximegris/angular-electron/commit/e9150f4))
-
-
-
-## 1.1.0 (2017-04-12)
-
-* add depdencies CI & Licence ([6ceb0f2](https://github.com/maximegris/angular-electron/commit/6ceb0f2))
-* Override webpack configuration ([60d6116](https://github.com/maximegris/angular-electron/commit/60d6116))
-
-
-
-## <small>1.0.3 (2017-04-07)</small>
-
-* Add TravisCI ([e5640fd](https://github.com/maximegris/angular-electron/commit/e5640fd))
-* v1.0.3 ([9866d53](https://github.com/maximegris/angular-electron/commit/9866d53))
-
-
-
-## <small>1.0.2 (2017-04-07)</small>
-
-* Add TravisCI ([ef4b80e](https://github.com/maximegris/angular-electron/commit/ef4b80e))
-* Fix typo ([f964c3f](https://github.com/maximegris/angular-electron/commit/f964c3f))
-* Fix typo ([e42bb5e](https://github.com/maximegris/angular-electron/commit/e42bb5e))
-* Update README ([3bb45b3](https://github.com/maximegris/angular-electron/commit/3bb45b3))
-* Update README with angular-cli doc ([5a57578](https://github.com/maximegris/angular-electron/commit/5a57578))
-* v1.0.2 ([1bd8e0e](https://github.com/maximegris/angular-electron/commit/1bd8e0e))
-
-
-
-## <small>1.0.1 (2017-04-03)</small>
-
-* feat/ Add electron-packager scripts ([57891dc](https://github.com/maximegris/angular-electron/commit/57891dc))
-* ref/ update README ([7fddc20](https://github.com/maximegris/angular-electron/commit/7fddc20))
-* update README ([9a983c1](https://github.com/maximegris/angular-electron/commit/9a983c1))
-* v1.0.0 ([7a21eb9](https://github.com/maximegris/angular-electron/commit/7a21eb9))
-* v1.0.1 ([68275a3](https://github.com/maximegris/angular-electron/commit/68275a3))
-* chore: initial commit from @angular/cli ([616a69e](https://github.com/maximegris/angular-electron/commit/616a69e))
-
-
-
+## <small>4.0.1 (2026-04-09)</small>
+
+* Version 4.0.1 — Fix SQLite migrations not running on fresh installs ([7b5337f](https://github.com/deforay/intelis-interfacing/commit/7b5337f))
+
+## 4.0.0 (2026-03-31)
+
+* Version 4.0.0 — Upgrade to Angular 21 + Electron 41 ([cccd1f2](https://github.com/deforay/intelis-interfacing/commit/cccd1f2))
+
+## <small>3.2.9 (2026-03-30)</small>
+
+* Improved README ([75d2ed8](https://github.com/deforay/intelis-interfacing/commit/75d2ed8))
+* Textual changes in index.html ([e5fe7b0](https://github.com/deforay/intelis-interfacing/commit/e5fe7b0))
+* Version 3.2.9 ([b62b629](https://github.com/deforay/intelis-interfacing/commit/b62b629))
+
+## <small>3.2.8 (2026-03-23)</small>
+
+* Version 3.2.8 ([743427f](https://github.com/deforay/intelis-interfacing/commit/743427f))
+
+## <small>3.2.7 (2026-03-23)</small>
+
+* Add sidebar setup indicators and fix settings import ([f2f7dcb](https://github.com/deforay/intelis-interfacing/commit/f2f7dcb))
+* Redesign settings page with sidebar navigation and add LIS API integration ([9bc85e1](https://github.com/deforay/intelis-interfacing/commit/9bc85e1))
+* Version 3.2.7 ([34061d2](https://github.com/deforay/intelis-interfacing/commit/34061d2))
+
+## <small>3.2.6 (2026-03-22)</small>
+
+* Fix migration reruns and capture app errors ([04f2e87](https://github.com/deforay/intelis-interfacing/commit/04f2e87))
+* Version 3.2.6 ([29d1b03](https://github.com/deforay/intelis-interfacing/commit/29d1b03))
+
+## <small>3.2.5 (2026-03-17)</small>
+
+* Version 3.2.5 ([6cf1a75](https://github.com/deforay/intelis-interfacing/commit/6cf1a75))
+
+## <small>3.2.4 (2026-02-20)</small>
+
+* Stop tracking local VS Code settings ([e4d93e5](https://github.com/deforay/intelis-interfacing/commit/e4d93e5))
+* Version 3.2.4 ([6490b52](https://github.com/deforay/intelis-interfacing/commit/6490b52))
+
+## <small>3.2.3 (2026-02-20)</small>
+
+* Version 3.2.3 ([c54c2e8](https://github.com/deforay/intelis-interfacing/commit/c54c2e8))
+
+## <small>3.2.2 (2026-02-04)</small>
+
+* Handle OBX-8 BT results for Roche Cobas ([7abe79d](https://github.com/deforay/intelis-interfacing/commit/7abe79d))
+
+## <small>3.2.1 (2026-02-04)</small>
+
+* Added tag v3.2.0 for changeset 6c5a59ad7162 ([a588b84](https://github.com/deforay/intelis-interfacing/commit/a588b84))
+* Version 3.2.1 ([530fddc](https://github.com/deforay/intelis-interfacing/commit/530fddc))
+
+## 3.2.0 (2025-12-31)
+
+* Added tag v3.1.9 for changeset 6b7dedaa1575 ([5d2d315](https://github.com/deforay/intelis-interfacing/commit/5d2d315))
+* Improved migrations. Version 3.2.0 ([4872cd8](https://github.com/deforay/intelis-interfacing/commit/4872cd8))
+
+## <small>3.1.9 (2025-11-06)</small>
+
+* Added tag v3.1.8 for changeset 7cd112a05fbf ([eea4fa2](https://github.com/deforay/intelis-interfacing/commit/eea4fa2))
+* Fixes and improvements ([76c44e4](https://github.com/deforay/intelis-interfacing/commit/76c44e4))
+
+## <small>3.1.8 (2025-11-04)</small>
+
+* Added tag v3.1.7 for changeset 7c97ffb9ef91 ([f805492](https://github.com/deforay/intelis-interfacing/commit/f805492))
+* Improved logging service. Multiple fixes for app performance ([cf2dfcc](https://github.com/deforay/intelis-interfacing/commit/cf2dfcc))
+* Minor fix in github action ([49bb5fa](https://github.com/deforay/intelis-interfacing/commit/49bb5fa))
+* Minor fix in github action ([d06fc70](https://github.com/deforay/intelis-interfacing/commit/d06fc70))
+
+## <small>3.1.7 (2025-10-30)</small>
+
+* Added tag v3.1.6 for changeset 1e1cee48302d ([5c6709c](https://github.com/deforay/intelis-interfacing/commit/5c6709c))
+* Improved refresh orders functionality ([a116387](https://github.com/deforay/intelis-interfacing/commit/a116387))
+* Minor fix in github action ([0d001f1](https://github.com/deforay/intelis-interfacing/commit/0d001f1))
+* Minor fix in github action ([1f2b974](https://github.com/deforay/intelis-interfacing/commit/1f2b974))
+* Minor UI fix on settings page ([9fe6a18](https://github.com/deforay/intelis-interfacing/commit/9fe6a18))
+
+## <small>3.1.6 (2025-10-30)</small>
+
+* Added tag v3.1.5 for changeset 72eef4e3f6db ([1773e5f](https://github.com/deforay/intelis-interfacing/commit/1773e5f))
+* Minor UX improvement on Console page ([cb743a6](https://github.com/deforay/intelis-interfacing/commit/cb743a6))
+
+## <small>3.1.5 (2025-10-30)</small>
+
+* Added tag v3.1.4 for changeset 27a4030803c7 ([7286430](https://github.com/deforay/intelis-interfacing/commit/7286430))
+* Removed tag v3.1.4 ([92c88b4](https://github.com/deforay/intelis-interfacing/commit/92c88b4))
+* Removed tag v3.1.5 ([4452fe5](https://github.com/deforay/intelis-interfacing/commit/4452fe5))
+
+## <small>3.1.4 (2025-10-30)</small>
+
+*  I have changed dashboard page ([649e3df](https://github.com/deforay/intelis-interfacing/commit/649e3df))
+* Add GitHub Actions workflow for building releases ([451c4af](https://github.com/deforay/intelis-interfacing/commit/451c4af))
+* Added a new field on Setting page ([1da4f27](https://github.com/deforay/intelis-interfacing/commit/1da4f27))
+* Added autoconnect option in settings ([b5df6c8](https://github.com/deforay/intelis-interfacing/commit/b5df6c8))
+* Added crypto service ([47a515a](https://github.com/deforay/intelis-interfacing/commit/47a515a))
+* Added dev/build.sh ([0da2d8b](https://github.com/deforay/intelis-interfacing/commit/0da2d8b))
+* added index check for roche 5800 ([040cae5](https://github.com/deforay/intelis-interfacing/commit/040cae5))
+* Added Instrument Type option in settings ([b75023a](https://github.com/deforay/intelis-interfacing/commit/b75023a))
+* Added last sync times on Dashboard. Few minor improvements ([908d456](https://github.com/deforay/intelis-interfacing/commit/908d456))
+* Added log search and log copy. Many minor improvements on UI and functionality ([ef02e4b](https://github.com/deforay/intelis-interfacing/commit/ef02e4b))
+* Added processHL7DataRoche68008800 function ([b8c596f](https://github.com/deforay/intelis-interfacing/commit/b8c596f))
+* Added Raw Data Reprocessing. UI changed ([fd6baaa](https://github.com/deforay/intelis-interfacing/commit/fd6baaa))
+* Added sqlite capability ([5a769a8](https://github.com/deforay/intelis-interfacing/commit/5a769a8))
+* Added tag v3.1.4 for changeset cab8f034aee1 ([49ec326](https://github.com/deforay/intelis-interfacing/commit/49ec326))
+* Added tag v3.1.5 for changeset ce6ef8b30f43 ([e816a6f](https://github.com/deforay/intelis-interfacing/commit/e816a6f))
+* Added TcpService ([8846bf6](https://github.com/deforay/intelis-interfacing/commit/8846bf6))
+* App Updated to latest version of Angular and Electron ([f318ba4](https://github.com/deforay/intelis-interfacing/commit/f318ba4))
+* Bump http-cache-semantics from 4.1.0 to 4.1.1 in /app ([4ccdad1](https://github.com/deforay/intelis-interfacing/commit/4ccdad1))
+* Bump minimatch and electron-builder ([19afa3f](https://github.com/deforay/intelis-interfacing/commit/19afa3f))
+* Bump sqlite3 from 5.1.4 to 5.1.5 ([5cdf504](https://github.com/deforay/intelis-interfacing/commit/5cdf504))
+* Bump sqlite3 from 5.1.4 to 5.1.5 in /app ([6c04189](https://github.com/deforay/intelis-interfacing/commit/6c04189))
+* Bump webpack and @angular-devkit/build-angular ([dee40d4](https://github.com/deforay/intelis-interfacing/commit/dee40d4))
+* Changes in main.ts to avoid background throttling ([04dda53](https://github.com/deforay/intelis-interfacing/commit/04dda53))
+* Code refactored ([dcd10c2](https://github.com/deforay/intelis-interfacing/commit/dcd10c2))
+* Code Refactored in interface service ([7594ffc](https://github.com/deforay/intelis-interfacing/commit/7594ffc))
+* Commit on Settings ([ca407f8](https://github.com/deforay/intelis-interfacing/commit/ca407f8))
+* Created Utilities Service ([4117e2c](https://github.com/deforay/intelis-interfacing/commit/4117e2c))
+* Downgraded to sqlite3 5.1.6 to ensure cross platform builds ([857efd1](https://github.com/deforay/intelis-interfacing/commit/857efd1))
+* Encrypt and Decrypt on mysqlpassword ([8769ecb](https://github.com/deforay/intelis-interfacing/commit/8769ecb))
+* Fixed a minor bug in Dashboard Component ([7e4fb01](https://github.com/deforay/intelis-interfacing/commit/7e4fb01))
+* Fixed HL7 Parsing. Cleaned up General model ([bc25797](https://github.com/deforay/intelis-interfacing/commit/bc25797))
+* Fixed issues in Database and TCP services ([58d6835](https://github.com/deforay/intelis-interfacing/commit/58d6835))
+* Fixed MySQL timeout issues and few minor UI changes ([8158670](https://github.com/deforay/intelis-interfacing/commit/8158670))
+* Fixed Roche HL7 Issue ([71a66f8](https://github.com/deforay/intelis-interfacing/commit/71a66f8))
+* fixed the issue on dashboardcomponent ([543a56a](https://github.com/deforay/intelis-interfacing/commit/543a56a))
+* Fixed the issue on fetchlastOrders argument missing ([9b653c4](https://github.com/deforay/intelis-interfacing/commit/9b653c4))
+* Fixes for the connectionInProcess param ([ff98d26](https://github.com/deforay/intelis-interfacing/commit/ff98d26))
+* Fixes in TCP Transmission ([460c93a](https://github.com/deforay/intelis-interfacing/commit/460c93a))
+* i have fixed dashboard button ([3570eba](https://github.com/deforay/intelis-interfacing/commit/3570eba))
+* I have fixed the refresh Issue on Console Page ([b37ff8c](https://github.com/deforay/intelis-interfacing/commit/b37ff8c))
+* I have fixed the search filter ([239abc5](https://github.com/deforay/intelis-interfacing/commit/239abc5))
+* I have Modified the Dashboard Page ([b2b41e1](https://github.com/deforay/intelis-interfacing/commit/b2b41e1))
+* Import and Export Function ([6c24cbb](https://github.com/deforay/intelis-interfacing/commit/6c24cbb))
+* Improved ASTM and HL7 Processing ([57b722e](https://github.com/deforay/intelis-interfacing/commit/57b722e))
+* Improved ASTM handling. Added migrations ([f156998](https://github.com/deforay/intelis-interfacing/commit/f156998))
+* Improved connectivity related functionality ([6a6fe8f](https://github.com/deforay/intelis-interfacing/commit/6a6fe8f))
+* Improved icons and transmission status ([1a95ce9](https://github.com/deforay/intelis-interfacing/commit/1a95ce9))
+* Improved interfaceAutoConnect check ([b241310](https://github.com/deforay/intelis-interfacing/commit/b241310))
+* Improved mysql connectin pool settings ([8ea3672](https://github.com/deforay/intelis-interfacing/commit/8ea3672))
+* Improved settings handling ([40883cb](https://github.com/deforay/intelis-interfacing/commit/40883cb))
+* Improved TCP Connection Service. Improved Dashboard Component ([609e443](https://github.com/deforay/intelis-interfacing/commit/609e443))
+* Improved TCP connections ([a36f0ab](https://github.com/deforay/intelis-interfacing/commit/a36f0ab))
+* Improvements in HL7 messaging ([e5d3a6e](https://github.com/deforay/intelis-interfacing/commit/e5d3a6e))
+* Improvements in TCP Server connection ([4ccebf6](https://github.com/deforay/intelis-interfacing/commit/4ccebf6))
+* insert is going on dashboard page table sorting pagination and search ([642501e](https://github.com/deforay/intelis-interfacing/commit/642501e))
+* insert is going on raw-data-component ([4e2bb92](https://github.com/deforay/intelis-interfacing/commit/4e2bb92))
+* insert is going on re-sync selected records ([e88fc29](https://github.com/deforay/intelis-interfacing/commit/e88fc29))
+* Legacy Version ([7274390](https://github.com/deforay/intelis-interfacing/commit/7274390))
+* Logic added to split HL7 into individual messages ([1d21956](https://github.com/deforay/intelis-interfacing/commit/1d21956))
+* Minor change in HL7 parsing, to pick test_type ([a84b32a](https://github.com/deforay/intelis-interfacing/commit/a84b32a))
+* Minor change in settings ([a7dabcd](https://github.com/deforay/intelis-interfacing/commit/a7dabcd))
+* Minor change on Dashboard Component ([6b91bf4](https://github.com/deforay/intelis-interfacing/commit/6b91bf4))
+* Minor changes - icons updated ([a609595](https://github.com/deforay/intelis-interfacing/commit/a609595))
+* Minor config change ([97ac70d](https://github.com/deforay/intelis-interfacing/commit/97ac70d))
+* Minor config change ([25704b5](https://github.com/deforay/intelis-interfacing/commit/25704b5))
+* Minor CSS improvements on Console ([89ba754](https://github.com/deforay/intelis-interfacing/commit/89ba754))
+* Minor error fixed in server disconnection ([40be8f2](https://github.com/deforay/intelis-interfacing/commit/40be8f2))
+* Minor fix in ASTM parsing ([875e3d2](https://github.com/deforay/intelis-interfacing/commit/875e3d2))
+* Minor fix in Console search ([5b50fd0](https://github.com/deforay/intelis-interfacing/commit/5b50fd0))
+* Minor fix in DatabaseService ([5ab79cc](https://github.com/deforay/intelis-interfacing/commit/5ab79cc))
+* Minor fix in HL7 ACK message format ([c87d594](https://github.com/deforay/intelis-interfacing/commit/c87d594))
+* Minor fix in HL7 processing ([62e6514](https://github.com/deforay/intelis-interfacing/commit/62e6514))
+* Minor fix in HL7 processing to handle invalid results ([1c321b6](https://github.com/deforay/intelis-interfacing/commit/1c321b6))
+* Minor fix in HL7 processing to pick Sample ID from SAC record in case SPM record does not have resul ([81ef284](https://github.com/deforay/intelis-interfacing/commit/81ef284))
+* Minor fix on Dashboard ([319c816](https://github.com/deforay/intelis-interfacing/commit/319c816))
+* Minor fix on package.json for Ubuntu build ([4677aff](https://github.com/deforay/intelis-interfacing/commit/4677aff))
+* Minor fixes ([54accdb](https://github.com/deforay/intelis-interfacing/commit/54accdb))
+* Minor fixes ([7b8b572](https://github.com/deforay/intelis-interfacing/commit/7b8b572))
+* Minor fixes ([a195393](https://github.com/deforay/intelis-interfacing/commit/a195393))
+* Minor fixes ([349259f](https://github.com/deforay/intelis-interfacing/commit/349259f))
+* Minor fixes ([56b49af](https://github.com/deforay/intelis-interfacing/commit/56b49af))
+* Minor fixes ([dc92169](https://github.com/deforay/intelis-interfacing/commit/dc92169))
+* Minor fixes ([02d4074](https://github.com/deforay/intelis-interfacing/commit/02d4074))
+* Minor fixes and improvements ([25d9451](https://github.com/deforay/intelis-interfacing/commit/25d9451))
+* Minor fixes and improvements ([a20167a](https://github.com/deforay/intelis-interfacing/commit/a20167a))
+* Minor fixes and improvements ([20055d3](https://github.com/deforay/intelis-interfacing/commit/20055d3))
+* Minor fixes and improvements ([0c3072f](https://github.com/deforay/intelis-interfacing/commit/0c3072f))
+* Minor fixes and updates ([8edf422](https://github.com/deforay/intelis-interfacing/commit/8edf422))
+* Minor fixes and updates ([b9af87b](https://github.com/deforay/intelis-interfacing/commit/b9af87b))
+* Minor fixes and updates ([5e2f04c](https://github.com/deforay/intelis-interfacing/commit/5e2f04c))
+* Minor fixes and updates - version 2.3.1 ([cd4d92f](https://github.com/deforay/intelis-interfacing/commit/cd4d92f))
+* Minor fixes in HL7 processing ([97439be](https://github.com/deforay/intelis-interfacing/commit/97439be))
+* Minor fixes to handle ASTM results properly ([cde617b](https://github.com/deforay/intelis-interfacing/commit/cde617b))
+* Minor improvements in ASTM Data Cleaning ([8f1265d](https://github.com/deforay/intelis-interfacing/commit/8f1265d))
+* Minor improvements in ASTM Data Cleaning ([96621b3](https://github.com/deforay/intelis-interfacing/commit/96621b3))
+* Minor improvements in ASTM processing. Multiple instrument services WIP ([47b605e](https://github.com/deforay/intelis-interfacing/commit/47b605e))
+* Minor improvements in connection param handling ([3291205](https://github.com/deforay/intelis-interfacing/commit/3291205))
+* Minor improvements in instrument connection methods ([b219fba](https://github.com/deforay/intelis-interfacing/commit/b219fba))
+* Minor improvements in reconnection ([ae26d73](https://github.com/deforay/intelis-interfacing/commit/ae26d73))
+* Minor improvements in reconnection ([93a46c0](https://github.com/deforay/intelis-interfacing/commit/93a46c0))
+* Minor improvements in TCP Service ([67c0153](https://github.com/deforay/intelis-interfacing/commit/67c0153))
+* Minor improvements in TCP Service ([2809e27](https://github.com/deforay/intelis-interfacing/commit/2809e27))
+* Minor improvements in TCP Service ([a3de796](https://github.com/deforay/intelis-interfacing/commit/a3de796))
+* Minor improvements in UI ([33db55f](https://github.com/deforay/intelis-interfacing/commit/33db55f))
+* Minor logger change ([119a2c7](https://github.com/deforay/intelis-interfacing/commit/119a2c7))
+* Minor textual changes ([105dc86](https://github.com/deforay/intelis-interfacing/commit/105dc86))
+* Minor textual changes on Settings page ([a23efee](https://github.com/deforay/intelis-interfacing/commit/a23efee))
+* Minor UI fixes ([b39fd9a](https://github.com/deforay/intelis-interfacing/commit/b39fd9a))
+* Minor updates in HL7 ACK ([d05463f](https://github.com/deforay/intelis-interfacing/commit/d05463f))
+* Modernized the Console page UI ([26513e0](https://github.com/deforay/intelis-interfacing/commit/26513e0))
+* Modify to Export Settings ([c2965e9](https://github.com/deforay/intelis-interfacing/commit/c2965e9))
+* Moved sqlite and mysql to ipc main ([83e4112](https://github.com/deforay/intelis-interfacing/commit/83e4112))
+* Moved to @vscode/sqlite3 ([4b090f3](https://github.com/deforay/intelis-interfacing/commit/4b090f3))
+* Moved to better-sqlite3 ([20627ae](https://github.com/deforay/intelis-interfacing/commit/20627ae))
+* Moved to better-sqlite3 ([5a19e41](https://github.com/deforay/intelis-interfacing/commit/5a19e41))
+* Multiple instrument support added and tested ([917208f](https://github.com/deforay/intelis-interfacing/commit/917208f))
+* Performance improvements ([9fdf375](https://github.com/deforay/intelis-interfacing/commit/9fdf375))
+* Refactored database service ([46833c8](https://github.com/deforay/intelis-interfacing/commit/46833c8))
+* Refactored database service ([688331b](https://github.com/deforay/intelis-interfacing/commit/688331b))
+* Refactored database service ([7d78e28](https://github.com/deforay/intelis-interfacing/commit/7d78e28))
+* Refresh Settings Instrument ([10b3f73](https://github.com/deforay/intelis-interfacing/commit/10b3f73))
+* Removed notification alerts for recent records fetching. Minor textual changes ([be4b156](https://github.com/deforay/intelis-interfacing/commit/be4b156))
+* Removed tag v3.1.4 ([3da318d](https://github.com/deforay/intelis-interfacing/commit/3da318d))
+* Removed unused webdriver-manager ([4c43b8e](https://github.com/deforay/intelis-interfacing/commit/4c43b8e))
+* Renamed database.service.ts to mysql.service.ts ([b2ef276](https://github.com/deforay/intelis-interfacing/commit/b2ef276))
+* Send Test Orders button hidden ([494e52c](https://github.com/deforay/intelis-interfacing/commit/494e52c))
+* Separate functions for ASTM/Elecys and ASTM Concatenated added ([c65b3cd](https://github.com/deforay/intelis-interfacing/commit/c65b3cd))
+* Separated logs for each instrument. Minor improvements in UI and other functionality ([5a85374](https://github.com/deforay/intelis-interfacing/commit/5a85374))
+* Settings page UI improvements ([e471cdf](https://github.com/deforay/intelis-interfacing/commit/e471cdf))
+* SQLite Migrations added ([757e24b](https://github.com/deforay/intelis-interfacing/commit/757e24b))
+* To complete the Import and Export Settings ([afe682d](https://github.com/deforay/intelis-interfacing/commit/afe682d))
+* To Complete the System Tray Menu ([3d3fddc](https://github.com/deforay/intelis-interfacing/commit/3d3fddc))
+* to Modify the Tray Icon Path ([9052e16](https://github.com/deforay/intelis-interfacing/commit/9052e16))
+* To set the Encryption key ([da2991b](https://github.com/deforay/intelis-interfacing/commit/da2991b))
+* Undo Migration Code ([8aa2966](https://github.com/deforay/intelis-interfacing/commit/8aa2966))
+* Updated app/package.json ([bb71c01](https://github.com/deforay/intelis-interfacing/commit/bb71c01))
+* Updated electron ([8006a2a](https://github.com/deforay/intelis-interfacing/commit/8006a2a))
+* Updated Electron and Electron Builder to latest versions ([648d33a](https://github.com/deforay/intelis-interfacing/commit/648d33a))
+* Updated npm depencencies ([e7772c0](https://github.com/deforay/intelis-interfacing/commit/e7772c0))
+* Updated npm depencencies ([e04872a](https://github.com/deforay/intelis-interfacing/commit/e04872a))
+* Updated npm packages ([6646a73](https://github.com/deforay/intelis-interfacing/commit/6646a73))
+* Updated npm packages ([74564e9](https://github.com/deforay/intelis-interfacing/commit/74564e9))
+* Updated README. Added electron.bmp file for windows builds. Minor improvements in how node modules a ([6b6f454](https://github.com/deforay/intelis-interfacing/commit/6b6f454))
+* Updated some dependencies ([51fca82](https://github.com/deforay/intelis-interfacing/commit/51fca82))
+* updated test_type for roche 5800 ([679cb3e](https://github.com/deforay/intelis-interfacing/commit/679cb3e))
+* Version 1.1.5 ([bd3c784](https://github.com/deforay/intelis-interfacing/commit/bd3c784))
+* Version 2.0.1 ([dbffc92](https://github.com/deforay/intelis-interfacing/commit/dbffc92))
+* Version 2.0.4 ([f81646d](https://github.com/deforay/intelis-interfacing/commit/f81646d))
+* Version 2.0.7 ([adfdec0](https://github.com/deforay/intelis-interfacing/commit/adfdec0))
+* Version 2.1.0 ([939e4dc](https://github.com/deforay/intelis-interfacing/commit/939e4dc))
+* Version 2.1.0 ([17ede89](https://github.com/deforay/intelis-interfacing/commit/17ede89))
+* Version 2.1.1 ([78d8675](https://github.com/deforay/intelis-interfacing/commit/78d8675))
+* Version 2.1.2 ([8d6869d](https://github.com/deforay/intelis-interfacing/commit/8d6869d))
+* Version 2.1.2 ([8a8c373](https://github.com/deforay/intelis-interfacing/commit/8a8c373))
+* Version 2.1.4 ([75eaaf2](https://github.com/deforay/intelis-interfacing/commit/75eaaf2))
+* Version 2.1.6 ([50a9192](https://github.com/deforay/intelis-interfacing/commit/50a9192))
+* Version 2.1.8 ([c8ff8e5](https://github.com/deforay/intelis-interfacing/commit/c8ff8e5))
+* Version 2.1.9 ([0b65a93](https://github.com/deforay/intelis-interfacing/commit/0b65a93))
+* Version 2.2.0 ([f35bdc7](https://github.com/deforay/intelis-interfacing/commit/f35bdc7))
+* Version 2.2.1 ([ff44c79](https://github.com/deforay/intelis-interfacing/commit/ff44c79))
+* Version 2.2.2 ([e292c99](https://github.com/deforay/intelis-interfacing/commit/e292c99))
+* Version 2.2.3 ([13d3aaf](https://github.com/deforay/intelis-interfacing/commit/13d3aaf))
+* Version 2.2.4 ([4205f4b](https://github.com/deforay/intelis-interfacing/commit/4205f4b))
+* Version 2.2.6 ([46ad02f](https://github.com/deforay/intelis-interfacing/commit/46ad02f))
+* Version 2.2.7 ([8ca3b89](https://github.com/deforay/intelis-interfacing/commit/8ca3b89))
+* Version 2.2.8 ([c84a3eb](https://github.com/deforay/intelis-interfacing/commit/c84a3eb))
+* version 2.2.9 ([8fca0b9](https://github.com/deforay/intelis-interfacing/commit/8fca0b9))
+* Version 2.3.0 ([6dd3b27](https://github.com/deforay/intelis-interfacing/commit/6dd3b27))
+* Version 2.3.0 ([f11129f](https://github.com/deforay/intelis-interfacing/commit/f11129f))
+* Version 2.3.0 ([e627f29](https://github.com/deforay/intelis-interfacing/commit/e627f29))
+* Version 2.3.2 ([ab32142](https://github.com/deforay/intelis-interfacing/commit/ab32142))
+* Version 2.3.4 ([b294079](https://github.com/deforay/intelis-interfacing/commit/b294079))
+* Version 2.3.5 ([e1b0735](https://github.com/deforay/intelis-interfacing/commit/e1b0735))
+* Version 3.0.0 ([b33a282](https://github.com/deforay/intelis-interfacing/commit/b33a282))
+* Version 3.1.0 - moved to mysql2 and improved TCP service ([0d9c816](https://github.com/deforay/intelis-interfacing/commit/0d9c816))
+* Version 3.1.2 ([dd6f227](https://github.com/deforay/intelis-interfacing/commit/dd6f227))
+* Version 3.1.4 ([7de6da3](https://github.com/deforay/intelis-interfacing/commit/7de6da3))
+* WIP - Making the tool to handle multiple machines simultaneously ([225f26d](https://github.com/deforay/intelis-interfacing/commit/225f26d))
+* WIP - Making the tool to handle multiple machines simultaneously ([af1a3eb](https://github.com/deforay/intelis-interfacing/commit/af1a3eb))
+* WIP - Making the tool to handle multiple machines simultaneously ([eafa435](https://github.com/deforay/intelis-interfacing/commit/eafa435))
+* WIP - Upgraded Version ([bec18ab](https://github.com/deforay/intelis-interfacing/commit/bec18ab))
+
+## 1.1.0 (2019-08-21)
+
+* Added auto launch ([71d386e](https://github.com/deforay/intelis-interfacing/commit/71d386e))
+* Added case to handle responses with no R record ([8e07bf1](https://github.com/deforay/intelis-interfacing/commit/8e07bf1))
+* added code to add \r to hl7 message ([34cc5dc](https://github.com/deforay/intelis-interfacing/commit/34cc5dc))
+* Added electron-rebuild ([901f012](https://github.com/deforay/intelis-interfacing/commit/901f012))
+* Added footer ([db7da03](https://github.com/deforay/intelis-interfacing/commit/db7da03))
+* Added functionality to save Raw Data into db. Also added functionality to show last 20 orders on the ([0362783](https://github.com/deforay/intelis-interfacing/commit/0362783))
+* Added HL7 ACK ([96f4720](https://github.com/deforay/intelis-interfacing/commit/96f4720))
+* Added HL7 ACK - added date ([599d722](https://github.com/deforay/intelis-interfacing/commit/599d722))
+* Added HL7 ACK - added date ([70362e3](https://github.com/deforay/intelis-interfacing/commit/70362e3))
+* Added livelog ([16ce088](https://github.com/deforay/intelis-interfacing/commit/16ce088))
+* Added Livelog and few small fixes ([9acfe56](https://github.com/deforay/intelis-interfacing/commit/9acfe56))
+* Added logic to stop trying after connection fails a few times ([e439978](https://github.com/deforay/intelis-interfacing/commit/e439978))
+* Added machine connection status on Dashboard page ([da36c33](https://github.com/deforay/intelis-interfacing/commit/da36c33))
+* Added MySQL Connection checking functionality on Settings page ([d0d8b5c](https://github.com/deforay/intelis-interfacing/commit/d0d8b5c))
+* Added Roche Format in settings (hl7 or ASTM) ([2c0d5af](https://github.com/deforay/intelis-interfacing/commit/2c0d5af))
+* Added SerialPort to test RS232 ([84cfea1](https://github.com/deforay/intelis-interfacing/commit/84cfea1))
+* Added some console.log to check the flow of response from machine ([9efae3d](https://github.com/deforay/intelis-interfacing/commit/9efae3d))
+* Added Stop button while trying to connect ([fe4bfd0](https://github.com/deforay/intelis-interfacing/commit/fe4bfd0))
+* Added Stop button while trying to connect ([fe76b45](https://github.com/deforay/intelis-interfacing/commit/fe76b45))
+* Added TCP Server ([0272feb](https://github.com/deforay/intelis-interfacing/commit/0272feb))
+* Added timer to insert data after a certain delay ([d1f2645](https://github.com/deforay/intelis-interfacing/commit/d1f2645))
+* App can only run once at a time ([ee536d7](https://github.com/deforay/intelis-interfacing/commit/ee536d7))
+* ASTM code rewritten. Minor bugfixes ([93d2cea](https://github.com/deforay/intelis-interfacing/commit/93d2cea))
+* Changed DB cols ([f2f3295](https://github.com/deforay/intelis-interfacing/commit/f2f3295))
+* Checking HL7 message format ([6ec3929](https://github.com/deforay/intelis-interfacing/commit/6ec3929))
+* Cobas 6800/8800 - HL7 data parsed and saved into db ([f4a0c70](https://github.com/deforay/intelis-interfacing/commit/f4a0c70))
+* Disabled Autolauncher temporarily ([3d597a9](https://github.com/deforay/intelis-interfacing/commit/3d597a9))
+* Enabled AutoLaunch ([bf91374](https://github.com/deforay/intelis-interfacing/commit/bf91374))
+* Enabled webtools to appear always ([dabab7d](https://github.com/deforay/intelis-interfacing/commit/dabab7d))
+* Fixed closeConnection ([7ba8596](https://github.com/deforay/intelis-interfacing/commit/7ba8596))
+* Fixed closeConnection ([9483b90](https://github.com/deforay/intelis-interfacing/commit/9483b90))
+* Fixed fetch recent orders alert ([b24467a](https://github.com/deforay/intelis-interfacing/commit/b24467a))
+* Fixed fetch recent orders alert ([f792de6](https://github.com/deforay/intelis-interfacing/commit/f792de6))
+* Fixed query and process roche client data ([d0f1607](https://github.com/deforay/intelis-interfacing/commit/d0f1607))
+* Fixed raw data saving issue ([1ab63e0](https://github.com/deforay/intelis-interfacing/commit/1ab63e0))
+* Initial Commit ([195e689](https://github.com/deforay/intelis-interfacing/commit/195e689))
+* minor change in HL7 ACK format ([70c4ae4](https://github.com/deforay/intelis-interfacing/commit/70c4ae4))
+* Minor changes in closeConnection and reconnect functions ([afaa542](https://github.com/deforay/intelis-interfacing/commit/afaa542))
+* Minor changes in closeConnection and reconnect functions ([b0a2c40](https://github.com/deforay/intelis-interfacing/commit/b0a2c40))
+* Minor changes in closeConnection and reconnect functions ([1bcf3eb](https://github.com/deforay/intelis-interfacing/commit/1bcf3eb))
+* Minor issue fixed in Order parsing ([7e91aa6](https://github.com/deforay/intelis-interfacing/commit/7e91aa6))
+* Minor issue fixed in settings component ([fcd84cc](https://github.com/deforay/intelis-interfacing/commit/fcd84cc))
+* Minor issues fixed ([d323a6b](https://github.com/deforay/intelis-interfacing/commit/d323a6b))
+* Minor syntax error fixed on Dashboard ([d53778b](https://github.com/deforay/intelis-interfacing/commit/d53778b))
+* Modified Readme ([e8b465f](https://github.com/deforay/intelis-interfacing/commit/e8b465f))
+* Modified to handle Abbott responses too ([12f2554](https://github.com/deforay/intelis-interfacing/commit/12f2554))
+* README.md edited ([653c708](https://github.com/deforay/intelis-interfacing/commit/653c708))
+* Reconnect button disable/enable added ([f5ea164](https://github.com/deforay/intelis-interfacing/commit/f5ea164))
+* Removed serial port code for now ([69e3719](https://github.com/deforay/intelis-interfacing/commit/69e3719))
+* Removed server on error - testing ([345f021](https://github.com/deforay/intelis-interfacing/commit/345f021))
+* Removed the footer ([f37c08c](https://github.com/deforay/intelis-interfacing/commit/f37c08c))
+* Removed unnecessary files ([9896c0c](https://github.com/deforay/intelis-interfacing/commit/9896c0c))
+* Trying Server Socket write to stream ([e70c83c](https://github.com/deforay/intelis-interfacing/commit/e70c83c))
+* UI changes. Some connection related changes for Roche ([ac7aece](https://github.com/deforay/intelis-interfacing/commit/ac7aece))
+* Updated code to insert the result into db ([e5776ef](https://github.com/deforay/intelis-interfacing/commit/e5776ef))
+* Updated package.json ([4a10b9f](https://github.com/deforay/intelis-interfacing/commit/4a10b9f))
+* Version 0.2.0 ([9809d4a](https://github.com/deforay/intelis-interfacing/commit/9809d4a))
+* Version 0.5 ([50374a7](https://github.com/deforay/intelis-interfacing/commit/50374a7))
+* Version 1.1.0 ([e74ec91](https://github.com/deforay/intelis-interfacing/commit/e74ec91))

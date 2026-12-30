@@ -348,7 +348,7 @@ export class TcpConnectionService implements OnDestroy {
       if (!isError || isNewOutage) {
         this.utilitiesService.logger(
           'info',
-          `The tool tries to open port ${connectionParams.port} on this computer again in ${delay / 1000} seconds`,
+          `The tool tries to open port ${connectionParams.port} on this computer again in ${delay === 1000 ? '1 second' : `${delay / 1000} seconds`}`,
           instrumentConnectionData.instrumentId
         );
       }
@@ -372,7 +372,7 @@ export class TcpConnectionService implements OnDestroy {
       if (!isError || isNewOutage) {
         this.utilitiesService.logger(
           'info',
-          `The tool tries to connect to ${connectionParams.host}:${connectionParams.port} again in ${delay / 1000} seconds`,
+          `The tool tries to connect to ${connectionParams.host}:${connectionParams.port} again in ${delay === 1000 ? '1 second' : `${delay / 1000} seconds`}`,
           instrumentConnectionData.instrumentId
         );
       }
