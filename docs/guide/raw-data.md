@@ -1,170 +1,114 @@
 # Raw data and recovery
 
-Every transmission an analyzer sends is stored exactly as it arrived, before
-the tool tries to understand it. The **Raw Data** page shows them: which
-instrument, when, and the transmission itself.
+The tool saves everything that an instrument sends, exactly as it arrives. This is
+the raw data. If the tool reads a result in the wrong way, the instrument does not
+have to send it again. You can update the tool and read the raw data again.
 
-The tool stores each transmission once, with an identifier and a SHA-256
-fingerprint of its content. Every result read from a transmission carries its
-identifier. The result keeps only its own records, not a copy of the whole
-transmission.
+The **Raw Data** page shows each transmission: the instrument, the time and the data.
 
-To see where a result came from, press **Show original data**, the file icon
-at the end of its row on the [Results](results.md) page. The window shows the
-result's records and the whole transmission. It also shows whether the transmission still matches its fingerprint.
+To see where one result comes from, open the [Results](results.md) page. Press the
+file icon at the end of the row, **Show original data**. The window shows the data of
+this result and the whole transmission. It also tells you if the saved transmission
+is still the same as when it arrived.
 
-That record exists for one reason. If the tool ever read a transmission wrongly,
-the analyzer does not have to send it again. The result can be worked out from
-what was stored, once the reading is fixed.
+## When to use the raw data
 
-## When you would use it
-
-- **A version of the tool stored results wrongly, and a newer one fixes it.**
-  This is the usual case, and the one below.
-- **A result did not appear at all** although the console log shows the
-  transmission arriving.
-- **Someone needs to see exactly what the analyzer said.** The raw record is
-  the evidence, not the row in the results table.
+- An older version of the tool saved results in the wrong way, and a newer version
+  corrects this.
+- The console log shows that data arrived, but you do not find the result.
+- Somebody needs to see exactly what the instrument sent.
 
 ## Reprocessing
 
-1. Upgrade first. Reprocessing reads transmissions with the version you are
-   running now, so on an old version it reproduces the same wrong reading.
+Reprocessing means that the tool reads saved raw data again.
+
+!!! warning "Read this first"
+
+    Reprocessing does not correct an old result. It works like this:
+
+    - If the new result is the same as the saved result, nothing happens.
+    - If the new result is different, the tool saves it as a **new** result and sends
+      it to the LIS. The old result stays. The Results page then shows both results
+      with the same sample ID.
+
+    The LIS can already have the old result. Before you reprocess, agree with your
+    LIS administrator what to do with the new results.
+
+1. Update the tool first. An old version reads the data in the same wrong way again.
 2. Open **Raw Data** in the menu.
-3. Fill in the filter fields you need:
-    - **Instrument**: one instrument, or all of them.
-    - **Received from** and **Received to**: the first and last day. Both days
-      are included. The days are compared with the received time the list
-      shows.
-    - **Contains**: text in the transmission, such as a sample ID.
-4. Press **Apply**. The count under the filter covers every matching
-   transmission, on all pages.
-5. Choose what to reprocess:
-    - To reprocess some transmissions, tick them and press **Reprocess Selected**.
-    - To reprocess every matching transmission, press **Reprocess All
-      Matching**. It works through them oldest first.
-    - To reprocess one transmission, press **Reprocess** on its row.
-6. Watch the progress card. It counts transmissions done, new results, results
-   already stored, transmissions with no results in them, and transmissions not
-   fully read. A transmission with no results in it, such as an analyzer asking
-   the LIS for a sample's orders, is expected. A transmission not fully read
-   needs a look.
-7. To end a run early, press **Stop**. The run stops after the current
-   transmission. Results it already stored stay stored.
+3. Choose which data you want to see:
+    - **Instrument**: one instrument, or all instruments.
+    - **Received from** and **Received to**: the first and the last day. Both days are
+      included.
+    - **Contains**: text in the data, for example a sample ID.
+4. Press **Apply**. The number below shows how many transmissions fit, on all pages.
+5. Start with one transmission. Press **Reprocess** in its row. Compare the new result
+   with the printout of the instrument.
+6. If the result is correct, reprocess the others:
+    - To reprocess some transmissions, select them and press **Reprocess Selected**.
+    - To reprocess all transmissions that fit, press **Reprocess All Matching**. The
+      tool starts with the oldest.
 
-A run does not include transmissions that arrive after it starts.
+A box shows the progress. It counts new results, results that are already saved,
+transmissions without results, and transmissions that the tool could not read
+completely.
 
-!!! warning "Reprocessing stores changed results as new results. It does not correct stored ones."
+- A transmission without results is normal. For example, some instruments ask the LIS
+  which tests to do.
+- If the tool could not read a transmission completely, look at its data.
 
-    Reprocessing reads each transmission again with the current version and
-    settings. If a result is already stored exactly as read, reprocessing
-    does not store it or send it to the LIS again. Exactly means the same
-    sample, test, value, unit, notes, operator and times. Reprocessing a range
-    that is already right changes nothing.
+To end early, press **Stop**. The tool finishes the current transmission first. It
+keeps the results that it already saved.
 
-    If a result reads differently, reprocessing stores it as a **new** result
-    and queues it for the LIS. The earlier result stays where it is. The
-    results table then shows both under the same sample ID. If the sample
-    already had a result for the same test, the new result has
-    `repeated = 1`.
-
-    A new result for a sample the LIS already accepted may not be wanted.
-    Before you reprocess a run of any size, agree with whoever runs the LIS
-    what happens to results the LIS already accepted. For a handful of
-    samples, this is a conversation. For several hundred, it is a plan.
+New transmissions that arrive after you start are not included.
 
 ## Recovering from the framing defect in versions before 4.2.0
 
-Analyzers that split records across frames were read incorrectly by versions
-before 4.2.0. The Cepheid GeneXpert in particular fills 240-byte frames and
-cuts records wherever that falls. Depending on where the cut landed, a result was stored either **empty** or **truncated**, sometimes with
-stray characters where the unit should be, such as `co␗E4` instead of
-`copies/mL`.
+Some instruments send one result in more than one part. The Cepheid GeneXpert is one
+of them. Versions before 4.2.0 did not put these parts together correctly.
 
-One laboratory had 97 of 136 results stored empty this way, and synced to their
-LIS as empty, without anything appearing to go wrong.
+You possibly have this problem if saved results are empty, end with strange
+characters, or have a unit such as `co` or `cop` in place of `copies/mL`. Often, many
+results of the same day are wrong.
 
-Nothing was lost. The transmissions were stored intact, and every one of those
-136 results can be read correctly by the current version. To recover:
+The raw data is complete. To get the correct results:
 
-1. **Upgrade to 4.2.0 or later.**
-2. **Check a single transmission first.** Reprocess one, and compare the new
-   result against the analyzer's own printout for that sample. It should match
-   exactly, including how the number is written.
-3. **Agree the plan with your LIS.** See the warning above. The affected
-   samples already went across as blank or truncated, and correcting them is
-   the LIS's business as much as this tool's.
-4. **Then reprocess the rest** in batches. Filter to one day or one
-   instrument, press **Reprocess All Matching**, and check the results before
-   the next batch.
-
-!!! tip "How to tell whether you are affected"
-
-    Look in the results table for results that are blank, or that end in
-    stray characters, or units that read like `co` or `cop` rather than
-    `copies/mL`. Sort by sample ID: an affected run tends to show a stretch of
-    them together, because the analyzer was behaving consistently.
+1. Update the tool to the newest version.
+2. Reprocess one transmission. Compare the new result with the printout of the
+   instrument. It must be exactly the same.
+3. Agree with your LIS administrator what to do. The LIS already has the wrong or
+   empty results.
+4. Reprocess the others in small groups, for example one day or one instrument. Check
+   the results before you start the next group.
 
 ## Reclaiming database space
 
-Versions before 4.8.0 stored a copy of the whole transmission on every result
-read from it. An analyzer that sends a batch in one message multiplies that
-copy. A cobas 4800 run of 94 samples stored 94 copies of a 56 KB message. One
-laboratory's database grew to 3.8 GB this way, and copies made up 3.35 GB of
-it.
+Versions before 4.8.0 saved the same data more than one time. This made the database
+large. Newer versions do not do this.
 
-The tool compacts these copies by itself. About two minutes after it starts,
-it links each older result to its stored transmission and keeps only the
-result's own records. It does this once for this computer's database, and once
-for the MySQL database when one is configured and answers. It runs in the
-background while results keep arriving. **Settings → Troubleshooting →
-Storage** shows its progress, and the application log records what it did.
-If the tool closes first, it starts again at the next start.
+The tool removes the extra copies of older versions by itself. It starts about two
+minutes after the tool opens, and it does this one time for each database. Results
+still arrive during this time. The disk has more free space after the next start of
+the tool.
 
-The automatic run changes only results that are settled:
+The automatic run leaves out some results: results that are less than one week old,
+and results that wait for the LIS or for result forwarding.
 
-- already sent to the LIS, or refused by it
-- already delivered by result forwarding, when forwarding has been set up
-- stored more than a week ago
+To remove all extra copies now:
 
-It leaves other results whole, and does not come back to them. Compact Storage
-covers them.
-
-When the automatic run frees space in this computer's database, the tool gives
-it back to the disk at its next start, before it opens its window and so before
-any instrument can connect. A small window with a moving bar shows while it
-runs. This takes seconds on a compacted database. The
-MySQL database is not rewritten automatically, because other installations or
-the LIS can be using it at the same time.
-
-To compact everything at once, and give the space back to the disk now:
-
-1. Take a backup. See [backup and restore](backup-restore.md).
+1. Make a copy of your settings. See [Backup and restore](backup-restore.md).
 2. Open **Settings → Troubleshooting**.
-3. In the **Storage** card, press **Show Storage Use** to see the current
-   sizes.
-4. Press **Compact Storage**, read the confirmation, then press
-   **Compact Storage** again. Results keep arriving while it runs.
-5. When it asks, press **Restart Now** or **At Next Start**. Restarting
-   interrupts every current instrument connection, so wait until no analyzer
-   is sending. With auto-connect on, the instruments reconnect when the tool
-   opens again.
+3. Under **Storage**, press **Show Storage Use** to see the size of the database.
+4. Press **Compact Storage**. Read the message, and press **Compact Storage** again.
+5. When the tool asks, press **Restart Now** or **At Next Start**. A restart
+   disconnects all instruments for a short time. Wait until no instrument sends data.
 
-Compact Storage makes these changes:
+What you need to know:
 
-- It links each older result to the stored transmission it came from.
-- It replaces the result's copy with the result's own records. It does this
-  only when every record of the copy is in the stored transmission.
-- It leaves the copy whole in three cases: the transmission is not stored,
-  the result has no sample ID, or the result does not match a single run in
-  the transmission.
-- It never changes or removes a stored transmission, and sends no result to
-  the LIS again.
-- It covers this computer's database and, when one is configured, the MySQL
-  database. It rebuilds the MySQL `orders` table at the end.
-- It rewrites this computer's database at the next start, before any
-  instrument can connect. The rewrite needs free disk space about the size of
-  the compacted database.
+- The tool does not change or delete raw data.
+- It does not send results to the LIS again.
+- It removes a copy only if the same data is in the raw data.
+- If you use MySQL, it also works on the MySQL database.
+- The disk needs enough free space for a second, smaller copy of the database.
 
-On that laboratory's database, Compact Storage linked 62,332 of 63,003 results
-in a few minutes. The database shrank from 3.4 GB to 113 MB.
+Programmers find the details in [Storage](../technical/storage.md).
