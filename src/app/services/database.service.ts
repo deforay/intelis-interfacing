@@ -80,6 +80,9 @@ export interface ApplicationLogCleanupResult {
   mysqlAvailable: boolean;
 }
 
+/** What the LIS did with a result, or '' for every result. */
+export type SyncFilter = '' | 'synced' | 'waiting' | 'notSynced';
+
 export interface ResultActivity {
   groups: { name: string; date: string; test: string; status: 'synced' | 'waiting' | 'notSynced'; count: number }[];
   /** Per instrument: runs that failed, so there is no result to use. */
@@ -95,6 +98,8 @@ export interface ResultCounts {
   notSynced: number;
   lastReceived: string | null;
   lastSynced: string | null;
+  /** The row of the newest result. A higher one arrived later, also after a time zone change. */
+  newestId: number;
 }
 
 @Injectable({
@@ -2019,7 +2024,7 @@ export class DatabaseService {
   }
 
   /** The newest 1,000 results, of one instrument when it is given. */
-  fetchRecentResults(searchParam: string = '', instrument: string = ''): Observable<any[]> {
+  fetchRecentResults(searchParam: string = '', instrument: string = '', sync: SyncFilter = ''): Observable<any[]> {
     const subject = new Subject<any[]>();
     const trimmedSearchParam = (searchParam || '').trim();
 
@@ -2034,6 +2039,9 @@ export class DatabaseService {
       conditions.push('machine_used = ?');
       queryParams.push(instrument);
     }
+
+    if (sync === 'waiting') conditions.push('COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)');
+    else if (sync) conditions.push(`CAST(lims_sync_status AS INTEGER) = ${sync === 'synced' ? 1 : 2}`);
 
     if (trimmedSearchParam !== '') {
       const searchTerm = `%${trimmedSearchParam}%`;
@@ -2100,7 +2108,8 @@ export class DatabaseService {
       waiting: Number(row.received) - Number(row.synced) - Number(row.notSynced),
       notSynced: Number(row.notSynced),
       lastReceived: row.lastReceived ?? null,
-      lastSynced: row.lastSynced ?? null
+      lastSynced: row.lastSynced ?? null,
+      newestId: Number(row.newest_id)
     }));
   }
 
