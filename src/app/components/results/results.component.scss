@@ -33,7 +33,7 @@
 }
 
 .results-table {
-  min-width: 1080px;
+  min-width: 1150px;
   background: var(--surface);
 
   .mat-mdc-header-row { min-height: 2.5rem; background: #fafbfc; }
@@ -113,8 +113,8 @@
   }
 
   .mat-column-lims_sync_status {
-    flex: 0 0 125px;
-    max-width: 125px;
+    flex: 0 0 145px;
+    max-width: 145px;
     white-space: nowrap;
   }
 

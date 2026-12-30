@@ -197,7 +197,8 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
       const notMarked = outcomes.length - marked;
       const results = `${marked} ${marked === 1 ? 'result' : 'results'} will sync to the LIS again.`;
       this.selection.clear();
-      this.reload.next();
+      // The mark is in MySQL. This reads it back, and the list then shows Not yet.
+      this.refresh();
       this.snackBar.open(
         notMarked === 0 ? results : `${results} ${notMarked} could not be marked. Select them and press Re-sync Selected again.`,
         undefined,
