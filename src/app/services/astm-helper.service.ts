@@ -14,6 +14,8 @@ export interface ASTMProcessingResult {
   unreadableOrders?: number;
   /** Messages in the transmission that were HL7, not ASTM, and were not read. */
   hl7Messages?: number;
+  /** True at the end of a session whose messages held no result. */
+  sessionWithoutResults?: boolean;
 }
 
 export interface ASTMExtraction {
@@ -77,6 +79,8 @@ export class ASTMHelperService {
   private readonly NAK_BUFFER = Buffer.from('\x15', 'binary');
   // E1381 frame numbers run 1..7 then 0, and restart at 1 for each message.
   private static readonly FRAME_NUMBER_MODULUS = 8;
+  // What can arrive late of a frame: its ETX, a checksum and line ends
+  private static readonly FRAME_END = /^\x03?[0-9A-Fa-f]{0,2}[\r\n]*$/;
 
   // Track sequence numbers for different instruments
   private readonly astmSequenceNumbers: Map<string, number> = new Map();
@@ -88,6 +92,12 @@ export class ASTMHelperService {
   // Frame number of the last frame accepted from each instrument, so a frame
   // the instrument sends again is recognised as the same one
   private readonly lastAcceptedFrameNumbers: Map<string, string> = new Map();
+  // The end of a message that could not be saved. The instrument was asked to
+  // send it again. If it closes the session instead, this is saved then.
+  private readonly refusedEnds: Map<string, string> = new Map();
+  // Instruments whose open session already gave a complete, saved message, and
+  // whether any of its messages held something to report on
+  private readonly savedInSession: Map<string, boolean> = new Map();
 
   constructor(private readonly utilitiesService: UtilitiesService) { }
 
@@ -285,11 +295,24 @@ export class ASTMHelperService {
    * @param trailer The CR/LF bytes
    */
   appendFrameTrailer(instrumentId: string, trailer: string): void {
+    if (this.keepWithRefused(instrumentId, trailer)) {
+      return;
+    }
     const buffered = this.astmBuffers.get(instrumentId);
     if (!instrumentId || !buffered) {
       return;
     }
     this.astmBuffers.set(instrumentId, buffered + trailer);
+  }
+
+  /** Keeps the late end of a refused frame with that frame. False when there is none. */
+  private keepWithRefused(instrumentId: string, text: string): boolean {
+    const refused = this.refusedEnds.get(instrumentId);
+    if (!refused || !ASTMHelperService.FRAME_END.test(text)) {
+      return false;
+    }
+    this.refusedEnds.set(instrumentId, refused + text);
+    return true;
   }
 
   /**
@@ -421,14 +444,77 @@ export class ASTMHelperService {
   }
 
   clearInstrumentBuffer(instrumentId: string): void {
-    this.astmBuffers.delete(instrumentId);
     this.astmFrameBuffers.delete(instrumentId);
+    this.closeSession(instrumentId);
+  }
+
+  /** Forgets the bytes of a frame that has not finished arriving. */
+  dropPartialFrame(instrumentId: string): void {
+    this.astmFrameBuffers.delete(instrumentId);
+  }
+
+  /** Forgets the session that ended. Bytes of a next frame are kept. */
+  closeSession(instrumentId: string): void {
+    this.astmBuffers.delete(instrumentId);
+    this.refusedEnds.delete(instrumentId);
+    this.savedInSession.delete(instrumentId);
     this.lastAcceptedFrameNumbers.delete(instrumentId);
+    if (this.astmFrameBuffers.has(instrumentId)) {
+      return;
+    }
     const expiryTimer = this.astmBufferExpiryTimers.get(instrumentId);
     if (expiryTimer) {
       clearTimeout(expiryTimer);
       this.astmBufferExpiryTimers.delete(instrumentId);
     }
+  }
+
+  /**
+   * The message received so far, read, when its terminator record (L) has
+   * arrived. Null while more of it is to come. A message without a header is
+   * left for EOT, as is one that never sends its terminator.
+   *
+   * WHY: an instrument forgets a message once its last frame is acknowledged,
+   * which is before EOT. The message has to be saved before that answer.
+   */
+  completeMessage(instrumentConnectionData: any, protocolType: string): ASTMProcessingResult | null {
+    const payload = this.astmBuffers.get(instrumentConnectionData?.instrumentId) ?? '';
+    // ETB says that the record goes on in the next frame
+    if (!/[\x03\r\n][0-9A-Fa-f]{0,2}[\r\n]*$/.test(payload.slice(-8)) || /\x17[0-9A-Fa-f]{0,2}[\r\n]*$/.test(payload.slice(-8))) {
+      return null;
+    }
+    // The terminator is short, so the end of a long message is enough to look
+    // at. An analyzer can send checksums also when it is set to none here.
+    const end = payload.slice(-1024).replace(/\x03[0-9A-Fa-f]{2}(?=[\r\n\x02]|$)/g, '\x03');
+    const records = this.utilitiesService.removeControlCharacters(end, false)
+      .split(this.START).join('<CR>').split('<CR>').filter(Boolean);
+    // A header cut by the network has no start marker
+    if (records.length < 2 || !/^\d*L(\||$)/.test(records.at(-1))
+      || !(payload.includes(this.START) || /(^|[\x02\r\n])\d?H\|/.test(payload))) {
+      return null;
+    }
+    return this.readTransmission(payload, protocolType, instrumentConnectionData.instrumentId);
+  }
+
+  /** The message is saved. What follows in the session is a new one. */
+  messageSaved(instrumentId: string, message: ASTMProcessingResult): void {
+    this.astmBuffers.delete(instrumentId);
+    const held = message.sampleResults?.length > 0 || message.unreadableOrders > 0 || message.hl7Messages > 0;
+    this.savedInSession.set(instrumentId, held || this.savedInSession.get(instrumentId) === true);
+  }
+
+  /**
+   * The message is not saved. Its last frame is taken back, for the instrument
+   * to send again. A message without frames is taken back whole.
+   */
+  messageRefused(instrumentId: string): void {
+    const payload = this.astmBuffers.get(instrumentId) ?? '';
+    const frameStart = Math.max(0, payload.lastIndexOf(this.STX));
+    const before = payload.slice(0, frameStart);
+    const kept = before.endsWith(this.START) ? before.slice(0, -this.START.length) : before;
+    this.astmBuffers.set(instrumentId, kept);
+    this.refusedEnds.set(instrumentId, payload.slice(kept.length));
+    this.lastAcceptedFrameNumbers.delete(instrumentId);
   }
 
   /**
@@ -453,62 +539,25 @@ export class ASTMHelperService {
 
     // When EOT is received, process the accumulated payload and reset the buffer
     if (processedInfo.isEOT) {
-      const accumulatedPayload = this.astmBuffers.get(instrumentId) ?? '';
-      this.clearInstrumentBuffer(instrumentId);
+      const accumulatedPayload = (this.astmBuffers.get(instrumentId) ?? '') + (this.refusedEnds.get(instrumentId) ?? '');
+      const heldResults = this.savedInSession.get(instrumentId);
+      this.closeSession(instrumentId);
+
+      // After a saved message, line ends or its terminator sent once more are not another one
+      if (heldResults !== undefined && this.isRepeatedTerminator(accumulatedPayload)) {
+        return { completed: true, rawData: '', sessionWithoutResults: !heldResults };
+      }
 
       if (!accumulatedPayload) {
         this.utilitiesService.logger('warn', 'EOT received without accumulated ASTM payload', instrumentId);
         return { completed: true, rawData: '' };
       }
 
-      this.utilitiesService.logger('info', 'Processing completed ASTM transmission', instrumentId);
+      return this.readTransmission(accumulatedPayload, protocolType, instrumentId);
+    }
 
-      const withChecksum = protocolType !== 'astm-nonchecksum';
-      let astmData = this.utilitiesService.removeControlCharacters(accumulatedPayload, withChecksum);
-      if (this.isHL7Transmission(astmData)) {
-        return { completed: true, rawData: accumulatedPayload, sampleResults: [], unreadableOrders: 0, hl7Messages: 1 };
-      }
-      const fullDataArray = astmData.split(this.START);
-
-      const sampleResults: any[] = [];
-      let unreadableOrders = 0;
-      let hl7Messages = 0;
-
-      for (const partData of fullDataArray) {
-        if (!partData) {
-          continue;
-        }
-
-        const astmArray = partData.split(/<CR>/);
-
-        if (!Array.isArray(astmArray) || astmArray.length === 0) {
-          continue;
-        }
-
-        if (Object.keys(this.getASTMDataBlock(astmArray)).length === 0) {
-          this.utilitiesService.logger('info', 'No ASTM data extracted from chunk', instrumentId);
-          continue;
-        }
-
-        const extraction = this.extractASTMResults(astmArray, partData);
-        if (extraction.isHL7) {
-          hl7Messages++;
-          continue;
-        }
-        sampleResults.push(...extraction.results);
-        unreadableOrders += extraction.unreadableOrders;
-        if (extraction.results.length === 0) {
-          this.utilitiesService.logger('warn', 'Failed to extract sample result from ASTM chunk', instrumentId);
-        }
-      }
-
-      return {
-        completed: true,
-        rawData: accumulatedPayload,
-        sampleResults,
-        unreadableOrders,
-        hl7Messages
-      };
+    if (this.keepWithRefused(instrumentId, astmText)) {
+      return { completed: false };
     }
 
     // For normal payload frames, append the data (header frames are pre-processed).
@@ -516,6 +565,12 @@ export class ASTMHelperService {
     // cannot start a message however its text begins: a GeneXpert cut inside
     // "LOW-INH|" leaves a frame starting "H|", and marking it as a new
     // message split the record in two.
+    const refused = this.refusedEnds.get(instrumentId);
+    if (refused && !refused.replaceAll(this.START, '').startsWith(astmText.trimEnd())) {
+      // Not the refused frame again: the instrument went on, so what it sent
+      // before is all there is of that message.
+      this.astmBuffers.set(instrumentId, (this.astmBuffers.get(instrumentId) ?? '') + refused);
+    }
     const bufferedPayload = this.astmBuffers.get(instrumentId) ?? '';
     const continuesFrame = /\x17[0-9A-Fa-f]{0,2}[\r\n]*$/.test(bufferedPayload);
     const payloadToAppend = processedInfo.isHeader && !continuesFrame ? processedInfo.text : astmText;
@@ -533,10 +588,72 @@ export class ASTMHelperService {
       return { completed: false, discarded: true };
     }
 
+    this.refusedEnds.delete(instrumentId);
     this.astmBuffers.set(instrumentId, updatedPayload);
     this.scheduleBufferExpiry(instrumentConnectionData);
 
     return { completed: false };
+  }
+
+  /** True for a terminator record alone, or no record at all. Anything else is kept. */
+  private isRepeatedTerminator(payload: string): boolean {
+    if (ASTMHelperService.FRAME_END.test(payload)) {
+      return true;
+    }
+    const records = this.utilitiesService.removeControlCharacters(payload, true).split(this.START).join('<CR>').split('<CR>').filter(Boolean);
+    return records.length === 0 || (records.length === 1 && /^\d*L(\||$)/.test(records[0]));
+  }
+
+  /** Reads the results in a received transmission. */
+  private readTransmission(payload: string, protocolType: string, instrumentId: string): ASTMProcessingResult {
+    this.utilitiesService.logger('info', 'Processing completed ASTM transmission', instrumentId);
+
+    const withChecksum = protocolType !== 'astm-nonchecksum';
+    const astmData = this.utilitiesService.removeControlCharacters(payload, withChecksum);
+    if (this.isHL7Transmission(astmData)) {
+      return { completed: true, rawData: payload, sampleResults: [], unreadableOrders: 0, hl7Messages: 1 };
+    }
+    const fullDataArray = astmData.split(this.START);
+
+    const sampleResults: any[] = [];
+    let unreadableOrders = 0;
+    let hl7Messages = 0;
+
+    for (const partData of fullDataArray) {
+      if (!partData) {
+        continue;
+      }
+
+      const astmArray = partData.split(/<CR>/);
+
+      if (!Array.isArray(astmArray) || astmArray.length === 0) {
+        continue;
+      }
+
+      if (Object.keys(this.getASTMDataBlock(astmArray)).length === 0) {
+        this.utilitiesService.logger('info', 'No ASTM data extracted from chunk', instrumentId);
+        continue;
+      }
+
+      const extraction = this.extractASTMResults(astmArray, partData);
+      if (extraction.isHL7) {
+        hl7Messages++;
+        continue;
+      }
+      sampleResults.push(...extraction.results);
+      unreadableOrders += extraction.unreadableOrders;
+      if (extraction.results.length === 0) {
+        this.utilitiesService.logger('warn', 'Failed to extract sample result from ASTM chunk', instrumentId);
+      }
+    }
+
+    return {
+      completed: true,
+      rawData: payload,
+      sampleResults,
+      unreadableOrders,
+      hl7Messages
+    };
   }
 
   private scheduleBufferExpiry(instrumentConnectionData: any): void {
@@ -547,14 +664,14 @@ export class ASTMHelperService {
     }
 
     const expiryTimer = setTimeout(() => {
-      const bufferedData = (this.astmBuffers.get(instrumentId) ?? '') + (this.astmFrameBuffers.get(instrumentId) ?? '');
+      const bufferedData = (this.astmBuffers.get(instrumentId) ?? '') + (this.refusedEnds.get(instrumentId) ?? '') + (this.astmFrameBuffers.get(instrumentId) ?? '');
       this.astmBufferExpiryTimers.delete(instrumentId);
       if (!bufferedData) {
         return;
       }
 
-      this.astmBuffers.delete(instrumentId);
       this.astmFrameBuffers.delete(instrumentId);
+      this.closeSession(instrumentId);
       instrumentConnectionData.transmissionStatusSubject?.next(false);
       this.utilitiesService.logger(
         'warn',

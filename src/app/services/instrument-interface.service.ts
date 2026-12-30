@@ -5,7 +5,7 @@ import { RawMachineData } from '../interfaces/raw-machine-data.interface';
 import { UtilitiesService } from './utilities.service';
 import { TcpConnectionService } from './tcp-connection.service';
 import { HL7HelperService } from './hl7-helper.service';
-import { ASTMHelperService } from './astm-helper.service';
+import { ASTMFrameToken, ASTMHelperService, ASTMProcessingResult } from './astm-helper.service';
 import { ElectronStoreService } from './electron-store.service';
 import { applyResultRules, effectiveResultRules, ResultRule } from '../../../shared/result-rules';
 import { BehaviorSubject, Observable, Subject, Subscription } from 'rxjs';
@@ -66,6 +66,8 @@ export class InstrumentInterfaceService {
   // and the work to take the block as it stands
   private readonly lastHL7Answer = new WeakMap<object, Promise<void>>();
   private readonly hl7PendingTerminator = new Map<string, { timer: ReturnType<typeof setTimeout>; flush: () => void }>();
+  // Received ASTM data that waits while a message before it is being saved
+  private readonly astmWork = new Map<string, (() => void | Promise<void>)[]>();
   /** Raw copies and results being written now. See hasUnsavedData(). */
   private savesInProgress = 0;
   private readonly connectedInstruments = new Map<string, BehaviorSubject<boolean>>();
@@ -154,7 +156,13 @@ export class InstrumentInterfaceService {
     // loses it, so it is taken before the state it sits in is cleared.
     this.flushPendingTerminator(instrumentId);
     this.clearHL7Buffer(instrumentId);
-    this.astmHelper.clearInstrumentBuffer(instrumentId);
+    if (this.astmWork.has(instrumentId)) {
+      // Complete messages that wait behind a save are saved first
+      this.astmHelper.dropPartialFrame(instrumentId);
+      this.inASTMOrder(instrumentId, () => this.astmHelper.closeSession(instrumentId));
+    } else {
+      this.astmHelper.clearInstrumentBuffer(instrumentId);
+    }
   }
 
   // Method used to get connection status for an instrument
@@ -230,24 +238,32 @@ export class InstrumentInterfaceService {
   }
 
   /**
-   * Saves the results of a message all together or not at all. A message that
-   * is not accepted leaves nothing behind, so sending it again stores each
-   * result once.
+   * Saves the results of a message. A message that is not accepted leaves
+   * nothing behind, so sending it again stores each result once.
    */
-  private saveHL7Results(results: any[], instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean[]> {
+  private async saveHL7Results(results: any[], instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean[]> {
     // Reprocessing compares each result with the stored ones
     if (options.skipIdentical || results.length === 0) {
       return this.saveResults(results, instrumentConnectionData, options);
     }
+    const error = await this.saveTogether(results, instrumentConnectionData, options);
+    if (error) {
+      results.forEach(result => this.reportNotSaved(error, result, instrumentConnectionData));
+    }
+    return results.map(() => !error);
+  }
+
+  /**
+   * Saves results all together or not at all.
+   * @returns the error when they are not saved, or null
+   */
+  private saveTogether(results: any[], instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<any> {
     const records = results.map(result => this.resultRecord(result, instrumentConnectionData, options));
-    return this.trackSave(new Promise<boolean[]>(resolve => {
+    return this.trackSave(new Promise<any>(resolve => {
       this.dbService.recordTestResultsTogether(records, () => {
         records.forEach((record, index) => this.reportSaved(record, results[index], instrumentConnectionData, options));
-        resolve(results.map(() => true));
-      }, (error: any) => {
-        results.forEach(result => this.reportNotSaved(error, result, instrumentConnectionData));
-        resolve(results.map(() => false));
-      });
+        resolve(null);
+      }, (error: any) => resolve(error ?? new Error('Unknown database error')));
     }));
   }
 
@@ -454,6 +470,10 @@ export class InstrumentInterfaceService {
     return Promise.all(sampleResults.map(sampleResult => this.saveResult(sampleResult, instrumentConnectionData, options)));
   }
 
+  /**
+   * @param instrumentConnectionData a copy, so that data is answered through
+   * the connection it came from, also after the instrument connects again
+   */
   private receiveASTM(astmProtocolType: string, instrumentConnectionData: InstrumentConnectionStack, data: Buffer) {
     instrumentConnectionData.transmissionStatusSubject.next(true);
     const astmText = this.utilitiesService.hex2ascii(data.toString('hex'));
@@ -473,10 +493,10 @@ export class InstrumentInterfaceService {
           // ENQ opens a session: acknowledge it, as in checksum mode, but it
           // is not part of the transmission. Buffering it made an empty
           // session look like one that carried data.
-          this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+          this.inASTMOrder(instrumentConnectionData.instrumentId, () => this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK'));
           continue;
         }
-        this.handleASTMChunk(astmProtocolType, instrumentConnectionData, piece);
+        this.inASTMOrder(instrumentConnectionData.instrumentId, () => this.handleASTMChunk(astmProtocolType, instrumentConnectionData, piece));
       }
       return;
     }
@@ -485,41 +505,78 @@ export class InstrumentInterfaceService {
     // match is NAKed so the instrument retransmits it (E1381 section 6.3).
     const tokens = this.astmHelper.assembleASTMFrames(instrumentConnectionData, astmText);
     for (const token of tokens) {
-      if (token.kind === 'control' && (token.text === '\x05' || token.text === '\x06')) {
-        // ENQ opens a session and ACK answers our own frames: acknowledge,
-        // but neither belongs in the stored transmission.
-        if (token.text === '\x05') {
-          this.astmHelper.resetInboundFrameSequence(instrumentConnectionData.instrumentId);
-        }
-        this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
-        continue;
-      }
-      if (token.kind === 'trailer') {
-        // Framing bytes that arrived after their frame: kept with the stored
-        // transmission, not acknowledged and not parsed.
-        this.astmHelper.appendFrameTrailer(instrumentConnectionData.instrumentId, token.text);
-        continue;
-      }
-      if (token.kind === 'frame' && !token.valid) {
-        this.astmHelper.sendNAK(
-          instrumentConnectionData,
-          `ASTM checksum mismatch (expected ${token.expected}, received ${token.received}). Sending NAK`
-        );
-        this.recordProcessingFailure('checksum_mismatch', instrumentConnectionData);
-        continue;
-      }
-      // A frame the instrument sends again because our ACK did not reach it
-      // is answered, but must not be added to the transmission twice.
-      if (token.kind === 'frame' && this.astmHelper.isRepeatedFrame(instrumentConnectionData.instrumentId, token.text)) {
-        this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
-        this.utilitiesService.logger('warn', 'Ignored a repeated ASTM frame', instrumentConnectionData.instrumentId);
-        continue;
-      }
-      this.handleASTMChunk(astmProtocolType, instrumentConnectionData, token.text);
+      this.inASTMOrder(instrumentConnectionData.instrumentId, () => this.handleASTMToken(astmProtocolType, instrumentConnectionData, token));
     }
   }
 
-  private handleASTMChunk(astmProtocolType: string, instrumentConnectionData: InstrumentConnectionStack, astmText: string) {
+  /**
+   * Does the work for received data in the order it arrived. While a message
+   * is being saved, what follows it waits, and so do the answers.
+   */
+  private inASTMOrder(instrumentId: string, work: () => void | Promise<void>): void {
+    const waiting = this.astmWork.get(instrumentId);
+    if (waiting) {
+      waiting.push(work);
+      return;
+    }
+    const queue = [work];
+    this.astmWork.set(instrumentId, queue);
+    const next = (): void => {
+      while (queue.length > 0) {
+        try {
+          const saving = queue.shift()();
+          if (saving) {
+            saving.catch(error => this.reportASTMError(error, instrumentId)).then(next);
+            return;
+          }
+        } catch (error) {
+          this.reportASTMError(error, instrumentId);
+        }
+      }
+      this.astmWork.delete(instrumentId);
+    };
+    next();
+  }
+
+  private reportASTMError(error: unknown, instrumentId: string): void {
+    this.utilitiesService.logger('error', 'Failed to process ASTM data: ' + error, instrumentId);
+  }
+
+  private handleASTMToken(astmProtocolType: string, instrumentConnectionData: InstrumentConnectionStack, token: ASTMFrameToken): void | Promise<void> {
+    if (token.kind === 'control' && (token.text === '\x05' || token.text === '\x06')) {
+      // ENQ opens a session and ACK answers our own frames: acknowledge,
+      // but neither belongs in the stored transmission.
+      if (token.text === '\x05') {
+        this.astmHelper.resetInboundFrameSequence(instrumentConnectionData.instrumentId);
+      }
+      this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+      return;
+    }
+    if (token.kind === 'trailer') {
+      // Framing bytes that arrived after their frame: kept with the stored
+      // transmission, not acknowledged and not parsed.
+      this.astmHelper.appendFrameTrailer(instrumentConnectionData.instrumentId, token.text);
+      return;
+    }
+    if (token.kind === 'frame' && !token.valid) {
+      this.astmHelper.sendNAK(
+        instrumentConnectionData,
+        `ASTM checksum mismatch (expected ${token.expected}, received ${token.received}). Sending NAK`
+      );
+      this.recordProcessingFailure('checksum_mismatch', instrumentConnectionData);
+      return;
+    }
+    // A frame the instrument sends again because our ACK did not reach it
+    // is answered, but must not be added to the transmission twice.
+    if (token.kind === 'frame' && this.astmHelper.isRepeatedFrame(instrumentConnectionData.instrumentId, token.text)) {
+      this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+      this.utilitiesService.logger('warn', 'Ignored a repeated ASTM frame', instrumentConnectionData.instrumentId);
+      return;
+    }
+    return this.handleASTMChunk(astmProtocolType, instrumentConnectionData, token.text);
+  }
+
+  private handleASTMChunk(astmProtocolType: string, instrumentConnectionData: InstrumentConnectionStack, astmText: string): void | Promise<void> {
 
     // Inspect the chunk so we know how to handle it
     const processedInfo = this.astmHelper.processASTMText(astmText);
@@ -531,85 +588,150 @@ export class InstrumentInterfaceService {
       return;
     }
 
-    // ACK before we do any heavy work
-    this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+    if (processedInfo.isEOT) {
+      this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+    }
 
     // Append payload or finalise the transmission via the helper
     const parsingResult = this.astmHelper.appendASTMChunk(instrumentConnectionData, astmText, astmProtocolType, processedInfo);
 
     if (parsingResult.discarded) {
+      this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
       return;
     }
 
-    if (parsingResult.completed) {
-      instrumentConnectionData.transmissionStatusSubject.next(false);
-      const rawDataPayload = parsingResult.rawData ?? '';
-
-      if (!rawDataPayload) {
-        // Abbott m2000 opens and closes empty sessions between runs
-        this.utilitiesService.logger('info', 'Empty ASTM session closed', instrumentConnectionData.instrumentId);
-        return;
-      }
-
-      this.utilitiesService.logger('info', 'Received EOT. ASTM payload length: ' + rawDataPayload.length, instrumentConnectionData.instrumentId);
-      this.utilitiesService.logger('info', 'Processing ' + astmProtocolType, instrumentConnectionData.instrumentId);
-
-      const transmissionId = uuidv4();
-      if (rawDataPayload) {
-        const rawData: RawMachineData = {
-          data: rawDataPayload,
-          machine: instrumentConnectionData.instrumentId,
-          instrument_id: instrumentConnectionData.instrumentId,
-          transmission_id: transmissionId
-        };
-
-        this.recordRawDataTracked(rawData, () => {
-          this.utilitiesService.logger('success', 'Successfully saved raw ASTM data', instrumentConnectionData.instrumentId);
-        }, (err: any) => {
-          this.utilitiesService.logger('error', 'Failed to save raw data : ' + JSON.stringify(err), instrumentConnectionData.instrumentId);
-        });
-      }
-
-      if (parsingResult.hl7Messages) {
-        // Acknowledged frame by frame before the content could be seen, so
-        // the instrument will not send these again: the raw data saved above
-        // is the only copy.
-        this.utilitiesService.logger(
-          'error',
-          `Received ${parsingResult.hl7Messages} HL7 message(s) but this instrument is set to ASTM here. ` +
-          'No results were stored from them; the raw data is kept. Set the instrument and this interface to the same protocol.',
-          instrumentConnectionData.instrumentId
-        );
-        this.recordProcessingFailure('protocol_mismatch_hl7_on_astm', instrumentConnectionData);
-      }
-
-      const sampleResults = parsingResult.sampleResults ?? [];
-      for (let unreadable = 0; unreadable < (parsingResult.unreadableOrders ?? 0); unreadable++) {
-        this.recordProcessingFailure('result_parsing_failed', instrumentConnectionData);
-      }
-      if (parsingResult.unreadableOrders) {
-        this.utilitiesService.logger(
-          'error',
-          `${parsingResult.unreadableOrders} order(s) in the ASTM transmission could not be read; the raw data is kept`,
-          instrumentConnectionData.instrumentId
-        );
-      }
-      if (sampleResults.length === 0) {
-        if (parsingResult.hl7Messages) {
-          return;
-        }
-        this.utilitiesService.logger('warn', 'No ASTM results extracted from transmission', instrumentConnectionData.instrumentId);
-        this.recordProcessingFailure('no_results_extracted', instrumentConnectionData);
-        return;
-      }
-
-      // Not awaited, and cannot reject: a failed save resolves false.
-      for (const sampleResult of sampleResults) {
-        void this.saveASTMResult(sampleResult, instrumentConnectionData, { transmissionId });
-      }
-    } else {
+    if (!parsingResult.completed) {
       this.utilitiesService.logger('info', astmProtocolType.toUpperCase() + ' | Receiving....' + astmText, instrumentConnectionData.instrumentId);
+      const message = this.astmHelper.completeMessage(instrumentConnectionData, astmProtocolType);
+      if (!message) {
+        this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+        return;
+      }
+      return this.saveThenAnswerASTM(astmProtocolType, instrumentConnectionData, message);
     }
+
+    if (!parsingResult.rawData) {
+      // Its message is saved already, or it had none: Abbott m2000 opens and
+      // closes empty sessions between runs
+      instrumentConnectionData.transmissionStatusSubject.next(false);
+      this.utilitiesService.logger('info', 'ASTM session closed', instrumentConnectionData.instrumentId);
+      if (parsingResult.sessionWithoutResults) {
+        this.reportNoASTMResults(instrumentConnectionData);
+      }
+      return;
+    }
+    instrumentConnectionData.transmissionStatusSubject.next(false);
+    this.utilitiesService.logger('info', 'Received EOT. ASTM payload length: ' + parsingResult.rawData.length, instrumentConnectionData.instrumentId);
+    if (!parsingResult.sampleResults?.length && !parsingResult.hl7Messages) {
+      this.reportNoASTMResults(instrumentConnectionData);
+    }
+    return this.saveASTMTransmission(astmProtocolType, instrumentConnectionData, parsingResult, false).then(() => undefined);
+  }
+
+  /** Reported for a session, not for each message: Abbott m2000 sends messages without an order between results. */
+  private reportNoASTMResults(instrumentConnectionData: InstrumentConnectionStack): void {
+    this.utilitiesService.logger('warn', 'No ASTM results extracted from transmission', instrumentConnectionData.instrumentId);
+    this.recordProcessingFailure('no_results_extracted', instrumentConnectionData);
+  }
+
+  /**
+   * Saves a complete message and then acknowledges its last frame. If it could
+   * not be saved, the instrument is asked to send that frame again.
+   */
+  private async saveThenAnswerASTM(
+    astmProtocolType: string,
+    instrumentConnectionData: InstrumentConnectionStack,
+    message: ASTMProcessingResult
+  ): Promise<void> {
+    const instrumentId = instrumentConnectionData.instrumentId;
+    if (await this.saveASTMTransmission(astmProtocolType, instrumentConnectionData, message, true)) {
+      this.astmHelper.messageSaved(instrumentId, message);
+      // More of the session can be waiting, and a restart must wait for it
+      if (!this.astmWork.get(instrumentId)?.length) {
+        instrumentConnectionData.transmissionStatusSubject.next(false);
+      }
+      this.astmHelper.sendACK(instrumentConnectionData, 'Sending ACK');
+    } else {
+      this.astmHelper.messageRefused(instrumentId);
+      this.astmHelper.sendNAK(instrumentConnectionData, 'Could not save the ASTM message. Asked the instrument to send it again');
+    }
+  }
+
+  /**
+   * Stores a transmission and its results.
+   * @param canAskAgain whether the instrument can still be asked to send it again
+   * @returns false when nothing is saved, so that sending it again stores
+   * nothing twice
+   */
+  private async saveASTMTransmission(
+    astmProtocolType: string,
+    instrumentConnectionData: InstrumentConnectionStack,
+    parsingResult: ASTMProcessingResult,
+    canAskAgain: boolean
+  ): Promise<boolean> {
+    this.utilitiesService.logger('info', 'Processing ' + astmProtocolType, instrumentConnectionData.instrumentId);
+
+    const transmissionId = uuidv4();
+    const rawData: RawMachineData = {
+      data: parsingResult.rawData,
+      machine: instrumentConnectionData.instrumentId,
+      instrument_id: instrumentConnectionData.instrumentId,
+      transmission_id: transmissionId
+    };
+    const rawSaved = new Promise<boolean>(resolve => {
+      this.recordRawDataTracked(rawData, () => {
+        this.utilitiesService.logger('success', 'Successfully saved raw ASTM data', instrumentConnectionData.instrumentId);
+        resolve(true);
+      }, (err: any) => {
+        this.utilitiesService.logger('error', 'Failed to save raw data : ' + JSON.stringify(err), instrumentConnectionData.instrumentId);
+        resolve(false);
+      });
+    });
+
+    if (parsingResult.hl7Messages) {
+      // Acknowledged frame by frame, so the instrument will not send these
+      // again: the raw data saved above is the only copy.
+      this.utilitiesService.logger(
+        'error',
+        `Received ${parsingResult.hl7Messages} HL7 message(s) but this instrument is set to ASTM here. ` +
+        'No results were stored from them; the raw data is kept. Set the instrument and this interface to the same protocol.',
+        instrumentConnectionData.instrumentId
+      );
+      this.recordProcessingFailure('protocol_mismatch_hl7_on_astm', instrumentConnectionData);
+    }
+
+    const sampleResults = parsingResult.sampleResults ?? [];
+    for (let unreadable = 0; unreadable < (parsingResult.unreadableOrders ?? 0); unreadable++) {
+      this.recordProcessingFailure('result_parsing_failed', instrumentConnectionData);
+    }
+    if (parsingResult.unreadableOrders) {
+      this.utilitiesService.logger(
+        'error',
+        `${parsingResult.unreadableOrders} order(s) in the ASTM transmission could not be read; the raw data is kept`,
+        instrumentConnectionData.instrumentId
+      );
+    }
+    if (sampleResults.length === 0) {
+      return rawSaved;
+    }
+
+    if (canAskAgain && parsingResult.unreadableOrders && !(await rawSaved)) {
+      // The transmission is the only copy of the order that could not be read
+      return false;
+    }
+    const error = await this.saveTogether(this.ofInstrument(sampleResults, instrumentConnectionData), instrumentConnectionData, { transmissionId });
+    const messageSaved = await rawSaved;
+    if (!error) {
+      return true;
+    }
+    if (messageSaved || !canAskAgain) {
+      // The database refuses one of the results, and would each time it is
+      // sent. The others are saved, and that one can be reprocessed.
+      await this.saveASTMResults(sampleResults, instrumentConnectionData, { transmissionId });
+      return messageSaved;
+    }
+    sampleResults.forEach(sampleResult => this.reportNotSaved(error, sampleResult, instrumentConnectionData));
+    return false;
   }
 
   private receiveHL7(instrumentConnectionData: InstrumentConnectionStack, data: Buffer) {
@@ -862,9 +984,9 @@ export class InstrumentInterfaceService {
     if (instrumentConnectionData.connectionProtocol === COMMUNICATION_PROTOCOL.HL7) {
       this.receiveHL7(instrumentConnectionData, data);
     } else if (instrumentConnectionData.connectionProtocol === COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM) {
-      this.receiveASTM(COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM, instrumentConnectionData, data);
+      this.receiveASTM(COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM, { ...instrumentConnectionData }, data);
     } else if (instrumentConnectionData.connectionProtocol === COMMUNICATION_PROTOCOL.ASTM_CHECKSUM) {
-      this.receiveASTM(COMMUNICATION_PROTOCOL.ASTM_CHECKSUM, instrumentConnectionData, data);
+      this.receiveASTM(COMMUNICATION_PROTOCOL.ASTM_CHECKSUM, { ...instrumentConnectionData }, data);
     }
   }
 
@@ -1030,23 +1152,18 @@ export class InstrumentInterfaceService {
     this.recordProcessingFailure('result_persistence_failed', instrumentConnectionData, sampleResult.test_type);
   }
 
-  /**
-   * Saves one result extracted from an ASTM transmission, received live or
-   * read back from raw data, with the lab and instrument it came through.
-   */
-  saveASTMResult(sampleResult: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions = {}): Promise<boolean> {
-    sampleResult.test_location = instrumentConnectionData.labName;
-    sampleResult.machine_used = instrumentConnectionData.instrumentId;
-    return this.saveResult(sampleResult, instrumentConnectionData, options);
+  /** Saves the results of one ASTM transmission, with the lab and instrument it came through. */
+  saveASTMResults(sampleResults: any[], instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions = {}): Promise<boolean[]> {
+    return this.saveResults(this.ofInstrument(sampleResults, instrumentConnectionData), instrumentConnectionData, options);
   }
 
-  /** As saveASTMResult, for every result of one transmission together. */
-  saveASTMResults(sampleResults: any[], instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions = {}): Promise<boolean[]> {
+  /** Marks ASTM results with the lab and instrument they came through. */
+  private ofInstrument(sampleResults: any[], instrumentConnectionData: InstrumentConnectionStack): any[] {
     for (const sampleResult of sampleResults) {
       sampleResult.test_location = instrumentConnectionData.labName;
       sampleResult.machine_used = instrumentConnectionData.instrumentId;
     }
-    return this.saveResults(sampleResults, instrumentConnectionData, options);
+    return sampleResults;
   }
 
   private recordProcessingFailure(

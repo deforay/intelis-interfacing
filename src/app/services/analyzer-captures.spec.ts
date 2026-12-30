@@ -67,7 +67,7 @@ describe('Abbott m2000 capture (ASTM)', () => {
     expect(wire.sent()).toEqual(Array(frames.length + 2).fill(ACK));
     expect(wire.sent()).not.toContain(NAK);
     expectRun(wire.saved());
-    expect(wire.raw()).toHaveLength(1);
+    expect(wire.raw()).toHaveLength(M2000_RUN_SAMPLES.length);
   });
 
   it('stores the same run when the laboratory configures the analyzer without checksums', async () => {
@@ -90,7 +90,7 @@ describe('Abbott m2000 capture (ASTM)', () => {
     await wire.receive(m2000Session(M2000_RUN_SAMPLES));
 
     expectRun(wire.saved());
-    expect(wire.raw()).toHaveLength(1);
+    expect(wire.raw()).toHaveLength(M2000_RUN_SAMPLES.length);
   });
 
   it('handles the session arriving in segment-sized chunks', async () => {
@@ -112,7 +112,7 @@ describe('Abbott m2000 capture (ASTM)', () => {
       await wire.receive('\x00' + m2000Session(M2000_RUN_SAMPLES));
 
       expect(wire.failures()).toEqual([]);
-      expect(wire.raw()).toHaveLength(1);
+      expect(wire.raw()).toHaveLength(M2000_RUN_SAMPLES.length);
       expectRun(wire.saved());
     });
   }
@@ -146,7 +146,7 @@ describe('Abbott m2000 capture (ASTM)', () => {
 
     expect(wire.saved().map(result => result.order_id)).toEqual([M2000_RUN_SAMPLES[0].specimenId, M2000_RUN_SAMPLES[2].specimenId]);
     expect(wire.failures()).toEqual(['result_parsing_failed']);
-    expect(wire.raw()).toHaveLength(1);
+    expect(wire.raw()).toHaveLength(3);
   });
 
   it('keeps frame numbers continuous across the messages of a session', () => {
@@ -657,7 +657,7 @@ describe('Roche COBAS TaqMan 96 capture (ASTM)', () => {
       await wire.receive(taqmanSession(TAQMAN_SAMPLES, framing));
 
       expectResults(wire.saved());
-      expect(wire.raw()).toHaveLength(1);
+      expect(wire.raw()).toHaveLength(TAQMAN_SAMPLES.length);
       expect(wire.failures()).toEqual([]);
       expect(wire.sent()).not.toContain(NAK);
     });

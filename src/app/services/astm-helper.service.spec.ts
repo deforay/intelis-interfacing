@@ -187,6 +187,7 @@ describe('ASTMHelperService', () => {
     );
 
     expect(result).toEqual({ completed: false });
+    expect(service.completeMessage(instrument, 'astm-nonchecksum')).toBeNull();
     service.clearInstrumentBuffer('ANALYZER-1');
   });
 

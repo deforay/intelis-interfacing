@@ -292,7 +292,7 @@ describe('InstrumentInterfaceService ASTM frames', () => {
   const createASTMService = (protocol: 'astm-checksum' | 'astm-nonchecksum') => {
     const dbService = {
       recordRawData: vi.fn((_data, success) => success()),
-      recordTestResults: vi.fn((_data, success) => success({ lastID: 1 })),
+      recordTestResultsTogether: vi.fn((_records, success) => success({ lastID: 1 })),
       recordTelemetryEvent: vi.fn().mockResolvedValue(true)
     };
     const tcpService = { connectionStack: new Map<string, any>(), disconnect: vi.fn() };
@@ -338,8 +338,8 @@ describe('InstrumentInterfaceService ASTM frames', () => {
     service.handleTCPResponse(key, Buffer.from(EOT, 'binary'));
 
     expect(sentBytes()).toEqual([ACK, ACK, ACK, ACK, ACK]);
-    expect(dbService.recordTestResults).toHaveBeenCalledOnce();
-    expect(dbService.recordTestResults.mock.calls[0][0]).toMatchObject({ order_id: 'SAMPLE-001', results: '1250' });
+    expect(dbService.recordTestResultsTogether).toHaveBeenCalledOnce();
+    expect(dbService.recordTestResultsTogether.mock.calls[0][0][0]).toMatchObject({ order_id: 'SAMPLE-001', results: '1250' });
   });
 
   it('rejects a corrupt frame with NAK and accepts the retransmission', () => {
@@ -352,7 +352,7 @@ describe('InstrumentInterfaceService ASTM frames', () => {
     service.handleTCPResponse(key, Buffer.from(EOT, 'binary'));
 
     expect(sentBytes()).toEqual([ACK, NAK, ACK, ACK, ACK]);
-    expect(dbService.recordTestResults).toHaveBeenCalledOnce();
+    expect(dbService.recordTestResultsTogether).toHaveBeenCalledOnce();
     expect(dbService.recordRawData.mock.calls[0][0].data.match(/O\|1\|SAMPLE-001/g)).toHaveLength(1);
     expect(dbService.recordTelemetryEvent).toHaveBeenCalledWith(expect.objectContaining({ failureCode: 'checksum_mismatch' }));
   });
@@ -370,7 +370,7 @@ describe('InstrumentInterfaceService ASTM frames', () => {
     service.handleTCPResponse(key, Buffer.from(EOT, 'binary'));
 
     expect(sentBytes()).toEqual([ACK, ACK, ACK, ACK]);
-    expect(dbService.recordTestResults).toHaveBeenCalledOnce();
+    expect(dbService.recordTestResultsTogether).toHaveBeenCalledOnce();
   });
 
   it('keeps accepting unverified frames when the protocol has no checksum', () => {
@@ -383,6 +383,6 @@ describe('InstrumentInterfaceService ASTM frames', () => {
     // One ACK per frame, as E1381 has it, even when two frames share a read.
     expect(sentBytes()).toEqual([ACK, ACK, ACK, ACK]);
     expect(sentBytes()).not.toContain(NAK);
-    expect(dbService.recordTestResults).toHaveBeenCalledOnce();
+    expect(dbService.recordTestResultsTogether).toHaveBeenCalledOnce();
   });
 });

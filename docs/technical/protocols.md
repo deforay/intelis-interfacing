@@ -56,6 +56,23 @@ Both are in the field, because both are settings on the analyzers.
 The tool has to be told which, because a frame's trailing two characters are
 either a checksum to strip or two characters of data.
 
+### A message is saved before its last frame is acknowledged
+
+An analyzer forgets a message once its last frame is acknowledged. That is
+before `<EOT>`. When the `L` record of a message arrives, the tool saves the raw
+data and the results in SQLite, and then answers:
+
+| Answer | Meaning |
+|---|---|
+| `<ACK>` | The raw data is saved, or every result is. If the database refuses one result, the others are saved and the raw data can be reprocessed. |
+| `<NAK>` | Nothing is saved, for example because the disk is full. The analyzer can send the frame again. |
+
+If the analyzer sends `<EOT>` instead of the frame, the tool tries the save once
+more. Data that arrives during a save waits, so the answers stay in order.
+
+A session can carry several messages. Each one is saved on its own. A message
+without an `H` or `L` record is saved at `<EOT>`.
+
 ### A retransmitted frame is not a second record
 
 If the tool's `<ACK>` does not reach the analyzer, the analyzer sends the same
