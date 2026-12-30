@@ -1,98 +1,78 @@
 # Install
 
-## Debian and Ubuntu
-
-```bash
-# The current release
-curl -fsSL https://raw.githubusercontent.com/deforay/intelis-interfacing/master/scripts/install.sh | bash
-
-# A specific release
-curl -fsSL https://raw.githubusercontent.com/deforay/intelis-interfacing/master/scripts/install.sh | bash -s -- --tag v4.2.1
-```
-
-The script downloads the `.deb` for the machine's architecture from the GitHub
-release, removes any older package it supersedes, installs it, and repairs
-dependencies if `dpkg` leaves any unresolved.
-
-!!! note "If sudo prompts for a password"
-
-    A command reading from a pipe cannot answer a password prompt. Download
-    first, then run:
-
-    ```bash
-    curl -fsSL https://raw.githubusercontent.com/deforay/intelis-interfacing/master/scripts/install.sh -o install.sh
-    bash install.sh
-    ```
-
 ## Windows
 
-Download the installer for your architecture from the
-[releases page](https://github.com/deforay/intelis-interfacing/releases) and run
-it. A portable build is published alongside it for machines where you would
-rather not install anything.
+1. Open the [releases page](https://github.com/deforay/intelis-interfacing/releases).
+2. Download the setup file of the newest version.
+3. Open the file and follow the steps.
+
+There is also a portable version. You can use it without an installation.
+
+After the installation, continue with the [first-time setup](index.md#first-time-setup).
+
+## Debian and Ubuntu
+
+Run this command in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/deforay/intelis-interfacing/master/scripts/install.sh | bash
+```
+
+The script downloads the newest version for your computer and installs it. If an older
+version is on the computer, the script replaces it.
+
+If `sudo` asks for a password, download the script first, and then run it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/deforay/intelis-interfacing/master/scripts/install.sh -o install.sh
+bash install.sh
+```
+
+To install one specific version, add its number:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/deforay/intelis-interfacing/master/scripts/install.sh | bash -s -- --tag v5.0.1
+```
 
 ## Upgrading
 
-Install the newer version the same way you installed the current one. Your
-settings, results, raw transmissions and backups are not part of the
-application: they live in the machine's own data directory and are left alone.
+Install the new version in the same way as the first time. You do not have to remove
+the old version. The tool keeps your settings, results, raw data and backups.
 
-The new version updates its databases the first time it starts, not when it is
-installed. On Debian and Ubuntu, the install script ends by saying so. If you
-upgrade a machine over SSH, the update finishes when someone next opens the
-tool.
+The new version updates its database when it opens for the first time. If you update a
+computer over SSH, somebody must open the tool to finish the update.
 
 ### If the tool is open while you upgrade
 
-The tool keeps running the old version until it restarts. From the release
-after 4.8.4, it notices the new version within a minute and shows:
+The tool uses the old version until it restarts. After about one minute, it shows a
+message like this:
 
-> Version 4.8.5 is installed. Restart to finish the update.
+> Version 5.0.1 is installed. Restart to finish the update.
 
-It also sends one desktop notification, in case the window is hidden in the
-tray. The tool never restarts on its own.
+- To restart, press **Restart Now**. If an instrument sends data, the tool waits for
+  it. It waits two minutes at most.
+- To restart at another time, press **Later**.
 
-- Press **Restart Now** to restart. If an instrument is sending, the tool waits
-  for it to finish, for up to two minutes.
-- Press **Later** to hide the line. The version at the bottom of the console
-  still says the update is waiting.
-
-Version 4.8.4 and earlier do not show this line. Close the tool and open it
-again after the upgrade.
+The tool never restarts by itself after an update. Version 4.8.4 and older versions do
+not show this message. Close the tool and open it again.
 
 ## Being told about a new version
 
-The console shows a line when a newer version has been published: the version
-that is available, the version you are running, and a link to what changed.
-Nothing is downloaded and nothing is installed: when to update a machine
-standing between an analyzer and the laboratory system is the laboratory's
-decision, not the software's.
+If the computer has internet, the tool looks for a new version on GitHub every few
+hours. If there is one, the tool shows a message with a link to the changes.
 
-**Not now** hides that particular version. The next release after it will say so
-again.
+The tool does not download or install anything. Your laboratory decides when to
+update. To hide the message for this version, press **Not Now**.
 
-The check asks GitHub, where the releases are published, a little after startup
-and every few hours after that. A machine with no route to the internet never
-sees the line. Nothing is logged, nothing fails, and no part of the tool waits
-on it. This is also why the check is not routed through your laboratory
-information system: the tool is meant to work in front of any system, or none.
+Without internet, the tool works normally. You do not see this message.
 
 ## Upgrading from vlsm-interfacing
 
-The application was called **vlsm-interfacing** until version 4.2.1. Everything
-carries over:
+Until version 4.2.1, the name of the tool was **vlsm-interfacing**. You can update from
+it in the normal way.
 
-- **Your data stays exactly where it is.** The folder holding the settings, the
-  results database, the raw transmissions and the backups is named
-  independently of the application, so the rename does not move it and the tool
-  opens with everything you had.
-- **Windows replaces the old version** rather than installing beside it. You
-  will not find two copies in the Start menu, and there is no risk of two copies
-  competing for the same port.
-- **Debian and Ubuntu**: the install script replaces the `vlsm-interfacing`
-  package with the new one in a single step. If the new package cannot be
-  installed, the old one stays. Removing a package does not touch your
-  configuration directory, so nothing of yours is removed with it.
-
-The only visible change is the name: in the Start menu, the applications menu,
-and the installer file you downloaded.
+- **Your data stays in the same place.** The folder with your data still has the old
+  name, so the tool finds your settings, results, raw data and backups.
+- **Windows** replaces the old version. You do not have the tool two times.
+- **Debian and Ubuntu**: the script replaces the old package. If the new package
+  cannot be installed, the old one stays.

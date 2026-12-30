@@ -1,59 +1,56 @@
 # Backup and restore
 
-**Settings → Backup & Restore.**
+Open **Settings → Backup & Restore**. A backup contains the settings. It does not
+contain test results or raw data.
 
 ## Automatic backup
 
-The tool keeps a copy of your settings whenever they change, so that a mistaken
-change, a failed disk or a reinstall does not mean configuring every instrument
-again. It is on by default, checks once a day, and keeps the last 10 copies.
+The tool saves a copy of your settings after they change. If you make a mistake,
+or if you install the tool again, you do not have to enter everything again.
 
-**A backup is written only when something actually changed.** Settings normally
-change a few times a year, so a daily check does not mean a file a day: the 10
-copies kept are the last 10 *different* configurations. That is what lets you go
-back to how things were months ago rather than only to last week. **Check for
-changes** sets how soon a change is captured, not how many files you end up
-with.
+- Automatic backup is on from the start. The tool checks for changes once a day.
+  You can choose another time under **Check for changes**.
+- The tool saves a new copy only if the settings changed.
+- The tool keeps the last 10 copies. You can change this number under **Recent
+  backups to keep**.
+- The tool also keeps one copy for each week of the last three months, and one copy
+  for each month of the last two years.
 
-Older copies are thinned rather than deleted outright. Beyond the recent ones,
-the tool keeps one backup per week for the last three months and one per month
-for the last two years. This matters on a busy day: change settings ten times
-while setting up an instrument and those ten changes do not push out the stable
-configuration from last month that you might actually want back.
+To save a copy now, press **Back Up Now**. The tool tells you if nothing changed.
+To see the files, press **Open Backup Folder**. The name of each file is the date
+and time when it was saved.
 
-**Back Up Now** does the same on demand, and tells you when there is nothing new
-to save. **Open Backup Folder** opens the folder that holds the copies. Each copy
-is a file named by the date and time it was written.
+!!! note "Automatic backups do not contain passwords"
 
-!!! note "What a backup contains"
-
-    Settings only. Test results and raw analyzer data are not included.
-    Automatic backups never contain passwords, which is what makes them safe to
-    leave on the machine. After restoring one, re-enter the database password
-    and any LIS credentials.
+    After you restore an automatic backup, enter the database password and the
+    login for your LIS again.
 
 ## Exporting settings
 
-**Export Settings** asks what the file should contain:
+Export the settings to move them to another computer, or to keep a copy in another
+place. Press **Export Settings**. Then choose what the file contains:
 
-| Choice | Contains | Use it for |
-|--------|----------|------------|
-| **Settings Only** | Instruments, database host, LIS configuration. No passwords. | Sharing a setup, or a copy you may email or put on a shared drive |
-| **Settings and Credentials** | The above, plus the database password and LIS credentials, encrypted with a passphrase you choose | A complete backup you can restore without re-entering anything |
+| Choice | What it contains | When to use it |
+|--------|------------------|----------------|
+| **Settings Only** | The instruments, the address of the database and the LIS settings. No passwords. | To send the settings to another person, or to save them on a shared drive |
+| **Settings and Credentials** | The same settings, and also the database password and the LIS login. You choose a passphrase that protects the file. | To move everything to another computer without entering passwords again |
 
-!!! danger "A passphrase cannot be recovered"
+!!! danger "Do not lose the passphrase"
 
-    An encrypted export cannot be opened without its passphrase, not by you
-    and not by us. Store it somewhere safe and separate from the file itself.
+    Nobody can open the protected file without its passphrase. We cannot open it
+    either. Write the passphrase down, and keep it in a safe place away from the
+    file.
 
 ## Importing settings
 
-**Import Settings** accepts any file this tool has produced, including from
-older versions. If the file is encrypted you are asked for its passphrase. The
-settings are reloaded once the import succeeds.
+1. Press **Import Settings**.
+2. Choose the file. Files from older versions also work.
+3. If the file is protected, enter its passphrase.
 
-!!! info "A restored copy is a separate installation"
+The tool then loads the new settings.
 
-    Importing never copies the original machine's identity. A machine restored
-    from another machine's export registers as its own installation, so results
-    are never counted twice.
+!!! info "Each computer has its own connection to InteLIS"
+
+    The file does not contain the InteLIS connection. Connect the other computer
+    with its own Connection Code. For this reason, InteLIS never counts results two
+    times.
