@@ -90,9 +90,14 @@
 
 .note {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
   padding: 0.65rem 0.9rem;
   border-radius: var(--radius);
+
+  > div { flex: 1; }
+  strong, span { display: block; }
+  .ui-btn { flex: none; }
 
   &.wait { background: var(--wait-soft); }
   &.bad { background: var(--bad-soft); }

@@ -1,181 +1,84 @@
-// src/app/components/dashboard/dashboard.component.ts
-import { Component, OnDestroy, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { ConnectionManagerService } from '../../services/connection-manager.service';
-import { UtilitiesService } from '../../services/utilities.service';
-import { Subscription } from 'rxjs';
-import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { from, EMPTY, merge, Subscription } from 'rxjs';
+import { catchError, debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
+import { BackgroundSyncService } from '../../services/background-sync.service';
+import { ConnectionManagerService, connectionLabel, connectionTone, ConnectionState } from '../../services/connection-manager.service';
+import { DatabaseService, ResultCounts } from '../../services/database.service';
+import { InstrumentInterfaceService } from '../../services/instrument-interface.service';
+import { LogBufferService } from '../../services/log-buffer.service';
 
-interface ResultData {
-  id: number;
-  added_on: string;
-  machine_used: string;
-  order_id: string;
-  lims_sync_status: number;
-  lims_sync_date_time: string;
-}
+type Row = ResultCounts & { instrument?: any };
 
-interface SessionData {
-  sessionId: string;
-  startTime: string;
-  endTime?: string;
-}
-
+/** How many results each instrument sent, and what the LIS has. */
 @Component({
   standalone: false,
   selector: 'app-dashboard',
   templateUrl: './dashboard.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrls: ['./dashboard.component.scss']
+  styleUrls: ['./dashboard.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class DashboardComponent implements OnInit, OnDestroy {
-  data: ResultData[] = [];
-  filteredData: ResultData[] = [];
-  latestResult?: ResultData;
-  selectedInstrument: string = '';
-  instruments: string[] = [];
-  public availableInstruments = [];
-  private instrumentsSubscription: Subscription;
-  private resultsSubscription: Subscription;
-
-  totalReceivedFromInstrument: number = 0;
-  syncedToLIS: number = 0;
-  pendingSyncToLIS: number = 0;
-  unableSyncToLIS: number = 0;
-
-  sessionDatasArray: { mode: string; sessionId: string; startTime: string; endTime?: string }[] = [];
-  filteredSessionDatasArray: { mode: string; sessionId: string; startTime: string; endTime?: string }[] = [];
+  rows: Row[] = [];
+  totals = { received: 0, synced: 0, waiting: 0, notSynced: 0 };
+  readonly tone = connectionTone;
+  readonly label = connectionLabel;
+  private instruments: any[] = [];
+  private counts: ResultCounts[] = [];
+  private readonly subscriptions = new Subscription();
 
   constructor(
-    private readonly route: ActivatedRoute,
-    private readonly utilitiesService: UtilitiesService,
-    private readonly connectionManagerService: ConnectionManagerService,
-    private readonly cdRef: ChangeDetectorRef
+    private readonly cdRef: ChangeDetectorRef,
+    private readonly connectionManager: ConnectionManagerService,
+    private readonly database: DatabaseService,
+    private readonly instrumentInterface: InstrumentInterfaceService,
+    private readonly backgroundSync: BackgroundSyncService,
+    private readonly logBuffer: LogBufferService
   ) { }
 
-  ngOnInit() {
-    // Subscribe to instrument status
-    this.instrumentsSubscription = this.connectionManagerService.getActiveInstruments()
-      .subscribe(instruments => {
-        this.availableInstruments = instruments;
-      });
-
-    // Fetch recent results to get dashboard data
-    this.fetchDashboardData();
-
-    // Load instrument names for the dropdown
-    this.loadInstrumentNames();
-
-    // Load session data
-    this.retrieveSessionData();
-    this.filterSessionData();
-  }
-
-  public fetchDashboardData() {
-    this.resultsSubscription?.unsubscribe();
-    this.resultsSubscription = this.utilitiesService.fetchRecentResults('').subscribe({
-      next: results => {
-        this.data = results.map((item: any) => ({
-          id: Number(item.id),
-          added_on: item.added_on,
-          machine_used: item.machine_used,
-          order_id: item.order_id,
-          lims_sync_status: Number(item.lims_sync_status),
-          lims_sync_date_time: item.lims_sync_date_time
-        }));
-        this.loadInstrumentNames();
-        this.filterByInstrument();
-        this.cdRef.detectChanges();
-      },
-      error: error => {
-        console.error('Error fetching orders for dashboard:', error);
-      }
-    });
-  }
-
-  private loadInstrumentNames() {
-    // Get instrument names from the data for the dropdown
-    if (this.data && this.data.length > 0) {
-      this.instruments = [...new Set(this.data.map(item => item.machine_used))];
-    }
-    // Also add instruments from the connection manager
-    this.availableInstruments.forEach(instrument => {
-      if (!this.instruments.includes(instrument.connectionParams.instrumentId)) {
-        this.instruments.push(instrument.connectionParams.instrumentId);
-      }
-    });
-  }
-
-  private updateCounts(data: ResultData[]) {
-    this.totalReceivedFromInstrument = data.length;
-    this.syncedToLIS = data.filter(item => item.lims_sync_status === LIMS_SYNC_STATUS.SYNCED).length;
-    this.pendingSyncToLIS = data.filter(item => item.lims_sync_status === LIMS_SYNC_STATUS.PENDING).length;
-    this.unableSyncToLIS = data.filter(item => item.lims_sync_status === LIMS_SYNC_STATUS.FAILED).length;
-
-    this.latestResult = this.getLatestResult(data);
-  }
-
-  private getLatestResult(data: ResultData[]): ResultData | undefined {
-    if (!data || data.length === 0) {
-      return undefined;
-    }
-    // The newest row, not the latest added_on: a time zone change can make a
-    // newer row's wall time the earlier one.
-    return data.reduce((latest, current) => current.id > latest.id ? current : latest, data[0]);
-  }
-
-  filterByInstrument() {
-    this.filteredData = this.selectedInstrument
-      ? this.data.filter(item => item.machine_used === this.selectedInstrument)
-      : this.data;
-
-    this.updateCounts(this.filteredData);
-    this.filterSessionData();
-  }
-
-  filterData(event: Event) {
-    const query = (event.target as HTMLInputElement).value.toLowerCase();
-
-    this.filteredData = this.data.filter(item =>
-      item.machine_used.toLowerCase().includes(query) ||
-      item.added_on.toLowerCase().includes(query) ||
-      item.lims_sync_date_time.toLowerCase().includes(query)
-    );
-    this.updateCounts(this.filteredData);
-  }
-
-  private retrieveSessionData() {
-    const storedSessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
-
-    if (typeof storedSessionData === 'object' && storedSessionData !== null) {
-      this.sessionDatasArray = Object.entries(storedSessionData).map(([mode, session]) => ({
-        mode,
-        sessionId: (session as any).sessionId,
-        startTime: (session as any).startTime,
-        endTime: (session as any).endTime || 'N/A'
+  ngOnInit(): void {
+    this.subscriptions.add(this.connectionManager.getActiveInstruments().subscribe(instruments => {
+      this.instruments = instruments;
+      this.show();
+    }));
+    // A connection can change without a change in the list above. It writes a log line.
+    this.subscriptions.add(this.logBuffer.changes$.pipe(throttleTime(1000, undefined, { leading: false, trailing: true }))
+      .subscribe(() => this.cdRef.detectChanges()));
+    this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
+      .pipe(debounceTime(1000), startWith(null), switchMap(() => from(this.database.countResultsByInstrument()).pipe(
+        // One failed read must not stop the reads after it
+        catchError(error => {
+          console.error('Could not count the results:', error);
+          return EMPTY;
+        })
+      )))
+      .subscribe(counts => {
+        this.counts = counts;
+        this.show();
       }));
-    } else {
-      console.error('No valid session data found in local storage.');
-    }
   }
 
-  private filterSessionData() {
-    this.filteredSessionDatasArray = this.selectedInstrument
-      ? this.sessionDatasArray.filter(session => session.mode === this.selectedInstrument)
-      : this.sessionDatasArray;
-  }
-  // Add this method to your DashboardComponent class
-  isInstrumentCurrentlyAvailable(instrumentMode: string): boolean {
-    // Check if the instrument mode/id exists in the current available instruments
-    return this.availableInstruments.some(
-      instrument => instrument.connectionParams.instrumentId === instrumentMode
-    );
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
-  ngOnDestroy() {
-    this.resultsSubscription?.unsubscribe();
-    if (this.instrumentsSubscription) {
-      this.instrumentsSubscription.unsubscribe();
-    }
+  stateOf(instrument: any): ConnectionState {
+    return this.connectionManager.connectionState(instrument);
+  }
+
+  /** The instruments in Settings first, then the ones that only have results. */
+  private show(): void {
+    const known = new Set(this.instruments.map(instrument => instrument.connectionParams.instrumentId));
+    this.rows = [
+      ...this.instruments.map(instrument => {
+        const name = instrument.connectionParams.instrumentId;
+        const counts = this.counts.find(item => item.name === name)
+          ?? { name, received: 0, synced: 0, waiting: 0, notSynced: 0, lastReceived: null, lastSynced: null };
+        return { ...counts, instrument };
+      }),
+      ...this.counts.filter(item => !known.has(item.name))
+    ];
+    const sum = (field: 'received' | 'synced' | 'waiting' | 'notSynced') => this.rows.reduce((total, row) => total + row[field], 0);
+    this.totals = { received: sum('received'), synced: sum('synced'), waiting: sum('waiting'), notSynced: sum('notSynced') };
+    this.cdRef.detectChanges();
   }
 }

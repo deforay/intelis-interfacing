@@ -1,160 +1,51 @@
-<!-- dashboard.component.html -->
-<div class="app-container">
-  <!-- Header Section -->
-  <header class="app-header">
-    <div class="page-title">
-      <h1>Dashboard</h1>
-      <p class="subtitle">Real-time monitoring and analytics</p>
-    </div>
-  </header>
+<div class="head">
+  <h1>Dashboard</h1>
+  <span>All results saved on this computer</span>
+</div>
 
-  <!-- Instrument Status Bar -->
-  <div class="status-overview">
-    <div class="status-card" *ngFor="let instrument of availableInstruments">
-      <div class="status-indicator"
-        [ngClass]="{'connected': instrument.isConnected, 'disconnected': !instrument.isConnected}">
-      </div>
-      <div class="status-info">
-        <span class="instrument-name">{{ instrument.connectionParams.instrumentId }}</span>
-        <span class="status-text"
-          [ngClass]="{'connected-text': instrument.isConnected, 'disconnected-text': !instrument.isConnected}">
-          {{ instrument.statusText }}
-        </span>
-      </div>
-    </div>
-  </div>
+<dl class="totals">
+  <div><dt>Results Received</dt><dd class="received">{{ totals.received | number }}</dd></div>
+  <div><dt>Synced to LIS</dt><dd>{{ totals.synced | number }}</dd></div>
+  <div><dt>Not Yet Synced</dt><dd>{{ totals.waiting | number }}</dd></div>
+  <div [class.problem]="totals.notSynced > 0"><dt>Could Not Sync</dt><dd>{{ totals.notSynced | number }}</dd></div>
+</dl>
 
-  <!-- Filter Section -->
-  <div class="filter-section">
-    <div class="filter-card">
-      <label for="instrumentSelect" class="filter-label">Select Instrument</label>
-      <div class="select-wrapper">
-        <i class="ph ph-microscope select-icon"></i>
-        <select id="instrumentSelect" [(ngModel)]="selectedInstrument" (change)="filterByInstrument()"
-          class="modern-select">
-          <option value="">All Instruments</option>
-          <option *ngFor="let instrument of instruments" [value]="instrument">
-            {{ instrument }}
-          </option>
-        </select>
-      </div>
-    </div>
-  </div>
-
-  <!-- Statistics Cards -->
-  <div class="stats-grid">
-    <div class="stat-card results-received">
-      <div class="stat-header">
-        <i class="ph ph-chart-line"></i>
-        <h3>Results Received from Instruments</h3>
-      </div>
-      <div class="stat-value">{{ totalReceivedFromInstrument }}</div>
-      <div class="stat-subtitle" *ngIf="selectedInstrument">{{ selectedInstrument }}</div>
-    </div>
-
-    <div class="stat-card results-synced">
-      <div class="stat-header">
-        <i class="ph ph-check-circle"></i>
-        <h3>Results Synced to LIS</h3>
-      </div>
-      <div class="stat-value">{{ syncedToLIS }}</div>
-      <div class="stat-subtitle" *ngIf="selectedInstrument">{{ selectedInstrument }}</div>
-    </div>
-
-    <div class="stat-card results-pending">
-      <div class="stat-header">
-        <i class="ph ph-clock"></i>
-        <h3>Awaiting Sync to LIS</h3>
-      </div>
-      <div class="stat-value">{{ pendingSyncToLIS }}</div>
-      <div class="stat-subtitle" *ngIf="selectedInstrument">{{ selectedInstrument }}</div>
-    </div>
-
-    <div class="stat-card results-failed">
-      <div class="stat-header">
-        <i class="ph ph-warning"></i>
-        <h3>Could Not Sync to LIS</h3>
-      </div>
-      <div class="stat-value">{{ unableSyncToLIS }}</div>
-      <div class="stat-subtitle" *ngIf="selectedInstrument">{{ selectedInstrument }}</div>
-    </div>
-  </div>
-
-  <!-- Recent Activity Section -->
-  <div class="activity-section">
-    <div class="section-header">
-      <h2>Recent Activity</h2>
-      <div class="section-actions">
-        <button class="btn btn-sm btn-outline-primary" (click)="fetchDashboardData()">
-          <i class="ph ph-arrows-clockwise"></i>
-          <span>Refresh</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="activity-grid">
-      <div class="activity-card">
-        <div class="activity-icon sync-icon">
-          <i class="ph ph-arrows-clockwise"></i>
-        </div>
-        <div class="activity-content">
-          <h4>Last Results Synced to LIS</h4>
-          <p class="activity-time">{{ (latestResult?.lims_sync_date_time | displayDateTime) || 'No sync data' }}</p>
-          <span class="activity-label" *ngIf="selectedInstrument">{{ selectedInstrument }}</span>
-        </div>
-      </div>
-
-      <div class="activity-card">
-        <div class="activity-icon result-icon">
-          <i class="ph ph-flask"></i>
-        </div>
-        <div class="activity-content">
-          <h4>Last Result Received from Instrument</h4>
-          <p class="activity-time">{{ (latestResult?.added_on | displayDateTime) || 'No results yet' }}</p>
-          <span class="activity-label" *ngIf="selectedInstrument">{{ selectedInstrument }}</span>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- The latest connection of each instrument, following the instrument filter above. -->
-  <div class="usage-section" *ngIf="filteredSessionDatasArray.length > 0">
-    <div class="section-header">
-      <h2>Connection History</h2>
-    </div>
-    <div class="usage-timeline">
-      <div class="timeline-item" *ngFor="let session of filteredSessionDatasArray">
-        <div class="timeline-marker" [ngClass]="{
-          'active': session.endTime === 'N/A' && isInstrumentCurrentlyAvailable(session.mode),
-          'unknown': session.endTime === 'N/A' && !isInstrumentCurrentlyAvailable(session.mode)
-        }"></div>
-        <div class="timeline-content">
-          <div class="session-info">
-            <span class="session-id">{{ session.mode }}</span>
-            <div class="session-times">
-              <div class="time-block start-time">
-                <i class="ph ph-play-circle"></i>
-                <span>{{ session.startTime }}</span>
-              </div>
-              <div class="time-block end-time" *ngIf="session.endTime !== 'N/A'">
-                <i class="ph ph-stop-circle"></i>
-                <span>{{ session.endTime }}</span>
-              </div>
-              <div class="time-block active"
-                *ngIf="session.endTime === 'N/A' && isInstrumentCurrentlyAvailable(session.mode)">
-                <i class="ph ph-circle active-indicator"></i>
-                <span>Active</span>
-              </div>
-              <div class="time-block unknown"
-                *ngIf="session.endTime === 'N/A' && !isInstrumentCurrentlyAvailable(session.mode)">
-                <i class="ph ph-question"></i>
-                <span>No end time recorded</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
+<div class="instruments">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Instrument</th>
+        <th scope="col">Connection</th>
+        <th scope="col" class="number">Received</th>
+        <th scope="col" class="number">Synced to LIS</th>
+        <th scope="col" class="number">Not Yet Synced</th>
+        <th scope="col" class="number">Could Not Sync</th>
+        <th scope="col">Last Result Received</th>
+        <th scope="col">Last Synced to LIS</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows; track row.name) {
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          <td>
+            @if (row.instrument) {
+              @let state = stateOf(row.instrument);
+              <span class="ui-dot" [class]="'ui-dot ' + tone(state)"></span> {{ label(row.instrument, state) }}
+            } @else {
+              Not in Settings
+            }
+          </td>
+          <td class="number">{{ row.received | number }}</td>
+          <td class="number">{{ row.synced | number }}</td>
+          <td class="number">{{ row.waiting | number }}</td>
+          <td class="number" [class.problem]="row.notSynced > 0">{{ row.notSynced | number }}</td>
+          <td>{{ (row.lastReceived | displayDateTime) || 'None yet' }}</td>
+          <td>{{ (row.lastSynced | displayDateTime) || 'Never' }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="8">No instruments yet. Add an instrument in Settings.</td></tr>
+      }
+    </tbody>
+  </table>
 </div>

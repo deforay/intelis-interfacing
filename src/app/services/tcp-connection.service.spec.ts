@@ -36,6 +36,8 @@ describe('TcpConnectionService usage statistics', () => {
     expect(service.recordConnectionFailure(connectionParams, 'ECONNREFUSED')).toBe(false);
 
     expect(databaseService.recordTelemetryEvent).toHaveBeenCalledTimes(2);
+    // The console explains the newest reason
+    expect(service.connectionError(connectionParams)).toBe('ECONNREFUSED');
     expect(databaseService.recordTelemetryEvent).toHaveBeenNthCalledWith(1, expect.objectContaining({
       eventType: 'instrument.connection_attempted'
     }));
@@ -96,7 +98,7 @@ describe('TcpConnectionService usage statistics', () => {
     expect(utilitiesService.logger).toHaveBeenNthCalledWith(
       2,
       'info',
-      expect.stringContaining('Will retry connection'),
+      expect.stringContaining('The tool tries to connect to'),
       connectionParams.instrumentId
     );
     vi.clearAllTimers();

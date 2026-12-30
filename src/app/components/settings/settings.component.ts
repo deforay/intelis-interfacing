@@ -3,13 +3,13 @@ import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRe
 import { FormBuilder, FormGroup, FormArray, Validators, AbstractControl, ValidatorFn } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ANALYZER_TYPES } from '../../constants/domain.constants';
+import { ANALYZER_TYPES, analyzerTypeLabel, protocolLabel } from '../../constants/domain.constants';
 import { ElectronService } from '../../core/services';
 import { ElectronStoreService } from '../../services/electron-store.service';
 import { UtilitiesService } from '../../services/utilities.service';
 import { SavedSecrets, sameMysqlLogin, sameServer } from '../../../../shared/page-settings';
 import { v4 as uuidv4 } from 'uuid';
-import { ConnectionManagerService } from '../../services/connection-manager.service';
+import { ConnectionManagerService, connectionTone } from '../../services/connection-manager.service';
 import { Subscription } from 'rxjs';
 import { DatabaseService, StoreUsage } from '../../services/database.service';
 import { LisApiService } from '../../services/lis-api.service';
@@ -49,7 +49,6 @@ import {
 export class SettingsComponent implements OnInit, OnDestroy {
   public settingsForm: FormGroup;
   public appPath: string = "";
-  public appVersion: string = null;
   public machineIps: string[] = [];
   public availableInstruments = [];
   private instrumentsSubscription: Subscription;
@@ -62,7 +61,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
   /** True once the form is saved or the operator discards the changes. */
   private mayLeave = false;
   private sectionSubscription: Subscription;
-  public sidebarCollapsed: boolean = true;
+  /** The instruments whose fields are shown. */
+  private readonly openInstruments = new Set<AbstractControl>();
   public readonly sections = [
     { id: 'system', label: 'System', icon: 'ph ph-gear' },
     { id: 'database', label: 'Database', icon: 'ph ph-database' },
@@ -142,15 +142,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
     return labels[scope] || scope.replace(/[:_-]+/g, ' ');
   }
 
-  get sectionSetupStatus(): Record<string, boolean> {
-    const common = this.settingsForm?.get('commonSettings');
-    const instruments = this.instrumentsSettings;
-    return {
-      system: !!(common?.get('labID')?.value && common?.get('labName')?.value),
-      database: !!(common?.get('mysqlHost')?.value),
-      instruments: instruments?.length > 0,
-      lisapi: this.intelisConnectionState.configured || !!this.settingsForm?.get('lisApiSettings.url')?.value
-    };
+  /** What the menu says beside a section. */
+  sectionNote(id: string): string {
+    const common = this.settingsForm.get('commonSettings');
+    switch (id) {
+      case 'system': return common.get('labID').value && common.get('labName').value ? '' : 'Not set up';
+      case 'database': return common.get('mysqlHost').value ? '' : 'Not used';
+      case 'instruments': return String(this.instrumentsSettings.length);
+      case 'lisapi':
+        return this.intelisConnectionState.configured || this.settingsForm.get('lisApiSettings.url').value ? '' : 'Not set up';
+      case 'forwarding': return this.resultWebhookState.enabled ? '' : 'Off';
+      default: return '';
+    }
   }
 
   constructor(
@@ -176,7 +179,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
       .sort((a, b) => (Number.parseInt(a.displayorder, 10) || Number.MAX_SAFE_INTEGER) - (Number.parseInt(b.displayorder, 10) || Number.MAX_SAFE_INTEGER));
     const lisApiConfigStore = this.electronStoreService.get('lisApiConfig');
     this.appPath = this.electronStoreService.get('appPath');
-    this.appVersion = this.electronStoreService.get('appVersion');
     this.machineIps = this.getMachineIps();
 
     // Initialize the form with the existing settings
@@ -249,10 +251,18 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
 
   ngOnInit(): void {
-    // A link can open a section: ?section=database
+    const [only, ...others] = this.instrumentsSettings.controls;
+    if (only && others.length === 0) this.openInstruments.add(only);
+
+    // A link can open a section, and one instrument in it: ?section=database
     this.sectionSubscription = this.route.queryParamMap.subscribe(params => {
       const section = params.get('section');
       if (this.sections.some(item => item.id === section)) this.setActiveSection(section);
+      const linked = this.instrumentsSettings.controls.find(item => item.get('analyzerMachineName').value === params.get('instrument'));
+      if (linked) {
+        this.openInstruments.add(linked);
+        setTimeout(() => document.querySelector('.instrument-row[aria-expanded="true"]')?.scrollIntoView({ block: 'start' }));
+      }
     });
 
     // Subscribe to instrument status
@@ -345,8 +355,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
       buttons: ['Cancel', 'Forget Connection'],
       defaultId: 0,
       title: 'Forget InteLIS Connection',
-      message: 'Forget the InteLIS connection on this computer?',
-      detail: 'This does not revoke the installation in InteLIS. You will need a Reconnect Code from the facility page to connect this computer again.'
+      message: 'Remove the InteLIS connection from this computer?',
+      detail: 'To connect this computer again, you need a Reconnect Code from the page of your facility in InteLIS.'
     });
     if (result.response !== 1) return;
 
@@ -527,7 +537,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   setActiveSection(sectionId: string): void {
     this.activeSection = sectionId;
-    this.sidebarCollapsed = true;
   }
 
   selectLisConnection(choice: 'intelis' | 'other'): void {
@@ -536,10 +545,6 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   showLisConnectionChoices(): void {
     this.lisConnectionChoice = null;
-  }
-
-  toggleSidebar(): void {
-    this.sidebarCollapsed = !this.sidebarCollapsed;
   }
 
   testLisApi(): void {
@@ -728,7 +733,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         cancelId: 0,
         title: 'Repair Database',
         message: 'Repair the database and restart?',
-        detail: 'The Interface Tool restarts and applies every database update again, on this computer and on MySQL. This takes a few seconds. Stored results and settings are kept.'
+        detail: 'The tool restarts and repairs the database on this computer and on MySQL. This takes a few seconds. Your results and settings are kept.'
       });
 
       if (result.response === 1) {
@@ -764,7 +769,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
       if (deletableRows === 0) {
         const mysqlNote = preview.mysql.available ? '' : ' The MySQL copy could not be checked.';
-        this.logCleanupMessage = `Nothing to clean up. Recent logs are being kept.${mysqlNote}`;
+        this.logCleanupMessage = `There are no old logs to delete.${mysqlNote}`;
         return;
       }
 
@@ -782,7 +787,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
         cancelId: 0,
         title: 'Confirm Log Cleanup',
         message: `Remove ${totalDeletableRows.toLocaleString()} old log entries?`,
-        detail: `Logs from the seven most recent days of activity will be kept. Test results, raw analyzer data, and usage statistics are not affected.${unavailableNote}\n\nThis action cannot be undone.`
+        detail: `The logs of the last seven days of use are kept. Results, raw data and usage statistics are not deleted.${unavailableNote}\n\nYou cannot get the deleted logs back.`
       });
       if (confirmation?.response !== 1) return;
 
@@ -796,11 +801,11 @@ export class SettingsComponent implements OnInit, OnDestroy {
         buttons: ['OK'],
         defaultId: 0,
         title: 'Log Cleanup Complete',
-        message: 'Old application logs were cleaned safely.',
+        message: 'The old logs are deleted.',
         detail: this.logCleanupMessage
       });
     } catch (error) {
-      this.logCleanupMessage = 'Log cleanup could not be completed.';
+      this.logCleanupMessage = 'The tool could not delete all old logs.';
       await this.electronService.ipcRenderer.invoke('show-confirm-dialog', {
         type: 'error',
         buttons: ['OK'],
@@ -868,7 +873,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       // Space freed by earlier runs, the background one included, counts
       // too, so MySQL is rebuilt whether or not anything was left to link.
       if (stores.includes('mysql')) {
-        this.storageMessage = 'Giving the freed space back to the disk (MySQL)…';
+        this.storageMessage = 'Making the MySQL database smaller…';
         this.cdRef.detectChanges();
         await this.databaseService.reclaimMysqlSpace();
       }
@@ -876,7 +881,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       await this.refreshStorageUsage();
       this.storageMessage = messages.filter(Boolean).join(' ');
     } catch (error) {
-      this.storageMessage = `Compact Storage stopped: ${error?.message ?? error}. What it already did stays done. Stored transmissions are unchanged.`;
+      this.storageMessage = `Compact Storage stopped: ${error?.message ?? error}. Your results and raw data are safe. You can start it again.`;
     } finally {
       this.compactionProgress = null;
       this.storageBusy = false;
@@ -888,20 +893,19 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   /** Links and trims every unlinked result, after asking. Null when the operator cancels. */
   private async compactStores(stores: ('sqlite' | 'mysql')[], unlinked: number): Promise<CompactionReport[] | null> {
-    const mysqlNote = stores.includes('mysql') ? ' Both this computer\'s database and the MySQL database are compacted.' : '';
+    const mysqlNote = stores.includes('mysql') ? ' This changes the database on this computer and the MySQL database.' : '';
     const confirmation = await this.electronService.ipcRenderer.invoke('show-confirm-dialog', {
       type: 'question',
       buttons: ['Cancel', 'Compact Storage'],
       defaultId: 1,
       cancelId: 0,
       title: 'Compact Storage',
-      message: `Link ${unlinked.toLocaleString()} results to their stored transmissions?`,
+      message: `Remove the extra copies of data from ${unlinked.toLocaleString()} results?`,
       detail:
-        'Each result is linked to the transmission it came from and keeps only its own records. ' +
-        'A result changes only when every record of its copy is in a stored transmission. ' +
-        'Stored transmissions are not changed or removed. No result is sent to the LIS again.' +
+        'The tool removes a copy only if the same data is also in Raw Data. ' +
+        'It does not delete results or raw data. It does not send results to the LIS again.' +
         `${mysqlNote}\n\n` +
-        'On a large database this takes several minutes. Results keep arriving while it runs.'
+        'This can take several minutes. The tool still receives results during this time.'
     });
     if (confirmation?.response !== 1) return null;
 
@@ -939,7 +943,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   private async offerSqliteRewrite(): Promise<string> {
     const freeBytes = await this.databaseService.sqliteFreeBytes();
     if (freeBytes < 1024 * 1024) {
-      return 'This computer\'s database has no free space worth giving back to the disk.';
+      return 'The database on this computer is already small enough.';
     }
     const autoConnect = this.electronStoreService.get('commonConfig')?.interfaceAutoConnect === 'yes';
     const choice = await this.electronService.ipcRenderer.invoke('show-confirm-dialog', {
@@ -947,20 +951,19 @@ export class SettingsComponent implements OnInit, OnDestroy {
       buttons: ['At Next Start', 'Restart Now'],
       defaultId: 0,
       cancelId: 0,
-      title: 'Give Space Back to the Disk',
-      message: `Restart now to give ${this.formatBytes(freeBytes)} back to the disk?`,
+      title: 'Restart to Finish',
+      message: `Restart the tool now to free ${this.formatBytes(freeBytes)} on the disk?`,
       detail:
-        'The tool rewrites this computer\'s database when it starts, before any instrument can connect. ' +
-        'Restarting interrupts every current instrument connection. Wait until no analyzer is sending. ' +
+        'A restart disconnects all instruments. Wait until no instrument sends results. ' +
         (autoConnect
-          ? 'Instruments reconnect when the tool opens again.'
-          : 'Connect the instruments again after the tool opens.') +
-        '\n\nWith At Next Start, the rewrite happens the next time the tool starts.'
+          ? 'The instruments connect again automatically after the restart.'
+          : 'After the restart, connect the instruments again.') +
+        '\n\nIf you choose At Next Start, the tool does this when it starts the next time.'
     });
     const restartNow = choice?.response === 1;
     await this.electronService.rewriteSqliteAtStart(restartNow);
     return restartNow
-      ? 'Restarting to give the space back to the disk…'
+      ? 'The tool restarts now…'
       : `${this.formatBytes(freeBytes)} goes back to the disk the next time the tool starts.`;
   }
 
@@ -1040,36 +1043,60 @@ export class SettingsComponent implements OnInit, OnDestroy {
     });
 
     this.instrumentsSettings.push(newInstrument);
+    this.openInstruments.add(newInstrument);
     this.instrumentsSettings.markAsDirty();
   }
 
-  confirmRemoval(index: number, analyzerMachineName: string, event: Event): void {
-    event.preventDefault();
-    const confirmed = window.confirm(`Are you sure you want to remove ${analyzerMachineName}?`);
-    if (confirmed) {
-      this.removeInstrument(index);
-    }
-  }
-
-
+  /** Takes effect when the settings are saved, so it can be undone here. */
   removeInstrument(index: number): void {
+    const removed = this.instrumentsSettings.at(index);
     this.instrumentsSettings.removeAt(index);
     this.instrumentsSettings.markAsDirty();
+    this.snackBar.open(`${removed.get('analyzerMachineName').value || 'The new instrument'} is removed when you press Save Settings.`, 'Undo', {
+      duration: 10000, horizontalPosition: 'center', verticalPosition: 'top'
+    }).onAction().subscribe(() => {
+      this.instrumentsSettings.insert(index, removed);
+      this.cdRef.detectChanges();
+    });
   }
 
-  resetInstrumentVariables(): void {
-    this.instrumentsSettings.controls.forEach(control => {
-      control.reset({
-        analyzerMachineType: '',
-        interfaceCommunicationProtocol: '',
-        analyzerMachineName: '',
-        analyzerMachineHost: '',
-        analyzerMachinePort: '',
-        interfaceConnectionMode: '',
-        displayorder: ''
-      });
-    });
-    console.log('Reset instrument variables.');
+  /** An instrument with a field to correct is always open, so the message is seen. */
+  isOpen(instrument: AbstractControl): boolean {
+    return instrument.invalid || this.openInstruments.has(instrument);
+  }
+
+  toggleInstrument(instrument: AbstractControl): void {
+    if (!this.openInstruments.delete(instrument)) this.openInstruments.add(instrument);
+  }
+
+  /** The state of the saved connection. An instrument that is not saved yet has none. */
+  instrumentTone(instrument: AbstractControl): string {
+    const name = instrument.get('analyzerMachineName').value;
+    const saved = this.availableInstruments.find(item => item.connectionParams.instrumentId === name);
+    return saved ? connectionTone(this.connectionManagerService.connectionState(saved)) : '';
+  }
+
+  instrumentSummary(instrument: AbstractControl): string {
+    const { analyzerMachineType, interfaceCommunicationProtocol, interfaceConnectionMode, analyzerMachineHost, analyzerMachinePort } = instrument.value;
+    const address = analyzerMachineHost && analyzerMachinePort ? `${analyzerMachineHost}:${analyzerMachinePort}` : '';
+    const mode = { tcpserver: 'TCP Server', tcpclient: 'TCP Client' }[interfaceConnectionMode as string] ?? '';
+    return [analyzerTypeLabel(analyzerMachineType), protocolLabel(interfaceCommunicationProtocol), mode, address].filter(Boolean).join(' · ');
+  }
+
+  /**
+   * The addresses a server can listen at. The saved one stays in the list when
+   * this computer does not have it now, such as with an unplugged cable.
+   * Without it the field looks empty.
+   */
+  addressesFor(instrument: AbstractControl): string[] {
+    const saved = instrument.get('analyzerMachineHost').value;
+    return !saved || this.machineIps.includes(saved) ? this.machineIps : [...this.machineIps, saved];
+  }
+
+  /** 0.0.0.0 means every address, so it is never missing. */
+  isMissingAddress(instrument: AbstractControl): boolean {
+    const saved = instrument.get('analyzerMachineHost').value;
+    return !!saved && saved !== '0.0.0.0' && !saved.startsWith('127.') && !this.machineIps.includes(saved);
   }
 
   updateSettings(): void {
@@ -1162,12 +1189,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
       const controlsWithErrors = this.findInvalidControls(this.settingsForm);
       console.log('Fields with validation errors:', controlsWithErrors);
 
-      // Highlight invalid fields (optional)
       this.markInvalidControlsAsTouched(this.settingsForm);
+      this.setActiveSection(this.sectionToCorrect());
 
       // Show error notification
       const errorNotification = document.createElement('div');
-      errorNotification.textContent = 'Please fix the validation errors before saving';
+      errorNotification.textContent = 'Some fields are not correct. Look for the red text.';
       errorNotification.style.position = 'fixed';
       errorNotification.style.top = '20px';
       errorNotification.style.left = '50%';
@@ -1183,6 +1210,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
         errorNotification.remove();
       }, 5000);
     }
+  }
+
+  private sectionToCorrect(): string {
+    if (this.instrumentsSettings.invalid) return 'instruments';
+    if (this.settingsForm.get('lisApiSettings').invalid) return 'lisapi';
+    const system = ['labID', 'labName', 'interfaceAutoConnect', 'timeZone'];
+    return system.some(name => this.settingsForm.get(`commonSettings.${name}`).invalid) ? 'system' : 'database';
   }
 
   // Helper method to find invalid controls
@@ -1233,13 +1267,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
       () => {
         this.electronService.openDialog('showMessageBox', {
           type: 'info',
-          message: 'MySQL Connected successfully. Please click on SAVE SETTINGS to update these settings.'
+          message: 'The connection to MySQL works. Press Save Settings to keep these settings.'
         });
       },
       (err: { message?: string }) => {
         this.electronService.openDialog('showMessageBox', {
           type: 'error',
-          message: `Unable to connect to MySQL database on host ${commonSettings.mysqlHost}`,
+          message: `Cannot connect to MySQL at ${commonSettings.mysqlHost}.`,
           detail: `${err?.message ?? err}\n\nPlease check if all the database connection settings are correct and MySQL server is running.`
         });
       }
@@ -1376,7 +1410,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     if (inspected?.status === 'cancelled') return;
 
     if (inspected?.status !== 'success') {
-      await this.showBackupDialog('error', 'Import Failed', 'That file could not be read as a settings export.', inspected?.message);
+      await this.showBackupDialog('error', 'Import Failed', 'This file is not a settings file of this tool.', inspected?.message);
       return;
     }
 

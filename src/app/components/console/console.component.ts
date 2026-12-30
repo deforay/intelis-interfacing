@@ -4,7 +4,7 @@ import { EMPTY, merge, Subscription } from 'rxjs';
 import { catchError, debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
 import { analyzerTypeLabel, CONNECTION_MODE, protocolLabel } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
-import { ConnectionManagerService, ConnectionState } from '../../services/connection-manager.service';
+import { ConnectionManagerService, ConnectionState, connectionLabel, connectionTone } from '../../services/connection-manager.service';
 import { InstrumentInterfaceService } from '../../services/instrument-interface.service';
 import { LogBufferService } from '../../services/log-buffer.service';
 import { TcpConnectionService } from '../../services/tcp-connection.service';
@@ -89,20 +89,15 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     return this.connectionManager.connectionState(instrument);
   }
 
-  tone(state: ConnectionState): 'ok' | 'wait' | 'bad' {
-    if (state === 'connected' || state === 'receiving') return 'ok';
-    return state === 'waiting' || state === 'starting' ? 'wait' : 'bad';
-  }
+  readonly tone = connectionTone;
 
-  stateLabel(instrument: any, state: ConnectionState): string {
-    switch (state) {
-      case 'connected': return 'Connected';
-      case 'receiving': return 'Receiving data';
-      case 'waiting': return 'Waiting for the instrument';
-      case 'starting': return this.isServer(instrument) ? 'Starting' : 'Connecting';
-      case 'failing': return this.isServer(instrument) ? 'Cannot start' : 'Cannot connect';
-      default: return 'Not connected';
-    }
+  readonly stateLabel = connectionLabel;
+
+  /** Why this computer cannot open the port of a server. */
+  portProblem(instrument: any): 'address' | 'used' | 'other' {
+    const code = this.tcpService.connectionError(instrument.connectionParams);
+    if (code === 'EADDRNOTAVAIL') return 'address';
+    return code === 'EADDRINUSE' ? 'used' : 'other';
   }
 
   isServer(instrument: any): boolean {
@@ -126,7 +121,7 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     if (this.tone(state) === 'ok' && instrument.lastConnectTime) {
       facts.push(`connected since ${this.utilitiesService.humanReadableDateTime(instrument.lastConnectTime)}`);
     } else if (instrument.lastDisconnectTime) {
-      facts.push(`last connected until ${this.utilitiesService.humanReadableDateTime(instrument.lastDisconnectTime)}`);
+      facts.push(`disconnected since ${this.utilitiesService.humanReadableDateTime(instrument.lastDisconnectTime)}`);
     }
     return facts.filter(Boolean);
   }

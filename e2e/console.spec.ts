@@ -70,7 +70,7 @@ test.describe('Console', () => {
     await start([instrument('HL7-1', PORT, 1)]);
     const lines = page.locator('app-console .lines');
     await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('The instrument must start the connection.')).toBeVisible();
+    await expect(page.getByText('Now connect from the instrument.')).toBeVisible();
     await expect(page.locator('.instruments')).toHaveCount(0);
 
     const wire = await connect();
@@ -91,37 +91,39 @@ test.describe('Console', () => {
     await page.getByPlaceholder('Search Sample ID, test type or instrument').fill('FIRST-30');
     await expect(page.locator('app-results mat-row')).toHaveCount(1);
     await open('Dashboard');
-    await expect(page.locator('.results-received .stat-value')).toHaveText('32');
+    await expect(page.locator('app-dashboard .received')).toHaveText('32');
     await open('Console');
     await expect.poll(acknowledged).toEqual([...first, 'AWAY-1', 'AWAY-2']);
 
     // A line being read stays where it is
     await lines.evaluate(element => { element.scrollTop = -600; });
-    await expect(page.getByText('Scrolled up')).toBeVisible();
+    await expect(page.getByText('Older lines')).toBeVisible();
     const read = lines.locator('.line', { hasText: 'Sent HL7 ACK for message: M-FIRST-29' });
     const place = async () => Math.round((await read.boundingBox()).y);
     const before = await place();
     await send(wire, ['LATER-1', 'LATER-2']);
     await expect.poll(acknowledged).toContain('LATER-2');
     expect(Math.abs(await place() - before)).toBeLessThanOrEqual(1);
-    await page.getByRole('button', { name: 'Jump to Latest' }).click();
+    await page.getByRole('button', { name: 'Go to Latest' }).click();
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
     await expect(lines.locator('.line', { hasText: 'Sent HL7 ACK for message: M-LATER-2' })).toBeInViewport();
 
     // Analyzers close the connection between runs. The tool still waits.
     wire.destroy();
     await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible();
-    await expect(page.locator('.facts')).toContainText('last connected until');
+    await expect(page.locator('.facts')).toContainText('disconnected since');
 
     // Removing the instrument asks to be saved, then closes its port
     await open('Settings');
     await page.getByText('Instruments', { exact: true }).click();
-    page.once('dialog', dialog => dialog.accept());
-    await page.locator('app-settings .btn-danger').click();
+    await page.getByRole('button', { name: 'Remove Instrument' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.locator('app-settings .instrument-row')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Remove Instrument' }).click();
     await open('Results');
     await expect(page.getByText('Your changes are not saved.')).toBeVisible();
     await page.getByRole('button', { name: 'Save Settings' }).click();
-    await expect(page.getByRole('heading', { name: 'No Instruments Configured' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'No Instruments Added' })).toBeVisible({ timeout: 15000 });
     await expect.poll(() => new Promise<boolean>(resolve => {
       const socket = net.connect(PORT, '127.0.0.1', () => { socket.destroy(); resolve(true); });
       socket.on('error', () => resolve(false));
@@ -143,11 +145,38 @@ test.describe('Console', () => {
     expect((await page.locator('.top-bar').boundingBox()).height).toBeLessThan(60);
   });
 
+  test('says which address is missing, and keeps it in Settings', async () => {
+    await start([{ ...instrument('HL7-1', PORT, 1), analyzerMachineHost: '192.0.2.10' }]);
+    await expect(page.getByText('This computer does not have the IP address 192.0.2.10 now.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open Port Now' })).toBeVisible();
+
+    // The button opens the fields of this instrument
+    await page.getByRole('link', { name: 'Change in Settings' }).click();
+    await expect(page.locator('app-settings .instrument-row')).toContainText('192.0.2.10');
+    await expect(page.getByLabel('IP Address')).toHaveValue('192.0.2.10');
+
+    // An instrument with a field to correct opens, and nothing is saved
+    await page.getByLabel('Port Number').fill('99999999');
+    await page.getByText('System', { exact: true }).click();
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(page.getByLabel('Port Number')).toBeVisible();
+  });
+
+  test('says that another program uses the port', async () => {
+    const other = net.createServer().listen(PORT, '127.0.0.1');
+    try {
+      await start([instrument('HL7-1', PORT, 1)]);
+      await expect(page.getByText(`Another program on this computer already uses port ${PORT}.`)).toBeVisible();
+    } finally {
+      other.close();
+    }
+  });
+
   test('asks before it leaves Settings with changes that are not saved', async () => {
     await start([]);
-    await expect(page.getByRole('heading', { name: 'No Instruments Configured' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'No Instruments Added' })).toBeVisible();
     await page.getByRole('link', { name: 'Go to Settings' }).click();
-    await expect(page.getByRole('heading', { name: 'Instruments Configuration' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Instruments' })).toBeVisible();
     await page.getByText('System', { exact: true }).click();
     await page.getByLabel('Lab Name').first().fill('Changed Lab');
 

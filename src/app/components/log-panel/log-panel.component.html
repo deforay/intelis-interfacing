@@ -3,7 +3,7 @@
     <h2>{{ heading }}</h2>
     <span class="follow">
       <span class="ui-dot" [class.ok]="following" [class.wait]="!following"></span>
-      {{ following ? 'Live' : 'Scrolled up' }}
+      {{ following ? 'Live' : 'Older lines' }}
     </span>
     <span class="ui-space"></span>
     <select class="ui-field" [ngModel]="view.level" (ngModelChange)="setLevel($event)" [attr.aria-label]="'Filter by level: ' + heading">
@@ -31,12 +31,12 @@
           <span class="text">{{ entry.message | logText }}</span>
         </div>
       } @empty {
-        <div class="none">{{ view.logs.length > 0 ? 'No line matches the filter.' : 'No logs to show.' }}</div>
+        <div class="none">{{ view.logs.length > 0 ? 'No logs found for this filter.' : 'No logs to show.' }}</div>
       }
     </div>
     @if (!following) {
       <button type="button" class="ui-btn ui-btn-primary jump" (click)="jumpToLatest()">
-        <i class="ph ph-arrow-down"></i> Jump to Latest
+        <i class="ph ph-arrow-down"></i> Go to Latest
       </button>
     }
   </div>

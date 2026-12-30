@@ -22,6 +22,25 @@ import {
  */
 export type ConnectionState = 'connected' | 'receiving' | 'waiting' | 'starting' | 'failing' | 'stopped';
 
+/** What a state is called on every page. */
+export function connectionLabel(instrument: any, state: ConnectionState): string {
+  const isServer = instrument.connectionParams.connectionMode === CONNECTION_MODE.SERVER;
+  switch (state) {
+    case 'connected': return 'Connected';
+    case 'receiving': return 'Receiving data';
+    case 'waiting': return 'Waiting for the instrument';
+    case 'starting': return isServer ? 'Starting' : 'Connecting';
+    case 'failing': return isServer ? 'Port not open' : 'Cannot connect';
+    default: return 'Not connected';
+  }
+}
+
+/** How a state is coloured on every page. */
+export function connectionTone(state: ConnectionState): 'ok' | 'wait' | 'bad' {
+  if (state === 'connected' || state === 'receiving') return 'ok';
+  return state === 'waiting' || state === 'starting' ? 'wait' : 'bad';
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -306,22 +325,6 @@ export class ConnectionManagerService implements OnDestroy {
       return;
     }
 
-    // Generate a unique session ID
-    const sessionId = this.generateUuid();
-    const connectionMode = instrument.connectionParams.instrumentId;
-    const startTime = this.getFormattedDateTime();
-
-    // Store session data
-    let storedData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
-    if (!storedData[connectionMode]) {
-      storedData[connectionMode] = [];
-    }
-    storedData[connectionMode].push({
-      sessionId,
-      startTime
-    });
-    localStorage.setItem('sessionDatas', JSON.stringify(storedData));
-
     // Update instrument state before connecting
     if (instrumentFromMap) {
       instrumentFromMap.connectionInProcess = true;
@@ -357,18 +360,6 @@ export class ConnectionManagerService implements OnDestroy {
       this.notifyInstrumentsChanged();
     }
 
-    // Update session data
-    let sessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
-    if (!sessionData[connectionMode]) {
-      sessionData[connectionMode] = {
-        sessionId: this.generateUuid(),
-        startTime: this.getFormattedDateTime()
-      };
-    } else {
-      sessionData[connectionMode].startTime = this.getFormattedDateTime();
-    }
-    localStorage.setItem('sessionDatas', JSON.stringify(sessionData));
-
     console.log(`Waiting ${portReleaseDelay}ms for port release before reconnecting ${instrument.connectionParams.instrumentId}`);
 
     // Wait for port to be released
@@ -393,13 +384,6 @@ export class ConnectionManagerService implements OnDestroy {
     const connectionMode = instrument.connectionParams.instrumentId;
     this.clearInstrumentTimers(connectionMode);
 
-    // Update session data with disconnect time
-    const sessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
-    if (sessionData[connectionMode]) {
-      sessionData[connectionMode].endTime = this.getFormattedDateTime();
-      localStorage.setItem('sessionDatas', JSON.stringify(sessionData));
-    }
-
     // Disconnect the instrument
     this.instrumentInterfaceService.disconnect(instrument);
   }
@@ -414,11 +398,6 @@ export class ConnectionManagerService implements OnDestroy {
   private recordDisconnect(instrument: any): void {
     const instrumentId = instrument.connectionParams.instrumentId;
     instrument.lastDisconnectTime = this.getFormattedDateTime();
-    const sessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
-    if (sessionData[instrumentId]) {
-      sessionData[instrumentId].endTime = instrument.lastDisconnectTime;
-      localStorage.setItem('sessionDatas', JSON.stringify(sessionData));
-    }
   }
 
   private updateInstrumentStatusSubscription(instrument: any) {
@@ -519,10 +498,6 @@ export class ConnectionManagerService implements OnDestroy {
         }
       }));
     }
-  }
-
-  private generateUuid(): string {
-    return uuidv4();
   }
 
   private getFormattedDateTime(): string {

@@ -5,21 +5,15 @@ storing, is the LIS taking.
 
 ## The analyzer will not connect
 
-**In TCP Server mode** the tool waits and the analyzer dials in. The log should
+**In TCP Server mode**, the instrument connects to this computer. The tool cannot start this connection. The log should
 say `Server bound and listening on <address>:<port>` shortly after you press
 **Start Server**. If it does not:
 
-- The address must be one this machine actually has. `127.0.0.1` only accepts
-  connections from the same machine, which is not what you want when the
-  analyzer is a separate box on the network.
-- Something else may already hold the port. Two instruments configured on the
-  same port is the usual cause. A second copy of the tool left running is
-  another.
+- The IP address must be an address of this computer. `127.0.0.1` works only for programs on this computer. If the instrument is a separate machine, choose another address.
+- Another program can already use the port. Check that two instruments do not have the same port. Check that a second copy of the tool is not open.
 - A firewall between the analyzer and this machine has to allow the port.
 
-**In TCP Client mode** the tool dials the analyzer, so the analyzer has to be
-listening and reachable. Confirm the address and port on the analyzer's own
-configuration screen.
+**In TCP Client mode**, the tool connects to the instrument. The LIS (host) connection of the instrument must be on. Compare the address and the port with the settings on the instrument.
 
 ## It connects, but no results arrive
 

@@ -1035,6 +1035,18 @@ describe('DatabaseService recent results', () => {
     expect(await service.listResultInstruments()).toEqual(['ASTM-1', 'ASTM-2']);
   });
 
+  it('counts the results of each instrument by what the LIS did with them', async () => {
+    const counts = await createService().countResultsByInstrument();
+
+    expect(counts.map(item => item.name)).toEqual(['ASTM-1', 'ASTM-2']);
+    const rows = await createService().execSqlite('SELECT machine_used, lims_sync_status FROM orders', []);
+    for (const item of counts) {
+      const own = rows.filter((row: any) => row.machine_used === item.name).map((row: any) => Number(row.lims_sync_status));
+      expect(item.received).toBe(own.length);
+      expect([item.waiting, item.synced, item.notSynced]).toEqual([0, 1, 2].map(status => own.filter((value: number) => value === status).length));
+    }
+  });
+
   it('reads the newest result with its unit for the console', async () => {
     const service = createService();
     service.checkMysqlConnection = vi.fn((_params, _success, failed) => failed());
