@@ -1062,18 +1062,20 @@ describe('DatabaseService recent results', () => {
 
   it('sends a result to InteLIS again without MySQL', async () => {
     const service = createService();
-    const add = `INSERT INTO orders (order_id, machine_used, lims_sync_status) VALUES (?, 'HL7-9', '2')`;
+    const add = `INSERT INTO orders (order_id, test_id, test_unit, machine_used, lims_sync_status) VALUES (?, ?, ?, 'HL7-9', '2')`;
     await service.execSqlite('DELETE FROM orders', []);
-    // Two results of one sample. Only the selected one is sent
-    await service.execSqlite(add, ['SAMPLE-A']);
-    await service.execSqlite(add, ['SAMPLE-A']);
-    const [first, second] = await service.execSqlite('SELECT id FROM orders ORDER BY id', []);
+    await service.execSqlite(add, ['SAMPLE-A', 'HIVVL', 'cp/mL']);
+    await service.execSqlite(add, ['SAMPLE-A', 'HIVVL', 'log cp/mL']);
+    await service.execSqlite(add, ['SAMPLE-A', 'HCVVL', 'IU/mL']);
+    await service.execSqlite(add, ['SAMPLE-B', 'HIVVL', 'cp/mL']);
+    const [first] = await service.execSqlite('SELECT id FROM orders ORDER BY id', []);
 
-    await firstValueFrom(service.reSyncRecord('SAMPLE-A', second.id));
+    await firstValueFrom(service.reSyncRecord('SAMPLE-A', first.id));
 
-    const pending = (await service.fetchPendingIntelisResults(10)).rows.map((row: any) => row.id);
-    expect(pending).toEqual([second.id]);
-    expect(pending).not.toContain(first.id);
+    // InteLIS needs both values of the test. The other test and sample stay as they are
+    const pending = (await service.fetchPendingIntelisResults(10)).rows;
+    expect(pending.map((row: any) => [row.order_id, row.test_id, row.test_unit]))
+      .toEqual([['SAMPLE-A', 'HIVVL', 'cp/mL'], ['SAMPLE-A', 'HIVVL', 'log cp/mL']]);
   });
 
   it('counts failed runs as the instrument sent them, for any instrument name', async () => {
