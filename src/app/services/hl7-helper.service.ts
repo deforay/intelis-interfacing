@@ -499,7 +499,9 @@ export class HL7HelperService {
     const count = (group: string[], type: string) => group.filter(segment => segment.startsWith(type)).length;
     const listed = groups.slice(0, -1).every(group => count(group, 'OBX|') === 0 && count(group, 'OBR|') === 0);
     if (listed) {
-      const results = count(groups.at(-1), 'OBX|');
+      const results = groups.at(-1).filter(segment =>
+        segment.startsWith('OBX|') && !/^OBX\|[^|]*\|DR\|RunTimeRange(?:[\^|]|$)/.test(segment)
+      ).length;
       if (results >= groups.length) {
         return wholeMessage();
       }
