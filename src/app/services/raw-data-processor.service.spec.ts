@@ -86,6 +86,16 @@ describe('RawDataProcessorService', () => {
     expect(instrumentInterface.processHL7Message).not.toHaveBeenCalled();
   });
 
+  it('does not reprocess the data of a removed instrument as another one with a similar name', async () => {
+    const { service, instrumentInterface } = createService();
+    const data = 'MSH|^~\\&|ANALYZER|LAB001|LIS|LAB001|20260714113000||OUL^R22|MSG-002|P|2.5.1';
+
+    const result = await service.reprocessRawData([{ id: 1, instrument_id: 'ANALYZER-10', data }, { id: 2, instrument_id: 'ANALYZER', data }]);
+
+    expect(result).toMatchObject({ success: 0, failed: 2 });
+    expect(instrumentInterface.processHL7Message).not.toHaveBeenCalled();
+  });
+
   it('reports failure when a message with results produces no persisted results', async () => {
     const { service, instrumentInterface } = createService();
     instrumentInterface.processHL7Message.mockResolvedValue([]);

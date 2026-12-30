@@ -1,3 +1,4 @@
+import { instrumentNamed } from '../../../shared/instrument-name';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { ElectronStoreService } from './electron-store.service';
@@ -100,14 +101,12 @@ export class RawDataProcessorService {
   public readonly backgroundCompaction$ = this.backgroundCompaction.asObservable();
 
   private instrumentsSettings: any = null;
-  private readonly commonSettings: any = null;
 
   constructor(
     private readonly utilsService: UtilitiesService,
     private readonly electronStoreService: ElectronStoreService,
     private readonly instrumentInterfaceService: InstrumentInterfaceService
   ) {
-    this.commonSettings = this.electronStoreService.get('commonConfig');
     this.instrumentsSettings = this.electronStoreService.get('instrumentsConfig');
   }
 
@@ -427,42 +426,13 @@ export class RawDataProcessorService {
     }
   }
 
-  private getInstrumentSettings(analyzerMachineName: string): any {
-    if (!Array.isArray(this.instrumentsSettings) || !analyzerMachineName) {
-      return null;
-    }
-
-    const instrumentSettings = this.instrumentsSettings.find(
-      (inst: any) =>
-        inst.analyzerMachineName?.toLowerCase() === analyzerMachineName.toLowerCase()
-    );
-
-    if (instrumentSettings) {
-      return instrumentSettings;
-    }
-
-    const flexMatch = this.instrumentsSettings.find(
-      (inst: any) =>
-        inst.analyzerMachineName &&
-        (inst.analyzerMachineName.toLowerCase().includes(analyzerMachineName.toLowerCase()) ||
-          analyzerMachineName.toLowerCase().includes(inst.analyzerMachineName.toLowerCase()))
-    );
-
-    if (flexMatch) {
-      this.utilsService.logger('info', `Flexible match found for ${analyzerMachineName}`, analyzerMachineName);
-      return flexMatch;
-    }
-
-    return null;
-  }
-
   private connectionFor(instrumentSettings: any): InstrumentConnectionStack {
     const protocol = instrumentSettings.interfaceCommunicationProtocol;
     return {
       instrumentId: instrumentSettings.analyzerMachineName,
       machineType: instrumentSettings.analyzerMachineType,
       connectionProtocol: protocol,
-      labName: instrumentSettings.labName || 'Default Lab',
+      labName: instrumentSettings.labName || this.electronStoreService.get('commonConfig')?.labName || '',
       resultRules: effectiveResultRules(instrumentSettings, protocol),
       transmissionStatusSubject: new BehaviorSubject<boolean>(false),
       statusSubject: new BehaviorSubject<boolean>(true),
@@ -476,9 +446,9 @@ export class RawDataProcessorService {
 
   private async reprocessEntry(entry: any, stats: ResultSaveStats): Promise<ReprocessOutcome> {
     const instrumentId = entry.instrument_id || entry.machine;
-    const instrumentSettings = this.getInstrumentSettings(instrumentId);
+    const instrumentSettings = instrumentNamed(instrumentId, this.instrumentsSettings);
     if (!instrumentSettings) {
-      throw new Error(`No settings found for instrument: ${instrumentId}`);
+      throw new Error(`Settings has no instrument named ${instrumentId}. Add it with this name, then try again.`);
     }
 
     // The results are linked to the transmission they are read from, which
@@ -691,7 +661,7 @@ export class RawDataProcessorService {
 
   private async compactTransmission(store: RawDataStore, entry: any, report: CompactionReport, settled: SettledResults | null): Promise<void> {
     const dbService = this.instrumentInterfaceService.dbService;
-    const instrumentSettings = this.getInstrumentSettings(entry.instrument_id || entry.machine);
+    const instrumentSettings = instrumentNamed(entry.instrument_id || entry.machine, this.instrumentsSettings);
     if (!instrumentSettings) {
       report.skippedTransmissions++;
       return;

@@ -1,3 +1,4 @@
+import { instrumentNamed } from '../../../shared/instrument-name';
 import { describe, expect, it } from 'vitest';
 import {
   applyResultRules,
@@ -91,5 +92,22 @@ describe('result rules', () => {
     it('takes the replacement literally', () => {
       expect(applyResultRules('<20', [{ match: 'exact', value: '<20', replaceWith: '$1 $& <' }]).value).toBe('$1 $& <');
     });
+  });
+});
+
+describe('the settings of an instrument by its name', () => {
+  const upper = { analyzerMachineName: 'COBAS-A', resultRules: [{ match: 'exact', value: 'a', replaceWith: 'b' }] };
+  const lower = { analyzerMachineName: 'cobas-a', resultRules: [] };
+
+  it('takes the exact name before one that differs only in capital letters or spaces', () => {
+    expect(instrumentNamed('cobas-a', [upper, lower])).toBe(lower);
+    expect(instrumentNamed('COBAS-A', [lower, upper])).toBe(upper);
+    expect(instrumentNamed(' Cobas-A ', [upper])).toBe(upper);
+  });
+
+  it('never takes a name that is only similar', () => {
+    expect(instrumentNamed('COBAS-A1', [upper, lower])).toBeUndefined();
+    expect(instrumentNamed('COBAS', [upper, lower])).toBeUndefined();
+    expect(instrumentNamed('', [{ analyzerMachineName: '' }])).toBeUndefined();
   });
 });
