@@ -1,79 +1,77 @@
 # Console
 
-The console is where you connect instruments and watch results arrive.
+The console shows if each instrument is connected, and what it sends.
 
-The menu at the top opens every page: **Console**, **Results**, **Raw Data**,
-**Dashboard** and **Settings**. To the right of the menu:
+The menu at the top opens the pages **Console**, **Results**, **Raw Data**,
+**Dashboard** and **Settings**. On the right side you see:
 
-- **MySQL Connected** or **MySQL Disconnected**: whether the tool reaches the
-  MySQL database. Press it to open the database settings. It does not appear
-  when MySQL is not set up.
-- **System Logs**: messages about the tool itself. A number counts the warnings
-  and errors since you last opened it.
+- **MySQL Connected** or **MySQL Disconnected**. Press it to open the database
+  settings. It shows only if MySQL is set up.
+- **System Logs**. These are messages about the tool itself. The number counts the
+  warnings and errors since you last opened it.
 - The version of the tool.
 
 ## Instrument connections
 
-With two or more instruments, a list on the left shows each one and its state.
-Press an instrument to see its connection and its log. With one instrument, the
-list does not appear.
+If you have two or more instruments, a list on the left shows each instrument and
+its state. Press an instrument to see its connection and its log. If you have one
+instrument, there is no list.
 
 | State | What it means | What to do |
 |-------|---------------|------------|
-| **Connected** | The connection is open. | Nothing. |
-| **Receiving data** | A transmission is arriving. | Nothing. |
-| **Waiting for the instrument** | The tool is ready, in TCP Server mode. Only the instrument can start the connection. An instrument that closes its connection between runs also shows this. | On the instrument, enter the address and port that the console shows. Then turn on its LIS (host) connection. |
-| **Starting** or **Connecting** | The tool opens the port, or calls the instrument. | Wait a few seconds. |
-| **Cannot connect** | In TCP Client mode, the instrument does not answer. The tool tries to connect to it again automatically. | Check that the instrument is on. Check that its LIS (host) connection is on. Press **Change in Settings** to check the address and the port. Then press **Try Again Now**. |
-| **Port not open** | In TCP Server mode, this computer cannot open the port, so the instrument cannot connect. The tool tries to open the port again automatically. | Read the red message. It says if this computer does not have the IP address, or if another program uses the port. Press **Change in Settings** to correct it. After you connect a cable or close the other program, press **Try Again Now**. |
+| **Connected** | The instrument and the tool are connected. | Nothing. |
+| **Receiving data** | The instrument sends data now. | Nothing. |
+| **Waiting for the instrument** | The tool is ready (TCP Server mode). Only the instrument can start the connection. Some instruments close the connection between tests. Then you also see this state. | On the instrument, enter the address and the port that the console shows. Then turn on its LIS (host) connection. |
+| **Starting** or **Connecting** | The tool opens the port, or connects to the instrument. | Wait a few seconds. |
+| **Cannot connect** | The instrument does not answer (TCP Client mode). The tool tries to connect again automatically. | Check that the instrument is on. Check that its LIS (host) connection is on. Press **Change in Settings** to check the address and the port. Then press **Try Again Now**. |
+| **Port not open** | This computer cannot open the port (TCP Server mode), so the instrument cannot connect. The tool tries to open the port again automatically. | Read the red message. It tells you if this computer does not have the IP address, or if another program uses the port. Press **Change in Settings** to correct it. If you connected a cable or closed the other program, press **Try Again Now**. |
 | **Not connected** | The connection is stopped. | Press **Connect** or **Start Server**. |
 
-If **Skip Sign-in and Connect at Startup** is on, the tool connects every
-instrument at startup. If it is off, sign in, then press **Connect** or
-**Start Server** for each instrument.
+If **Skip Sign-in and Connect at Startup** is **Yes**, the tool connects all
+instruments when it opens. If it is **No**, sign in first. Then press **Connect**
+or **Start Server** for each instrument.
 
-!!! warning "Results only arrive while an instrument shows as connected"
+!!! warning "Results arrive only while the instrument is connected"
 
-    An analyzer that finishes a run while the tool is disconnected does not
-    normally queue the result and send it later. Most will report the
-    transmission as failed and leave the result to be re-sent by hand from the
-    analyzer's own screen.
+    If the tool is not connected when a test ends, most instruments do not send the
+    result again by themselves. Send the result again from the screen of the
+    instrument.
 
 ### Connection logs
 
-The connection log shows each line as it is written, with the newest line at the
-bottom. It shows the messages of the instrument as they were received. Each HL7
-segment or ASTM record starts on its own line.
+The connection log shows what the instrument sends and what the tool does. The
+newest line is at the bottom.
 
-- To read earlier lines, scroll up. The log then holds still, and new lines
-  still arrive below. Press **Go to Latest** to follow the log again.
-- To find a line, choose a level or type in **Search logs**. If no line fits,
-  press **Show All Logs** to see every line again.
-- **Copy** copies the lines that are shown, the newest first.
-- **Clear View** empties the view. The log files do not change.
+- To read older lines, scroll up. The log then stops moving, but new lines still
+  arrive. Press **Go to Latest** to see the newest lines again.
+- To find a line, choose a level or type in **Search logs**. If no line fits, press
+  **Show All Logs** to see all lines again.
+- To copy the lines that you see, press **Copy**. The newest line is first.
+- To empty the view, press **Clear View**. This does not change the log files.
 
-The log is the first place to look when something is not working, and it is
-written to be read by someone who is not a programmer. Lines you will see
-regularly:
+If something does not work, read this log first. These lines are common:
 
 | Line | What it means |
 |------|---------------|
-| `Server bound and listening on <address>:<port>. Waiting for a client to connect…` | The tool is ready and waiting for the analyzer to connect. |
-| `Client <address> has connected to the Interfacing Server <address>:<port>` | The analyzer opened a connection. |
-| The protocol name, `Receiving....` and the record text (ASTM), or `Receiving HL7 data` | A transmission is arriving. |
-| `Sending ACK` (ASTM), or `Sent HL7 ACK for message:` and the message ID | The tool acknowledged what it received, as the protocol requires. |
-| `Could not save the ASTM message. Asked the instrument to send it again` | The tool could not store this message. Check that the disk is not full. If the result does not appear, send it again from the instrument. |
-| `Could not save the HL7 message. Send it again from the instrument:` and the message ID | The tool could not store everything in this message. Check that the disk is not full. Then send the result again from the instrument. |
-| `Successfully saved result :` followed by the test and sample IDs | A result was stored. |
-| `Client <address>:<port> disconnected normally` | The analyzer closed the connection, which it does between runs. |
+| `Server bound and listening on <address>:<port>. Waiting for a client to connect…` | The tool is ready. It waits for the instrument to connect. |
+| `Client <address> has connected to the Interfacing Server <address>:<port>` | The instrument connected to the tool. |
+| `Connected as client successfully` | The tool connected to the instrument. |
+| `Receiving....` with the name of the protocol, or `Receiving HL7 data` | The instrument sends data. |
+| `Sending ACK`, or `Sent HL7 ACK for message:` and a message ID | The tool told the instrument that the data arrived. |
+| `Successfully saved result :` and the sample ID | The tool saved a result. |
+| `Could not save the ASTM message. Asked the instrument to send it again` | The tool could not save this data. Check that the disk is not full. If the result does not appear, send it again from the instrument. |
+| `Could not save the HL7 message. Send it again from the instrument:` and a message ID | The tool could not save all of this data. Check that the disk is not full. Then send the result again from the instrument. |
+| `Client <address>:<port> disconnected normally` | The instrument closed the connection. This is normal between tests. |
 
 ## Last result
 
-The line below the log answers two different questions:
+The line below the log helps you to find where a problem is:
 
-- **Last result**: the newest result that an instrument sent, and when. If
-  nothing arrives, the problem is between the instrument and the tool.
-- **Last synced to LIS**: when the LIS last took results. If results arrive but
-  do not sync, the problem is between the tool and the LIS.
+- **Last result** is the newest result from an instrument, and the time when it
+  arrived. If no new result arrives, check the connection between the instrument
+  and the tool.
+- **Last synced to LIS** is the last time when the LIS took results. If results
+  arrive but this time does not change, check the connection between the tool and
+  the LIS.
 
 Press **View All Results** to open the [results](results.md).
