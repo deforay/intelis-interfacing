@@ -38,7 +38,6 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   private static readonly LIVE_LINES = 250;
   readonly levels = LogBufferService.LEVELS;
   following = true;
-  private cleared = false;
   private subscription: Subscription | null = null;
   private renderTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -65,7 +64,6 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     // The state of the connection can change the text while a line is read
     if (!changes['logId']) return;
-    this.cleared = false;
     this.jumpToLatest();
   }
 
@@ -79,7 +77,7 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
     if (this.view.logs.length > 0) {
       return { icon: 'ph-magnifying-glass', title: 'No lines found', text: 'No line fits this search or filter.' };
     }
-    return this.cleared
+    return this.view.cleared
       ? { icon: 'ph-eraser', title: 'The screen is cleared', text: 'New lines show here. The log files are not changed.' }
       : { icon: 'ph-terminal-window', title: 'No messages yet', text: this.nextLine };
   }
@@ -140,7 +138,6 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   /** Empties this view. The log files and the stored log are unchanged. */
   clearView(): void {
     this.logBuffer.clear(this.logId);
-    this.cleared = true;
   }
 
   private render(): void {
