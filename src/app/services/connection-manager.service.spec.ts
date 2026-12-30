@@ -62,9 +62,25 @@ describe('ConnectionManagerService.connectionState', () => {
   // The old port stayed open, and took results for an instrument that was removed
   it('closes a port that waits between runs when its instrument is removed or changed', () => {
     const service = Object.create(ConnectionManagerService.prototype) as any;
-    service.tcpService = { isListening: () => true };
+    const waiting = (instrumentId: string) => ({
+      isConnected: false, connectionInProcess: false,
+      connectionParams: { instrumentId, host: '127.0.0.1', port: 5001, connectionMode: 'tcpserver', connectionProtocol: 'hl7', machineType: 'other-hl7' }
+    });
+    service.tcpService = { isListening: () => true, disconnect: vi.fn() };
+    service.commonSettings = { labName: 'Example Lab', interfaceAutoConnect: 'no' };
+    service.activeInstruments = new Map([['REMOVED', waiting('REMOVED')], ['CHANGED', waiting('CHANGED')]]);
+    service.pendingInstrumentTimers = new Map();
+    service.instrumentStatusSubscriptions = new Map();
+    service.activeInstrumentsSubject = { next: vi.fn() };
+    service.instrumentsSettings = [{
+      analyzerMachineName: 'CHANGED', analyzerMachineHost: '127.0.0.1', analyzerMachinePort: 5002,
+      interfaceConnectionMode: 'tcpserver', interfaceCommunicationProtocol: 'hl7', analyzerMachineType: 'other-hl7'
+    }];
 
-    expect(service.hasOpenConnection({ isConnected: false, connectionInProcess: false, connectionParams: {} })).toBe(true);
+    service.updateInstrumentsList();
+
+    expect(service.tcpService.disconnect.mock.calls.map(([params]: any[]) => `${params.instrumentId} ${params.port}`))
+      .toEqual(['REMOVED 5001', 'CHANGED 5001']);
   });
 
   it('records when an instrument left', () => {
