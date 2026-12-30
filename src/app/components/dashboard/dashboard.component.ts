@@ -290,7 +290,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
       received: total('received'), synced: total('synced'), waiting: total('waiting'),
       notSynced: total('notSynced'), noResult: total('noResult')
     };
-    this.lastReceived = this.rows.map(item => item.lastReceived).filter(Boolean).sort().pop() ?? null;
+    this.lastReceived = this.rows.reduce<string | null>((latest, { lastReceived }) =>
+      lastReceived && (!latest || lastReceived > latest) ? lastReceived : latest, null);
     this.cdRef.detectChanges();
   }
 }
