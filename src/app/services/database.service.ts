@@ -2166,24 +2166,10 @@ export class DatabaseService {
     return row?.raw_text ?? null;
   }
 
-  /** `id` is the row on this computer. MySQL does not have it, so there the sample ID is used. */
-  reSyncRecord(orderId: string, id: number): Observable<any> {
+  reSyncRecord(orderId: string): Observable<any> {
     // WHY a ReplaySubject: the query starts before anyone subscribes, so a
     // quick answer must still reach a subscriber that arrives after it.
     const subject = new ReplaySubject<any>(1);
-    if (!this.commonSettings?.mysqlHost) {
-      // Without MySQL, results go to InteLIS from this computer, which sends every row with status 0.
-      // InteLIS compares the values of one sample and test, such as copies and log, so they go together
-      this.execSqlite(
-        `UPDATE orders SET lims_sync_status = 0
-         WHERE order_id = ? AND COALESCE(test_id, '') = (SELECT COALESCE(test_id, '') FROM orders WHERE id = ?)`, [orderId, id])
-        .then(result => {
-          subject.next(result);
-          subject.complete();
-        })
-        .catch(error => subject.error(error));
-      return subject.asObservable();
-    }
     const updateQuery = `UPDATE orders SET lims_sync_status = '0', lims_sync_date_time = CURRENT_TIMESTAMP WHERE order_id = ?`;
     this.execQuery(
       updateQuery,

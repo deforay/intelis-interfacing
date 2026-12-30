@@ -167,7 +167,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
       problems.push({
         tone: 'bad',
         title: `${this.results(notSynced)} could not sync to the LIS`,
-        text: 'On the Results page, select them and press Re-sync Selected.',
+        // Re-sync Selected works through MySQL
+        text: this.mysql === 'off'
+          ? 'The test results are unchanged. The Results page shows them.'
+          : 'On the Results page, select them and press Re-sync Selected.',
         button: 'Open Results', link: '/results', params: { sync: 'notSynced' }
       });
     }
