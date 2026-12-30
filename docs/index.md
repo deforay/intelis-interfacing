@@ -49,7 +49,7 @@ Nothing about the tool assumes a particular LIS.
    [result rules](guide/settings.md#result-rules) to change the value its LIS
    receives. The value as sent is still kept.
 4. The LIS reads the results from MySQL, or the tool pushes them to an API, and
-   the sync state of each result is visible in the console.
+   the Results page shows whether the LIS has each result.
 5. Optionally, every result is also forwarded as JSON to any HTTP receiver,
    such as an integration engine. See
    [result forwarding](guide/settings.md#result-forwarding).

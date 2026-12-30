@@ -103,6 +103,16 @@ failed run starts again at the next start.
 The operational log, the PII-free usage events and their daily aggregates (see
 [usage statistics](telemetry.md)), and the record of which migrations have run.
 
+## Raw data that MySQL missed
+
+A transmission is stored in SQLite first and then copied to MySQL. If MySQL does
+not answer, the row keeps `mysql_inserted = 0`. Within five minutes after each new
+connection to MySQL, the tool copies these rows one at a time.
+
+It looks only at the newest 2,000 transmissions that have a `transmission_id`.
+MySQL can already hold an older row without one, and a copy would then be a
+duplicate. Every row stays in SQLite.
+
 ## Migrations are append-only
 
 `app/sqlite-migrations/*.sql` are applied in order and recorded in `versions`.
