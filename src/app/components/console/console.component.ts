@@ -149,6 +149,12 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     }
   }
 
+  nextLine(state: ConnectionState): string {
+    return state === 'connected' || state === 'receiving'
+      ? 'The instrument is connected. Its next message shows here.'
+      : 'Messages from the instrument show here when it connects.';
+  }
+
   connectedSince(instrument: any): string {
     return this.utilitiesService.humanReadableDateTime(instrument.lastConnectTime);
   }

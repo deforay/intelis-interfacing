@@ -104,7 +104,7 @@
       </div>
     </div>
 
-    <app-log-panel heading="Connection Log" [logId]="params.instrumentId"></app-log-panel>
+    <app-log-panel heading="Connection Log" [logId]="params.instrumentId" [nextLine]="nextLine(current)"></app-log-panel>
   } @else {
     <div class="ui-empty">
       <h1>No Instruments Added</h1>

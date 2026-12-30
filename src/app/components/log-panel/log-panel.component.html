@@ -31,7 +31,14 @@
           <span class="text">{{ entry.message | logText }}</span>
         </div>
       } @empty {
-        <div class="none">{{ view.logs.length > 0 ? 'No logs found for this filter.' : 'No logs to show.' }}</div>
+        <div class="none">
+          <i class="ph" [class]="'ph ' + empty.icon" aria-hidden="true"></i>
+          <strong>{{ empty.title }}</strong>
+          <span>{{ empty.text }}</span>
+          @if (view.logs.length > 0) {
+            <button type="button" class="ui-btn" (click)="showAll()">Show All Logs</button>
+          }
+        </div>
       }
     </div>
     @if (!following) {

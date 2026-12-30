@@ -129,6 +129,13 @@ test.describe('Console', () => {
     await expect(lines).toContainText('Sent HL7 ACK for message: M-HIDDEN-1');
     await expect(page.locator('.results-line')).toContainText('HIDDEN-1, 820 copies/mL');
 
+    // An empty log says why, and a search without a result can be undone
+    await page.locator('app-console').getByPlaceholder('Search logs').fill('NOT-THERE');
+    await expect(lines).toContainText('No lines found');
+    await page.getByRole('button', { name: 'Show All Logs' }).click();
+    await expect(page.locator('app-console').getByPlaceholder('Search logs')).toHaveValue('');
+    await expect(lines).toContainText('M-HIDDEN-1');
+
     // A long live log draws only its latest lines, and every line once it is read
     const more = Array.from({ length: 20 }, (_, index) => `MORE-${index + 1}`);
     await send(wire, more);
@@ -139,6 +146,12 @@ test.describe('Console', () => {
     await expect(lines).toContainText('M-FIRST-1|');
     await page.getByRole('button', { name: 'Go to Latest' }).click();
     await expect(lines.locator('.line')).toHaveCount(250);
+
+    await page.getByRole('button', { name: 'Clear View' }).click();
+    await expect(lines).toContainText('The screen is cleared');
+    await send(wire, ['AFTER-CLEAR']);
+    await expect(lines).toContainText('AFTER-CLEAR');
+    await expect(lines).not.toContainText('The screen is cleared');
 
     // Analyzers close the connection between runs. The tool still waits.
     wire.destroy();
