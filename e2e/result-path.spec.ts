@@ -200,6 +200,17 @@ test('receives, saves and sends each result once, through forced stops and a LIS
     await start();
     await isStored('HL7-RESULT');
 
+    // The same for ASTM: stopped after the answer to the last frame, before EOT
+    const answered = await connect(ASTM_PORT);
+    await sendPart(answered, '\x05');
+    for (const frame of astmFrames('ASTM-ANSWERED', '910')) {
+      await sendPart(answered, frame);
+    }
+    await forceStop();
+    expect(answered.received).not.toContain('\x15');
+    await start();
+    await isStored('ASTM-ANSWERED');
+
     // Stopped in the middle of a transmission, which the instrument sends again
     const interrupted = await connect(ASTM_PORT);
     await sendPart(interrupted, '\x05');
@@ -214,11 +225,11 @@ test('receives, saves and sends each result once, through forced stops and a LIS
 
     await expect.poll(async () => (await stored()).every(row => row.lims_sync_status === 1), { timeout: 60000 }).toBe(true);
     expect((await stored()).map(row => `${row.order_id} ${row.results}`).sort()).toEqual([
-      'ASTM-RESULT 1250', "CLIENT-RESULT 1'2\\3", 'HL7-RESULT 820', 'INTERRUPTED 333'
+      'ASTM-ANSWERED 910', 'ASTM-RESULT 1250', "CLIENT-RESULT 1'2\\3", 'HL7-RESULT 820', 'INTERRUPTED 333'
     ]);
     const sent = lis.received.map(result => `${result.order_id} ${result.results} ${result.test_unit}`).sort();
     expect(sent).toEqual([
-      'ASTM-RESULT 1250 copies/mL', "CLIENT-RESULT 1'2\\3 copies/mL", 'HL7-RESULT 820 copies/mL', 'INTERRUPTED 333 copies/mL'
+      'ASTM-ANSWERED 910 copies/mL', 'ASTM-RESULT 1250 copies/mL', "CLIENT-RESULT 1'2\\3 copies/mL", 'HL7-RESULT 820 copies/mL', 'INTERRUPTED 333 copies/mL'
     ]);
   } finally {
     await app?.close().catch(() => { /* already stopped */ });

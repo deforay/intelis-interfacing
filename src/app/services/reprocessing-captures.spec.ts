@@ -61,7 +61,7 @@ interface Capture {
   name: string;
   protocol: WireProtocol;
   machineType: string;
-  send: (receive: (bytes: string) => void) => void;
+  send: (receive: (bytes: string) => Promise<void>) => void;
 }
 
 const astmSessions = (messages: string[][], frames: (records: string[]) => string[]) =>
@@ -140,6 +140,7 @@ describe('reprocessing a stored capture', () => {
     it(`reproduces every live result exactly: ${capture.name}`, async () => {
       const live = createWireHarness({ protocol: capture.protocol, machineType: capture.machineType });
       capture.send(live.receive);
+      await live.receive('');
       expect(live.saved().length, 'the capture stores results live').toBeGreaterThan(0);
 
       const { outcome, saved, failures } = await reprocess(capture.protocol, capture.machineType, live.raw());
@@ -163,12 +164,13 @@ describe('reprocessing a run that also carries a message without an order', () =
       m2000Message(M2000_RUN_SAMPLES[1])
     ];
     const live = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
-    live.receive(ENQ + m2000Frames(messages).join('') + EOT);
+    await live.receive(ENQ + m2000Frames(messages).join('') + EOT);
     expect(live.saved()).toHaveLength(2);
+    expect(live.failures()).toEqual([]);
 
     const { outcome, saved, failures } = await reprocess('astm-checksum', 'abbott-m2000', live.raw());
 
-    expect(outcome).toMatchObject({ success: 1, failed: 0 });
+    expect(outcome).toMatchObject({ success: 2, empty: 1, failed: 0 });
     expect(failures).toEqual([]);
     expect(project(saved)).toEqual(project(live.saved()));
   });
@@ -192,7 +194,7 @@ describe('reprocessing HL7 stored from an instrument set to ASTM here', () => {
 describe('reprocessing a transmission with an order that cannot be read', () => {
   it('reports the entry as not reprocessed', async () => {
     const live = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
-    live.receive(m2000Session(M2000_RUN_SAMPLES.slice(0, 3)));
+    await live.receive(m2000Session(M2000_RUN_SAMPLES.slice(0, 3)));
 
     const wire = createWireHarness({ protocol: 'astm-checksum', machineType: 'abbott-m2000' });
     const extract = wire.astmHelper.extractSampleResultFromASTM.bind(wire.astmHelper);
@@ -206,7 +208,8 @@ describe('reprocessing a transmission with an order that cannot be read', () => 
     };
     const processor = new RawDataProcessorService(wire.utilities, store as any, wire.service);
 
-    const outcome = await processor.reprocessRawData([{ id: 1, instrument_id: wire.connection.instrumentId, data: live.raw()[0] }]);
+    // One entry for the whole session, as stored before each message had its own
+    const outcome = await processor.reprocessRawData([{ id: 1, instrument_id: wire.connection.instrumentId, data: live.raw().join('') }]);
 
     expect(outcome).toMatchObject({ success: 0, failed: 1 });
     expect(wire.saved()).toHaveLength(2);
@@ -218,7 +221,7 @@ describe('reprocessing with result rules', () => {
     const rules = [{ match: 'contains', value: 'non détecté', replaceWith: 'Target Not Detected', ignoreCase: true }];
     const live = createWireHarness({ protocol: 'astm-checksum', machineType: 'cepheid-genexpert', resultRules: rules });
     for (const message of GENEXPERT_FR_TESTS.map(genexpertFrMessage)) {
-      live.receive(ENQ + genexpertFrames(message).join('') + EOT);
+      await live.receive(ENQ + genexpertFrames(message).join('') + EOT);
     }
     const notDetected = live.saved().filter(result => result.results_as_sent === 'NON DÉTECTÉ');
     expect(notDetected.length).toBeGreaterThan(0);
@@ -232,7 +235,7 @@ describe('reprocessing with result rules', () => {
 
   it('uses the rules as they are when reprocessing, not as they were when the result arrived', async () => {
     const live = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-4800' });
-    live.receive(mllp(cobas4800Run('MSG-4800-RULES', COBAS_4800_RUN)));
+    await live.receive(mllp(cobas4800Run('MSG-4800-RULES', COBAS_4800_RUN)));
 
     const { saved } = await reprocess('hl7', 'roche-cobas-4800', live.raw(), [
       { match: 'exact', value: 'Invalid', replaceWith: 'Failed' }
@@ -247,7 +250,7 @@ describe('reprocessing with result rules', () => {
 describe('reprocessing after the instrument\'s settings changed', () => {
   it('reads the settings as they are now, so a renamed instrument keeps its own rules', async () => {
     const live = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-4800' });
-    live.receive(mllp(cobas4800Run('MSG-4800-RENAME', [{ sampleId: 'VL990001', value: '> Titer max' }])));
+    await live.receive(mllp(cobas4800Run('MSG-4800-RENAME', [{ sampleId: 'VL990001', value: '> Titer max' }])));
     expect(live.saved()[0].results).toBe('> 10000000');
 
     const wire = createWireHarness({ protocol: 'hl7', machineType: 'roche-cobas-4800' });

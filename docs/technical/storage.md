@@ -48,7 +48,7 @@ cannot be undone.
 
 | Column | Notes |
 |--------|-------|
-| `data` | The transmission as received |
+| `data` | The transmission as received. For ASTM: one message, from its `H` to its `L` record. Framing that arrives in a later read than the end of the `L` record is not kept. Before each message had its own row: the whole session. |
 | `transmission_id` | A unique UUID, given when the transmission is stored. It is the same in SQLite and MySQL, where the row ids differ. A transmission stored before 4.8.0 gets one when it is first reprocessed, compacted or copied to MySQL. If MySQL already held a copy, each database gives its copy a different UUID. Results point to the UUID in their own database. |
 | `sha256` | SHA-256 of `data` as UTF-8, taken when it is stored. The console's original-data view checks it. |
 

@@ -2264,7 +2264,7 @@ export class DatabaseService {
         this.replicateRawDataToMySQL({ ...rawData, id: sqliteResult.lastID });
         success(sqliteResult);
       }, (error) => {
-        // An ASTM instrument does not send it again, so MySQL is then the only copy
+        // The instrument may not send it again, so MySQL is then the only copy
         this.replicateRawDataToMySQL(rawData);
         errorf(error);
       });
