@@ -195,6 +195,17 @@ test.describe('Console', () => {
     expect(waited).toBeLessThan(20);
     await expect(page.getByRole('button', { name: 'Try Again Now' })).toBeEnabled();
 
+    // The clock is set back one hour during a try. The try still ends
+    await page.getByRole('button', { name: 'Try Again Now' }).click();
+    await page.evaluate(() => {
+      const now = Date.now;
+      (window as any).setClockRight = () => { Date.now = now; };
+      Date.now = () => now() - 3_600_000;
+    });
+    await expect(page.getByRole('button', { name: 'Trying…' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Try Again Now' })).toBeEnabled({ timeout: 15000 });
+    await page.evaluate(() => (window as any).setClockRight());
+
     // The Dashboard names the problem, and opens this instrument in the console
     await page.locator('.instruments button', { hasText: 'HL7-1' }).click();
     await open('Dashboard');
