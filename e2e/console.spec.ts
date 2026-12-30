@@ -149,6 +149,9 @@ test.describe('Console', () => {
 
     await page.getByRole('button', { name: 'Clear View' }).click();
     await expect(lines).toContainText('The screen is cleared');
+    await open('Results');
+    await open('Console');
+    await expect(lines).toContainText('The screen is cleared');
     await send(wire, ['AFTER-CLEAR']);
     await expect(lines).toContainText('AFTER-CLEAR');
     await expect(lines).not.toContainText('The screen is cleared');

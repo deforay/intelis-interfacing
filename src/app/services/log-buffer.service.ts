@@ -7,6 +7,8 @@ import { UtilitiesService } from './utilities.service';
 export type LogLevelFilter = LogEntry['type'] | 'all';
 
 export interface LogView {
+  /** The user emptied it. The page can then say why no line shows. */
+  cleared?: boolean;
   /** Newest first. */
   logs: LogEntry[];
   /** The lines the filter lets through. Without a filter, the same array as `logs`. */
@@ -121,6 +123,7 @@ export class LogBufferService implements OnDestroy {
     (id ? [id] : [...this.views.keys()]).forEach(key => {
       const view = this.view(key);
       view.logs = [];
+      view.cleared = true;
       this.applyFilter(key, view);
     });
   }
