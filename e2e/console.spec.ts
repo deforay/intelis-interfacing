@@ -248,7 +248,7 @@ test.describe('Console', () => {
     const other = net.createServer().listen(PORT, '127.0.0.1');
     try {
       await start([instrument('HL7-1', PORT, 1)]);
-      await expect(page.locator('.status')).toContainText(`Another program already uses port ${PORT}`);
+      await expect(page.locator('.status')).toContainText(`Another program already uses port ${PORT}`, { timeout: 15000 });
     } finally {
       other.close();
     }

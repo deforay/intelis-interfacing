@@ -35,6 +35,7 @@ export class BackgroundSyncService implements OnDestroy {
       setInterval(() => {
         this.syncResults();
         this.syncTelemetry();
+        this.copyMissedRawData();
         this.utilitiesService.resyncIntelisStatusesToMySQL(() => { }, () => { });
         this.resultsChanged.next();
       }, BACKGROUND_INTERVAL_MS.RESULT_REFRESH),
@@ -89,6 +90,12 @@ export class BackgroundSyncService implements OnDestroy {
       },
       (error: unknown) => console.error(error)
     );
+  }
+
+  private copyMissedRawData(): void {
+    if (this.mysql.value !== 'connected') return;
+    this.utilitiesService.copyMissedRawDataToMySQL()
+      .catch((error: unknown) => console.error('Could not copy raw data to MySQL:', error));
   }
 
   private syncTelemetry(): void {

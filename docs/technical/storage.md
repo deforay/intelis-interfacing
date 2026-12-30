@@ -106,12 +106,12 @@ The operational log, the PII-free usage events and their daily aggregates (see
 ## Raw data that MySQL missed
 
 A transmission is stored in SQLite first and then copied to MySQL. If MySQL does
-not answer, the row keeps `mysql_inserted = 0`. Within five minutes after each new
-connection to MySQL, the tool copies these rows one at a time.
+not answer, the row keeps `mysql_inserted = 0`. While MySQL is connected, the tool
+copies these rows every five minutes, one at a time.
 
-It looks only at the newest 2,000 transmissions that have a `transmission_id`.
-MySQL can already hold an older row without one, and a copy would then be a
-duplicate. Every row stays in SQLite.
+It looks only at the newest 2,000 transmissions, and only at those from the last 30
+days that have a `transmission_id`. MySQL can already hold an older row, and a copy
+would then be a duplicate. Every row stays in SQLite.
 
 ## Migrations are append-only
 
