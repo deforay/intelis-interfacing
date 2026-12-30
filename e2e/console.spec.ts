@@ -1,0 +1,149 @@
+import { ElectronApplication, Page, _electron as electron } from 'playwright';
+import { test, expect } from '@playwright/test';
+import * as fs from 'fs';
+import * as net from 'net';
+import * as os from 'os';
+import * as path from 'path';
+
+const PORT = 45301;
+const LONG_NAME = 'National Reference Laboratory for Infectious Diseases and Molecular Diagnostics, Central Example Hospital';
+const CR = '\r';
+
+const hl7 = (sample: string) => '\x0b' + [
+  `MSH|^~\\&|GeneXpert|LAB001|LIS|LAB001|20260714113000||OUL^R22^OUL_R22|M-${sample}|P|2.5.1|||NE|AL||UNICODE UTF-8`,
+  `SPM|1|${sample}||PLAS`,
+  'OBR|1|||HIVVL^HIV-1 Viral Load',
+  'OBX|1|ST|HIVVL^HIV-1 Viral Load|1|820|copies/mL|||||F|||||TECH01|||20260714113000'
+].join(CR) + CR + '\x1c' + CR;
+
+const instrument = (name: string, port: number, order: number) => ({
+  analyzerMachineName: name, analyzerMachineType: 'other-hl7', interfaceCommunicationProtocol: 'hl7',
+  interfaceConnectionMode: 'tcpserver', analyzerMachineHost: '127.0.0.1', analyzerMachinePort: port, displayorder: order
+});
+
+test.describe('Console', () => {
+  let app: ElectronApplication;
+  let page: Page;
+  let profile: string;
+
+  const start = async (instruments: object[], labName = 'Example Lab') => {
+    profile = fs.mkdtempSync(path.join(os.tmpdir(), 'intelis-interfacing-e2e-'));
+    fs.writeFileSync(path.join(profile, 'config.json'), JSON.stringify({
+      commonConfig: { labID: 'LAB001', labName, interfaceAutoConnect: 'yes' }, instrumentsConfig: instruments
+    }));
+    app = await electron.launch({
+      args: [path.join(__dirname, '../app/main.js'), path.join(__dirname, '../app/package.json'), `--user-data-dir=${profile}`]
+    });
+    page = await app.firstWindow();
+    await page.locator('app-console').waitFor();
+  };
+
+  const open = (name: string) => page.locator('app-top-bar').getByRole('link', { name, exact: true }).click();
+
+  const connect = async (): Promise<net.Socket> => {
+    let wire: net.Socket;
+    await expect.poll(() => new Promise<boolean>(resolve => {
+      const socket = net.connect(PORT, '127.0.0.1', () => { wire = socket; resolve(true); });
+      socket.on('error', () => resolve(false));
+    }), { timeout: 15000 }).toBe(true);
+    return wire;
+  };
+
+  const send = async (wire: net.Socket, samples: string[]) => {
+    let received = '';
+    const collect = (data: Buffer) => { received += data.toString('latin1'); };
+    wire.on('data', collect);
+    for (const sample of samples) {
+      wire.write(hl7(sample), 'latin1');
+      await expect.poll(() => received, { intervals: [5] }).toContain(`MSA|AA|M-${sample}`);
+    }
+    wire.off('data', collect);
+  };
+
+  test.afterEach(async () => {
+    await app?.close();
+    fs.rmSync(profile, { recursive: true, force: true });
+  });
+
+  test('shows the live log in order, also after another page, and holds still while it is read', async () => {
+    test.setTimeout(90000);
+    await start([instrument('HL7-1', PORT, 1)]);
+    const lines = page.locator('app-console .lines');
+    await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('The instrument must start the connection.')).toBeVisible();
+    await expect(page.locator('.instruments')).toHaveCount(0);
+
+    const wire = await connect();
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+    const first = Array.from({ length: 30 }, (_, index) => `FIRST-${index + 1}`);
+    await send(wire, first);
+    // The page draws the newest line at the bottom, the first in the document
+    const acknowledged = async () => (await lines.locator('.text').allTextContents())
+      .map(text => /Sent HL7 ACK for message: M-(\S+)/.exec(text)?.[1]).filter(Boolean).reverse();
+    await expect.poll(acknowledged).toEqual(first);
+    await expect(lines).toContainText('MSH|^~\\&|GeneXpert|LAB001|LIS|LAB001|20260714113000||OUL^R22^OUL_R22|M-FIRST-30');
+    await expect(page.locator('.results-line')).toContainText('FIRST-30, 820 copies/mL');
+
+    // Results arrive while another page is open
+    await open('Results');
+    await send(wire, ['AWAY-1', 'AWAY-2']);
+    await expect(page.locator('app-results mat-row').first()).toContainText('AWAY-2');
+    await page.getByPlaceholder('Search Sample ID, test type or instrument').fill('FIRST-30');
+    await expect(page.locator('app-results mat-row')).toHaveCount(1);
+    await open('Dashboard');
+    await expect(page.locator('.results-received .stat-value')).toHaveText('32');
+    await open('Console');
+    await expect.poll(acknowledged).toEqual([...first, 'AWAY-1', 'AWAY-2']);
+
+    // A line being read stays where it is
+    await lines.evaluate(element => { element.scrollTop = -600; });
+    await expect(page.getByText('Scrolled up')).toBeVisible();
+    const read = lines.locator('.line', { hasText: 'Sent HL7 ACK for message: M-FIRST-29' });
+    const place = async () => Math.round((await read.boundingBox()).y);
+    const before = await place();
+    await send(wire, ['LATER-1', 'LATER-2']);
+    await expect.poll(acknowledged).toContain('LATER-2');
+    expect(Math.abs(await place() - before)).toBeLessThanOrEqual(1);
+    await page.getByRole('button', { name: 'Jump to Latest' }).click();
+    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(lines.locator('.line', { hasText: 'Sent HL7 ACK for message: M-LATER-2' })).toBeInViewport();
+
+    // Analyzers close the connection between runs. The tool still waits.
+    wire.destroy();
+    await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible();
+    await expect(page.locator('.facts')).toContainText('last connected until', { timeout: 15000 });
+  });
+
+  test('lists several instruments, and a long laboratory name does not move the menu', async () => {
+    await start([instrument('HL7-1', PORT, 1), instrument('HL7-2', PORT + 1, 2)], LONG_NAME);
+    await expect(page.locator('.instruments button')).toHaveCount(2);
+    await page.locator('.instruments button', { hasText: 'HL7-2' }).click();
+    await expect(page.locator('app-console h1')).toHaveText('HL7-2');
+    await open('Results');
+    await open('Console');
+    await expect(page.locator('app-console h1')).toHaveText('HL7-2');
+
+    const name = page.locator('.lab-name');
+    await expect(name).toHaveAttribute('title', LONG_NAME);
+    expect((await name.boundingBox()).width).toBeLessThan(200);
+    expect((await page.locator('.top-bar').boundingBox()).height).toBeLessThan(60);
+  });
+
+  test('asks before it leaves Settings with changes that are not saved', async () => {
+    await start([]);
+    await expect(page.getByRole('heading', { name: 'No Instruments Configured' })).toBeVisible();
+    await page.getByRole('link', { name: 'Go to Settings' }).click();
+    await expect(page.getByRole('heading', { name: 'Instruments Configuration' })).toBeVisible();
+    await page.getByText('System', { exact: true }).click();
+    await page.getByLabel('Lab Name').first().fill('Changed Lab');
+
+    await open('Results');
+    await expect(page.getByText('Your changes are not saved.')).toBeVisible();
+    await expect(page.locator('app-settings')).toBeVisible();
+    await page.getByRole('button', { name: 'Discard Changes' }).click();
+    await expect(page.locator('app-results')).toBeVisible();
+    await open('Settings');
+    await open('Console');
+    await expect(page.locator('app-console')).toBeVisible();
+  });
+});

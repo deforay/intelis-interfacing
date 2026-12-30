@@ -11,7 +11,7 @@
               [disabled]="selection.selected.length === 0 || isReprocessing"
               (click)="reprocessSelected()"
               class="btn btn-success">
-        <i class="fas fa-sync-alt" [class.fa-spin]="isReprocessing"></i>
+        <i class="ph ph-arrows-clockwise" [class.icon-spin]="isReprocessing"></i>
         <span>Reprocess Selected ({{ selection.selected.length }})</span>
       </button>
       <button type="button"
@@ -19,12 +19,8 @@
               (click)="reprocessAllMatching()"
               class="btn btn-warning"
               title="Reprocess every transmission the filter matches, on every page">
-        <i class="fas fa-layer-group"></i>
+        <i class="ph ph-stack"></i>
         <span>Reprocess All {{ isFiltered ? 'Matching' : '' }} ({{ total | number }})</span>
-      </button>
-      <button type="button" (click)="click()" class="btn btn-primary">
-        <i class="fas fa-terminal"></i>
-        <span>Back to Console</span>
       </button>
     </div>
   </header>
@@ -48,7 +44,7 @@
   <!-- Reprocessing Status -->
   <div *ngIf="isReprocessing" class="reprocessing-card">
     <div class="reprocessing-header">
-      <i class="fas fa-sync-alt fa-spin"></i>
+      <i class="ph ph-arrows-clockwise icon-spin"></i>
       <h3>Reprocessing in Progress</h3>
     </div>
     <div class="reprocessing-content">
@@ -64,30 +60,30 @@
       </div>
       <div class="status-details">
         <div class="current-item">
-          <i class="fas fa-file-alt"></i>
+          <i class="ph ph-file-text"></i>
           <span>{{ reprocessingStatus.currentItem }}</span>
         </div>
         <div class="result-counts">
           <div class="success-count">
-            <i class="fas fa-plus-circle"></i>
+            <i class="ph ph-plus-circle"></i>
             <span>New results: {{ reprocessingStatus.saved }}</span>
           </div>
           <div class="unchanged-count">
-            <i class="fas fa-equals"></i>
+            <i class="ph ph-equals"></i>
             <span>Already stored: {{ reprocessingStatus.unchanged }}</span>
           </div>
           <div class="unchanged-count" title="Such as an analyzer asking the LIS for a sample's orders">
-            <i class="fas fa-inbox"></i>
+            <i class="ph ph-tray"></i>
             <span>No results in it: {{ reprocessingStatus.empty }}</span>
           </div>
           <div class="failed-count">
-            <i class="fas fa-exclamation-circle"></i>
+            <i class="ph ph-warning-circle"></i>
             <span>Not fully read: {{ reprocessingStatus.failed }}</span>
           </div>
         </div>
       </div>
       <button type="button" class="btn btn-sm btn-outline-danger" (click)="cancelReprocessing()">
-        <i class="fas fa-stop"></i>
+        <i class="ph ph-stop"></i>
         <span>Stop</span>
       </button>
     </div>
@@ -128,7 +124,7 @@
     </div>
     <div class="filter-actions">
       <button type="submit" class="btn btn-primary" [disabled]="invalidRange || invalidDay || loading">
-        <i class="fas fa-filter"></i>
+        <i class="ph ph-funnel"></i>
         <span>Apply</span>
       </button>
       <button type="button" class="btn btn-outline-secondary" (click)="clearFilter()" [disabled]="loading">
@@ -167,7 +163,7 @@
       <!-- Machine Column -->
       <ng-container matColumnDef="machine">
         <mat-header-cell *matHeaderCellDef>
-          <i class="fas fa-microscope"></i>&nbsp;Machine
+          <i class="ph ph-microscope"></i>&nbsp;Machine
         </mat-header-cell>
         <mat-cell *matCellDef="let row">
           <span class="machine-badge">{{ row.machine }}</span>
@@ -177,7 +173,7 @@
       <!-- Added On Column -->
       <ng-container matColumnDef="added_on">
         <mat-header-cell *matHeaderCellDef>
-          <i class="fas fa-clock"></i>&nbsp;Added On
+          <i class="ph ph-clock"></i>&nbsp;Added On
         </mat-header-cell>
         <mat-cell *matCellDef="let row">
           <span class="date-time" [title]="row.added_on">{{ row.added_on | displayDateTime }}</span>
@@ -187,7 +183,7 @@
       <!-- Data Column -->
       <ng-container matColumnDef="data">
         <mat-header-cell *matHeaderCellDef>
-          <i class="fas fa-code"></i>&nbsp;Data
+          <i class="ph ph-code"></i>&nbsp;Data
         </mat-header-cell>
         <mat-cell *matCellDef="let row" class="data-cell">
           <div class="data-container" [class.expanded]="row.expanded">
@@ -197,7 +193,7 @@
                       (click)="toggleRow(row, $event)"
                       *ngIf="row.data.length > 60">
                 <span>Show more</span>
-                <i class="fas fa-chevron-down"></i>
+                <i class="ph ph-caret-down"></i>
               </button>
             </div>
             <div class="data-full" *ngIf="row.expanded">
@@ -205,7 +201,7 @@
               <button class="btn-expand"
                       (click)="toggleRow(row, $event)">
                 <span>Show less</span>
-                <i class="fas fa-chevron-up"></i>
+                <i class="ph ph-caret-up"></i>
               </button>
             </div>
           </div>
@@ -221,7 +217,7 @@
                   (click)="reprocessSingleRow(row, $event)"
                   class="btn btn-sm btn-outline-primary"
                   title="Reprocess this entry">
-            <i class="fas fa-sync-alt"></i>
+            <i class="ph ph-arrows-clockwise"></i>
             <span>Reprocess</span>
           </button>
         </mat-cell>
@@ -239,7 +235,7 @@
 
     <!-- Empty State -->
     <div *ngIf="dataSource.data.length === 0" class="empty-state">
-      <i class="fas fa-database"></i>
+      <i class="ph ph-database"></i>
       <h3>No Raw Data Found</h3>
       <p>{{ isFiltered ? 'Nothing matches this filter' : 'Raw data will appear here as it\'s received' }}</p>
     </div>

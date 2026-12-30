@@ -1,6 +1,6 @@
 // src/app/components/dashboard/dashboard.component.ts
-import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ConnectionManagerService } from '../../services/connection-manager.service';
 import { UtilitiesService } from '../../services/utilities.service';
 import { Subscription } from 'rxjs';
@@ -36,6 +36,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   instruments: string[] = [];
   public availableInstruments = [];
   private instrumentsSubscription: Subscription;
+  private resultsSubscription: Subscription;
 
   totalReceivedFromInstrument: number = 0;
   syncedToLIS: number = 0;
@@ -46,10 +47,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   filteredSessionDatasArray: { mode: string; sessionId: string; startTime: string; endTime?: string }[] = [];
 
   constructor(
-    private readonly router: Router,
     private readonly route: ActivatedRoute,
     private readonly utilitiesService: UtilitiesService,
-    private readonly connectionManagerService: ConnectionManagerService
+    private readonly connectionManagerService: ConnectionManagerService,
+    private readonly cdRef: ChangeDetectorRef
   ) { }
 
   ngOnInit() {
@@ -71,22 +72,20 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   public fetchDashboardData() {
-    this.utilitiesService.fetchRecentResults('');
-    this.utilitiesService.lastOrders.subscribe({
-      next: lastFewOrders => {
-        if (lastFewOrders && lastFewOrders.length > 0) {
-          this.data = lastFewOrders[0].map((item: any) => ({
-            id: Number(item.id),
-            added_on: item.added_on,
-            machine_used: item.machine_used,
-            order_id: item.order_id,
-            lims_sync_status: item.lims_sync_status,
-            lims_sync_date_time: item.lims_sync_date_time
-          }));
-
-          this.filteredData = this.data;
-          this.updateCounts(this.data);
-        }
+    this.resultsSubscription?.unsubscribe();
+    this.resultsSubscription = this.utilitiesService.fetchRecentResults('').subscribe({
+      next: results => {
+        this.data = results.map((item: any) => ({
+          id: Number(item.id),
+          added_on: item.added_on,
+          machine_used: item.machine_used,
+          order_id: item.order_id,
+          lims_sync_status: Number(item.lims_sync_status),
+          lims_sync_date_time: item.lims_sync_date_time
+        }));
+        this.loadInstrumentNames();
+        this.filterByInstrument();
+        this.cdRef.detectChanges();
       },
       error: error => {
         console.error('Error fetching orders for dashboard:', error);
@@ -145,10 +144,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.updateCounts(this.filteredData);
   }
 
-  click() {
-    this.router.navigate(['/console']);
-  }
-
   private retrieveSessionData() {
     const storedSessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
 
@@ -178,6 +173,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.resultsSubscription?.unsubscribe();
     if (this.instrumentsSubscription) {
       this.instrumentsSubscription.unsubscribe();
     }

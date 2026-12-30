@@ -1,0 +1,98 @@
+/* Phosphor Icons, MIT licence, https://phosphoricons.com. Only the icons in use:
+   the stylesheet of the package also loads megabytes of older font formats.
+   To add an icon, copy its code from the package's src/regular/style.css. */
+@font-face {
+  font-family: "Phosphor";
+  src: url("@phosphor-icons/web/regular/Phosphor.woff2") format("woff2");
+  font-display: block;
+}
+
+$icons: (
+  "arrow-circle-up": "\e030",
+  "arrow-down": "\e03e",
+  "arrow-left": "\e058",
+  "arrow-right": "\e06c",
+  "arrows-clockwise": "\e094",
+  "arrows-in": "\e09a",
+  "arrows-left-right": "\e0a0",
+  "broom": "\ec54",
+  "caret-down": "\e136",
+  "caret-right": "\e13a",
+  "caret-up": "\e13c",
+  "chart-line": "\e154",
+  "chart-pie": "\e158",
+  "check": "\e182",
+  "check-circle": "\e184",
+  "circle": "\e18a",
+  "clock": "\e19a",
+  "clock-counter-clockwise": "\e1a0",
+  "code": "\e1bc",
+  "copy": "\e1ca",
+  "database": "\e1de",
+  "download-simple": "\e20c",
+  "equals": "\e21c",
+  "eraser": "\e21e",
+  "export": "\eaf0",
+  "eye": "\e220",
+  "file-code": "\e914",
+  "file-text": "\e23a",
+  "flask": "\e79e",
+  "floppy-disk": "\e248",
+  "folder-open": "\e256",
+  "funnel": "\e266",
+  "gear": "\e270",
+  "git-branch": "\e278",
+  "hard-drives": "\e2a0",
+  "info": "\e2ce",
+  "key": "\e2d6",
+  "link": "\e2e2",
+  "link-break": "\e2e4",
+  "list": "\e2f0",
+  "lock": "\e2fa",
+  "magnifying-glass": "\e30c",
+  "microscope": "\ec7a",
+  "paper-plane-tilt": "\e398",
+  "play-circle": "\e3d2",
+  "plug": "\e946",
+  "plus": "\e3d4",
+  "plus-circle": "\e3d6",
+  "question": "\e3e8",
+  "share-fat": "\ed52",
+  "shield-check": "\e40c",
+  "sort-ascending": "\e444",
+  "spinner": "\e66a",
+  "stack": "\e466",
+  "stop": "\e46c",
+  "stop-circle": "\e46e",
+  "toolbox": "\eca0",
+  "trash": "\e4a6",
+  "tray": "\e4aa",
+  "warning": "\e4e0",
+  "warning-circle": "\e4e2",
+  "wrench": "\e5d4",
+  "x": "\e4f6",
+);
+
+.ph {
+  display: inline-block;
+  font-family: "Phosphor";
+  font-size: 1.15em;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+@each $name, $code in $icons {
+  .ph-#{$name}::before {
+    content: $code;
+  }
+}
+
+.icon-spin {
+  animation: icon-spin 1s linear infinite;
+}
+
+@keyframes icon-spin {
+  to { transform: rotate(360deg); }
+}

@@ -205,7 +205,10 @@ export class TcpConnectionService implements OnDestroy {
 
           const logType = hadError ? 'error' : 'info';
           this.utilitiesService.logger(logType, msg, instrumentConnectionData.instrumentId);
-
+          // An older connection can close after the instrument opened a new one
+          if (!this.isActuallyConnected(connectionParams)) {
+            instrumentConnectionData.statusSubject.next(false);
+          }
         });
 
       });
@@ -563,6 +566,17 @@ export class TcpConnectionService implements OnDestroy {
 
   getAllConnectionHealth(): Map<string, ConnectionHealth> {
     return new Map(this.connectionHealth);
+  }
+
+  /** True while the server waits at its port. An instrument can connect then. */
+  isListening(connectionParams: ConnectionParams): boolean {
+    const stack = this.connectionStack.get(this._generateConnectionIdentifierKey(connectionParams));
+    return stack?.connectionServer?.listening === true;
+  }
+
+  /** True from the first failed attempt until the next connection. */
+  hasConnectionOutage(connectionParams: ConnectionParams): boolean {
+    return this.activeConnectionOutages.has(this._generateConnectionOutageKey(connectionParams));
   }
 
   // Conservative connection checking - only checks obvious failures

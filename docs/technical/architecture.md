@@ -2,12 +2,12 @@
 
 An Electron application: a Node main process that owns the databases and
 result delivery, and an Angular renderer that holds the analyzer sockets,
-parses what arrives and draws the console.
+parses what arrives and draws the pages.
 
 ```
 analyzer ──TCP──► Angular renderer ──IPC──► main process ──► SQLite ──► MySQL / LIS API / result webhook
                   (sockets, parsers,
-                   console, settings)
+                   pages)
 ```
 
 ## The main process
@@ -57,6 +57,8 @@ module, in either direction. `tcpserver` listens for the analyzer, and
 | `instrument-interface.service.ts` | Receives each connection's bytes, routes them to the right helper, and persists results |
 | `astm-helper.service.ts` | E1381 framing, checksums, ACK/NAK, E1394 record extraction |
 | `hl7-helper.service.ts` | MLLP block assembly, HL7 parsing, per-analyzer field mapping |
+| `log-buffer.service.ts` | Keeps the latest log lines of each instrument, whichever page is open |
+| `background-sync.service.ts` | Checks MySQL, copies results to it and reads the LIS answers, whichever page is open |
 | `raw-data-processor.service.ts` | Re-derives results from stored raw transmissions |
 | `database.service.ts` | SQLite and MySQL persistence, sync state |
 | `utilities.service.ts` | Control-character handling, date formatting, logging |

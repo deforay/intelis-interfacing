@@ -39,12 +39,12 @@ test.describe('Window protection', () => {
     await page.getByPlaceholder('Login Password').fill('admin');
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { name: 'Interface Tool Settings' }).waitFor();
-    for (const screen of ['console', 'raw-data', 'dashboard', 'settings']) {
+    for (const screen of ['console', 'results', 'raw-data', 'dashboard', 'settings']) {
       await page.evaluate(name => { window.location.hash = `#/${name}`; }, screen);
       await expect(page.locator(`app-${screen}`)).toBeVisible();
     }
     // The icon font comes with the tool
-    expect(await page.evaluate(async () => (await document.fonts.load('900 16px "Font Awesome 7 Free"')).length)).toBeGreaterThan(0);
+    expect(await page.evaluate(async () => (await document.fonts.load('16px "Phosphor"')).length)).toBeGreaterThan(0);
 
     expect(refused).toEqual([]);
   });

@@ -6,6 +6,7 @@ import { DatabaseService } from './services/database.service';
 import { IntelisResultSyncService } from './services/intelis-result-sync.service';
 import { IntelisUsageSyncService } from './services/intelis-usage-sync.service';
 import { ResultWebhookSyncService } from './services/result-webhook-sync.service';
+import { BackgroundSyncService } from './services/background-sync.service';
 import { RawDataProcessorService } from './services/raw-data-processor.service';
 
 @Component({
@@ -24,7 +25,8 @@ export class AppComponent implements OnInit {
     private readonly intelisResultSync: IntelisResultSyncService,
     private readonly intelisUsageSync: IntelisUsageSyncService,
     private readonly resultWebhookSync: ResultWebhookSyncService,
-    private readonly rawDataProcessor: RawDataProcessorService
+    private readonly rawDataProcessor: RawDataProcessorService,
+    private readonly backgroundSync: BackgroundSyncService
   ) {
     this.translate.setFallbackLang('en');
 
@@ -33,6 +35,7 @@ export class AppComponent implements OnInit {
       this.intelisResultSync.start();
       this.intelisUsageSync.start();
       this.resultWebhookSync.start();
+      this.backgroundSync.start();
       this.rawDataProcessor.scheduleAutomaticCompaction();
       console.log('Run in electron');
     } else {

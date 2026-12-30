@@ -34,3 +34,47 @@ export const BACKGROUND_INTERVAL_MS = {
   RESULT_REFRESH: 5 * 60_000,
   WAL_CHECKPOINT: 30 * 60_000
 } as const;
+
+/** The analyzer types an instrument can have, as Settings lists them. */
+export const ANALYZER_TYPES: ReadonlyArray<{ maker: string; types: ReadonlyArray<{ value: string; label: string }> }> = [
+  {
+    maker: 'Roche',
+    types: [
+      { value: 'roche-cobas-taqman', label: 'Roche Cobas Taqman' },
+      { value: 'roche-cobas-4800', label: 'Roche Cobas 4800' },
+      { value: 'roche-cobas-5800', label: 'Roche Cobas 5800' },
+      { value: 'roche-cobas-6800', label: 'Roche Cobas 6800/8800' }
+    ]
+  },
+  {
+    maker: 'Abbott',
+    types: [
+      { value: 'abbott-m2000', label: 'Abbott m2000' },
+      { value: 'abbott-alinity-m', label: 'Abbott Alinity M' }
+    ]
+  },
+  { maker: 'Cepheid', types: [{ value: 'cepheid-genexpert', label: 'Cepheid GeneXpert' }] },
+  {
+    maker: 'Other',
+    types: [
+      { value: 'other-astm-nonchecksum', label: 'Other ASTM (without checksum)' },
+      { value: 'other-astm-checksum', label: 'Other ASTM (with checksum)' },
+      { value: 'other-hl7', label: 'Other HL7' }
+    ]
+  }
+];
+
+/** The name of an analyzer type. A type this version does not list shows as it is stored. */
+export function analyzerTypeLabel(value: string): string {
+  return ANALYZER_TYPES.flatMap(group => group.types).find(type => type.value === value)?.label ?? value ?? '';
+}
+
+export const PROTOCOL_LABELS: Readonly<Record<CommunicationProtocol, string>> = {
+  [COMMUNICATION_PROTOCOL.ASTM_CHECKSUM]: 'ASTM (with checksum)',
+  [COMMUNICATION_PROTOCOL.ASTM_NON_CHECKSUM]: 'ASTM (without checksum)',
+  [COMMUNICATION_PROTOCOL.HL7]: 'HL7'
+};
+
+export function protocolLabel(protocol: string): string {
+  return PROTOCOL_LABELS[protocol as CommunicationProtocol] ?? protocol ?? '';
+}

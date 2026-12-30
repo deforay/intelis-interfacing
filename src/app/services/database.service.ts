@@ -2000,7 +2000,8 @@ export class DatabaseService {
     await this.execQueryPromise('OPTIMIZE TABLE `orders`', []);
   }
 
-  fetchRecentResults(searchParam: string = ''): Observable<any[]> {
+  /** The newest 1,000 results, of one instrument when it is given. */
+  fetchRecentResults(searchParam: string = '', instrument: string = ''): Observable<any[]> {
     const subject = new Subject<any[]>();
     const trimmedSearchParam = (searchParam || '').trim();
 
@@ -2008,7 +2009,13 @@ export class DatabaseService {
     // original data window shows it (findResultRawText).
     const shownColumns = DatabaseService.SQLITE_ORDER_COLUMNS.filter(column => column !== 'raw_text');
     let recentResultsQuery = `SELECT id, ${shownColumns.join(', ')} FROM orders`;
-    let queryParams = [];
+    const conditions: string[] = [];
+    const queryParams: string[] = [];
+
+    if (instrument) {
+      conditions.push('machine_used = ?');
+      queryParams.push(instrument);
+    }
 
     if (trimmedSearchParam !== '') {
       const searchTerm = `%${trimmedSearchParam}%`;
@@ -2019,9 +2026,11 @@ export class DatabaseService {
         'test_location', 'test_description', 'notes', 'raw_text', 'added_on',
         'lims_sync_status', 'lims_sync_date_time'
       ];
-      const searchConditions = columns.map(col => `${col} LIKE ?`).join(' OR ');
-      recentResultsQuery += ` WHERE ${searchConditions}`;
-      queryParams = new Array(columns.length).fill(searchTerm);
+      conditions.push(`(${columns.map(col => `${col} LIKE ?`).join(' OR ')})`);
+      queryParams.push(...columns.map(() => searchTerm));
+    }
+    if (conditions.length > 0) {
+      recentResultsQuery += ` WHERE ${conditions.join(' AND ')}`;
     }
 
     // Newest first by row id, the order results arrived. added_on is a wall
@@ -2040,6 +2049,15 @@ export class DatabaseService {
       });
 
     return subject.asObservable();
+  }
+
+  /** Every instrument that has stored results. */
+  public async listResultInstruments(): Promise<string[]> {
+    const rows = await this.execSqlite(
+      "SELECT DISTINCT machine_used FROM orders WHERE machine_used IS NOT NULL AND machine_used <> '' ORDER BY machine_used",
+      []
+    );
+    return rows.map((row: any) => String(row.machine_used));
   }
 
   /** The records of the transmission that one result was read from. */
@@ -2154,12 +2172,12 @@ export class DatabaseService {
     // in SQLite first, so its ids follow arrival. MySQL ids follow copying,
     // which a queued result can reach late, and the largest added_on can be
     // an older row after a time zone change.
-    const receivedQuery = 'SELECT added_on as lastResultReceived FROM `orders` ORDER BY id DESC LIMIT 1';
+    const receivedQuery = 'SELECT added_on as lastResultReceived, order_id, results, test_unit FROM `orders` ORDER BY id DESC LIMIT 1';
 
     const finish = (syncRow: any) => {
       this.execSqlite(receivedQuery, [])
         .then(rows => {
-          subject.next({ ...syncRow, lastResultReceived: rows[0]?.lastResultReceived ?? null });
+          subject.next({ ...syncRow, lastResultReceived: rows[0]?.lastResultReceived ?? null, latestResult: rows[0] ?? null });
           subject.complete();
         })
         .catch(error => {

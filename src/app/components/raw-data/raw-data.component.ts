@@ -1,5 +1,4 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ChangeDetectionStrategy, ElementRef } from '@angular/core';
-import { Router } from '@angular/router';
 import { UtilitiesService } from '../../services/utilities.service';
 import { ConnectionManagerService } from '../../services/connection-manager.service';
 import { RawDataProcessorService, ReprocessingStatus } from '../../services/raw-data-processor.service';
@@ -83,7 +82,6 @@ export class RawDataComponent implements OnInit, OnDestroy {
     private readonly rawDataProcessor: RawDataProcessorService,
     private readonly databaseService: DatabaseService,
     private readonly cdRef: ChangeDetectorRef,
-    private readonly router: Router,
     private readonly electronStoreService: ElectronStoreService
   ) { }
 
@@ -237,10 +235,6 @@ export class RawDataComponent implements OnInit, OnDestroy {
       return `${this.isAllSelected() ? 'select' : 'deselect'} all`;
     }
     return `${this.selection.isSelected(row) ? 'deselect' : 'select'} row ${row.id}`;
-  }
-
-  click() {
-    this.router.navigate(['/console']);
   }
 
   toggleRow(row: any, event?: MouseEvent) {

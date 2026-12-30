@@ -9,22 +9,24 @@ If you are installing for the first time, read in order:
    what happens to an existing installation when you upgrade.
 2. **[Settings](settings.md)**: the laboratory, the database, and the
    instruments the tool will listen to.
-3. **[Console](console.md)**: connecting an instrument and watching results
-   arrive.
-4. **[Raw data and recovery](raw-data.md)**: what the tool keeps of every
+3. **[Console](console.md)**: connecting an instrument and watching its live
+   log.
+4. **[Results](results.md)**: finding a result, and sending it to the LIS again.
+5. **[Raw data and recovery](raw-data.md)**: what the tool keeps of every
    transmission, and how to recover results it once read wrongly.
-5. **[Backup and restore](backup-restore.md)**: keeping a copy of the
+6. **[Backup and restore](backup-restore.md)**: keeping a copy of the
    configuration, and moving it to another machine.
-6. **[Troubleshooting](troubleshooting.md)**: what the messages mean
+7. **[Troubleshooting](troubleshooting.md)**: what the messages mean
    and what to do about them.
 
 ## Quick reference
 
 | Action | Where |
 |--------|-------|
-| Change settings | Console → **Settings** (top right) |
-| View raw data | Console → **View Raw Data** (bottom left) |
-| View dashboard | Console → **Dashboard** (top right) |
+| Change settings | **Settings** in the menu |
+| Find a result | **Results** in the menu |
+| View raw data | **Raw Data** in the menu |
+| View dashboard | **Dashboard** in the menu |
 | Export settings | Settings → **Backup & Restore** → **Export Settings** |
 | Import settings | Settings → **Backup & Restore** → **Import Settings** |
 | Change backup schedule | Settings → **Backup & Restore** → **Automatic Backup** |

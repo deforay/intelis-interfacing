@@ -5,7 +5,7 @@
       <p class="subtitle">{{ result.test_type }} · {{ result.results }} · received {{ result.added_on | displayDateTime }}</p>
     </div>
     <button type="button" class="btn-close" (click)="close()" aria-label="Close">
-      <i class="fas fa-times"></i>
+      <i class="ph ph-x"></i>
     </button>
   </header>
 
@@ -34,8 +34,8 @@
     <ng-container *ngIf="transmission">
       <p class="fingerprint" [ngClass]="fingerprint">
         <ng-container [ngSwitch]="fingerprint">
-          <span *ngSwitchCase="'match'"><i class="fas fa-check-circle"></i> Unchanged since it was stored (SHA-256 matches).</span>
-          <span *ngSwitchCase="'mismatch'"><i class="fas fa-exclamation-triangle"></i> Changed since it was stored: the SHA-256 does not match.</span>
+          <span *ngSwitchCase="'match'"><i class="ph ph-check-circle"></i> Unchanged since it was stored (SHA-256 matches).</span>
+          <span *ngSwitchCase="'mismatch'"><i class="ph ph-warning"></i> Changed since it was stored: the SHA-256 does not match.</span>
           <span *ngSwitchDefault>Stored before fingerprints were kept.</span>
         </ng-container>
         <span class="meta">

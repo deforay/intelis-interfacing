@@ -15,6 +15,13 @@ import {
   CONNECTION_MODE
 } from '../constants/domain.constants';
 
+/**
+ * What an operator needs to know about a connection:
+ * - `waiting`: a TCP server is ready, and the instrument must connect
+ * - `failing`: the last attempt failed, and the tool tries again by itself
+ */
+export type ConnectionState = 'connected' | 'receiving' | 'waiting' | 'starting' | 'failing' | 'stopped';
+
 @Injectable({
   providedIn: 'root'
 })
@@ -252,6 +259,18 @@ export class ConnectionManagerService implements OnDestroy {
     return this.activeInstrumentsSubject.asObservable();
   }
 
+  connectionState(instrument: any): ConnectionState {
+    const params = instrument.connectionParams;
+    if (instrument.isConnected && this.tcpService.isActuallyConnected(params)) {
+      return instrument.transmissionInProgress ? 'receiving' : 'connected';
+    }
+    // An instrument may close its connection after each run. The server still
+    // listens then, although no connection attempt is in progress.
+    if (this.tcpService.isListening(params)) return 'waiting';
+    if (!instrument.connectionInProcess) return 'stopped';
+    return this.tcpService.hasConnectionOutage(params) ? 'failing' : 'starting';
+  }
+
   /** True while received data is not yet stored. A restart waits for it. */
   hasUnsavedData(): boolean {
     return this.instrumentInterfaceService.hasUnsavedData();
@@ -387,6 +406,16 @@ export class ConnectionManagerService implements OnDestroy {
 
 
 
+  private recordDisconnect(instrument: any): void {
+    const instrumentId = instrument.connectionParams.instrumentId;
+    instrument.lastDisconnectTime = this.getFormattedDateTime();
+    const sessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
+    if (sessionData[instrumentId]) {
+      sessionData[instrumentId].endTime = instrument.lastDisconnectTime;
+      localStorage.setItem('sessionDatas', JSON.stringify(sessionData));
+    }
+  }
+
   private updateInstrumentStatusSubscription(instrument: any) {
     const instrumentId = instrument.connectionParams.instrumentId;
     const subscriptions = new Subscription();
@@ -407,16 +436,11 @@ export class ConnectionManagerService implements OnDestroy {
           if (instrumentFromMap.isConnected && !status) {
             console.log(`Instrument ${instrumentFromMap.connectionParams.instrumentId} has disconnected`);
 
-            // Update the last disconnect time for reporting
-            instrumentFromMap.lastDisconnectTime = this.getFormattedDateTime();
+            this.recordDisconnect(instrumentFromMap);
+          }
 
-            // Also update the session data
-            const connectionMode = instrument.connectionParams.instrumentId;
-            const sessionData = JSON.parse(localStorage.getItem('sessionDatas') || '{}');
-            if (sessionData[connectionMode]) {
-              sessionData[connectionMode].endTime = this.getFormattedDateTime();
-              localStorage.setItem('sessionDatas', JSON.stringify(sessionData));
-            }
+          if (!instrumentFromMap.isConnected && status) {
+            instrumentFromMap.lastConnectTime = this.getFormattedDateTime();
           }
 
           instrumentFromMap.isConnected = status;
@@ -549,7 +573,7 @@ export class ConnectionManagerService implements OnDestroy {
     const instrumentFromMap = this.activeInstruments.get(instrument.connectionParams.instrumentId);
     if (instrumentFromMap) {
       instrumentFromMap.isConnected = false;
-      instrumentFromMap.connectionInProcess = false;
+      instrumentFromMap.connectionInProcess = true;
       instrumentFromMap.transmissionInProgress = false;
 
       const isTcpServer = instrumentFromMap.connectionParams.connectionMode === CONNECTION_MODE.SERVER;
@@ -610,6 +634,7 @@ export class ConnectionManagerService implements OnDestroy {
     const instrumentFromMap = this.activeInstruments.get(instrument.connectionParams.instrumentId);
     if (instrumentFromMap && instrumentFromMap.isConnected !== actual) {
       //console.log(`Syncing status for ${instrument.connectionParams.instrumentId}: UI=${instrumentFromMap.isConnected}, Actual=${actual}`);
+      if (!actual) this.recordDisconnect(instrumentFromMap);
       instrumentFromMap.isConnected = actual;
       instrumentFromMap.statusText = this.getStatusText(instrumentFromMap);
       this.notifyInstrumentsChanged();

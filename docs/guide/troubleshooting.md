@@ -40,7 +40,7 @@ configuration screen.
   results the LIS has already taken.
 - **A result that looks like a foreign number**: `1420403,41` is a French
   analyzer's way of writing 1420403.41. It is stored as sent, deliberately. See
-  [why](console.md#received-results).
+  [why](results.md).
 - **An empty result with an error note**: the analyzer reported a failed run.
   The note carries its explanation.
 
@@ -52,7 +52,7 @@ configuration screen.
   them again.
 - If every result shows `Not yet`, the LIS is not taking them: check the MySQL
   settings with **Test Connection**, or the LIS API configuration.
-- **Last Results Synced to LIS** on the console tells you when it last worked,
+- **Last synced to LIS** on the console tells you when it last worked,
   which usually locates the change that broke it.
 
 ## Results are not reaching the forwarding receiver
@@ -113,8 +113,8 @@ Open an issue at
 with:
 
 - what you expected and what happened
-- the version, from the bottom of the console
+- the version, from the top right of the window
 - the analyzer model and the protocol it is configured for
 - the relevant part of the connection log
-- for a wrong result, the raw transmission from **View Raw Data**, with sample
+- for a wrong result, the raw transmission from **Raw Data**, with sample
   identifiers and patient details removed

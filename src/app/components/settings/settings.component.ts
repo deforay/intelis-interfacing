@@ -1,7 +1,9 @@
 import { RawDataProcessorService, CompactionProgress, CompactionReport } from '../../services/raw-data-processor.service';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, FormArray, Validators, AbstractControl, ValidatorFn } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { ANALYZER_TYPES } from '../../constants/domain.constants';
 import { ElectronService } from '../../core/services';
 import { ElectronStoreService } from '../../services/electron-store.service';
 import { UtilitiesService } from '../../services/utilities.service';
@@ -56,15 +58,19 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   // Sidebar
   public activeSection: string = 'system';
+  public readonly analyzerTypes = ANALYZER_TYPES;
+  /** True once the form is saved or the operator discards the changes. */
+  private mayLeave = false;
+  private sectionSubscription: Subscription;
   public sidebarCollapsed: boolean = true;
   public readonly sections = [
-    { id: 'system', label: 'System', icon: 'fas fa-cog' },
-    { id: 'database', label: 'Database', icon: 'fas fa-database' },
-    { id: 'instruments', label: 'Instruments', icon: 'fas fa-microscope' },
-    { id: 'lisapi', label: 'LIS Connection', icon: 'fas fa-plug' },
-    { id: 'forwarding', label: 'Result Forwarding', icon: 'fas fa-share-square' },
-    { id: 'backup', label: 'Backup & Restore', icon: 'fas fa-shield-alt' },
-    { id: 'troubleshoot', label: 'Troubleshooting', icon: 'fas fa-wrench' }
+    { id: 'system', label: 'System', icon: 'ph ph-gear' },
+    { id: 'database', label: 'Database', icon: 'ph ph-database' },
+    { id: 'instruments', label: 'Instruments', icon: 'ph ph-microscope' },
+    { id: 'lisapi', label: 'LIS Connection', icon: 'ph ph-plug' },
+    { id: 'forwarding', label: 'Result Forwarding', icon: 'ph ph-share-fat' },
+    { id: 'backup', label: 'Backup & Restore', icon: 'ph ph-shield-check' },
+    { id: 'troubleshoot', label: 'Troubleshooting', icon: 'ph ph-wrench' }
   ];
 
   // LIS API
@@ -160,7 +166,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
     private readonly resultWebhookService: ResultWebhookService,
     private readonly resultWebhookSync: ResultWebhookSyncService,
     private readonly rawDataProcessor: RawDataProcessorService,
-    private readonly cdRef: ChangeDetectorRef
+    private readonly cdRef: ChangeDetectorRef,
+    private readonly route: ActivatedRoute,
+    private readonly snackBar: MatSnackBar
   ) {
 
     const commonSettingsStore = this.electronStoreService.get('commonConfig');
@@ -241,6 +249,12 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
 
   ngOnInit(): void {
+    // A link can open a section: ?section=database
+    this.sectionSubscription = this.route.queryParamMap.subscribe(params => {
+      const section = params.get('section');
+      if (this.sections.some(item => item.id === section)) this.setActiveSection(section);
+    });
+
     // Subscribe to instrument status
     this.instrumentsSubscription = this.connectionManagerService.getActiveInstruments()
       .subscribe(instruments => {
@@ -269,6 +283,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.sectionSubscription?.unsubscribe();
     if (this.instrumentsSubscription) {
       this.instrumentsSubscription.unsubscribe();
     }
@@ -488,6 +503,26 @@ export class SettingsComponent implements OnInit, OnDestroy {
     // even if the operator leaves Settings without submitting unrelated changes.
     const current = this.electronStoreService.get('commonConfig') || {};
     this.electronStoreService.set('commonConfig', { ...current, labID, labName: facility.name });
+  }
+
+  /**
+   * Asked before another page opens. A question in the page, not a system
+   * dialog: a dialog would hold back the instruments while it is open.
+   */
+  canLeave(target: string): boolean {
+    if (this.mayLeave || !this.settingsForm.dirty) return true;
+    this.snackBar.open('Your changes are not saved.', 'Discard Changes', {
+      duration: 10000, horizontalPosition: 'center', verticalPosition: 'top'
+    }).onAction().subscribe(() => {
+      this.mayLeave = true;
+      void this.router.navigateByUrl(target);
+    });
+    return false;
+  }
+
+  cancel(): void {
+    this.mayLeave = true;
+    void this.router.navigate(['/console']);
   }
 
   setActiveSection(sectionId: string): void {
@@ -1109,6 +1144,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
             window.location.reload();
             return;
           }
+          this.mayLeave = true;
           this.router.navigate(['/console'], {
             state: { returnFromSettings: true }
           });

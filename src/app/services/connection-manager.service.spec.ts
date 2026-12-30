@@ -33,3 +33,44 @@ describe('ConnectionManagerService.waitForSaves', () => {
     expect(state.done).toBe(true);
   });
 });
+
+describe('ConnectionManagerService.connectionState', () => {
+  const state = (instrument: object, tcp: { connected?: boolean; listening?: boolean; outage?: boolean }) => {
+    const service = Object.create(ConnectionManagerService.prototype) as any;
+    service.tcpService = {
+      isActuallyConnected: () => tcp.connected === true,
+      isListening: () => tcp.listening === true,
+      hasConnectionOutage: () => tcp.outage === true
+    };
+    return service.connectionState({ connectionParams: {}, ...instrument });
+  };
+
+  it('names each state of a connection', () => {
+    expect(state({ isConnected: true }, { connected: true, listening: true })).toBe('connected');
+    expect(state({ isConnected: true, transmissionInProgress: true }, { connected: true })).toBe('receiving');
+    expect(state({ connectionInProcess: true }, { listening: true })).toBe('waiting');
+    expect(state({ connectionInProcess: true }, {})).toBe('starting');
+    expect(state({ connectionInProcess: true }, { outage: true })).toBe('failing');
+    expect(state({}, {})).toBe('stopped');
+  });
+
+  // The console said Disconnected here, and offered to start a server that was running
+  it('still waits after the instrument closed its connection between runs', () => {
+    expect(state({ isConnected: true, connectionInProcess: false }, { connected: false, listening: true })).toBe('waiting');
+  });
+
+  it('records when an instrument left', () => {
+    const instrument = { connectionParams: { instrumentId: 'HL7-1' }, isConnected: true } as any;
+    const service = Object.create(ConnectionManagerService.prototype) as any;
+    service.tcpService = { isActuallyConnected: () => false };
+    service.activeInstruments = new Map([['HL7-1', instrument]]);
+    service.activeInstrumentsSubject = { next: vi.fn() };
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+
+    service.refreshConnectionStatus(instrument);
+    vi.unstubAllGlobals();
+
+    expect(instrument.isConnected).toBe(false);
+    expect(instrument.lastDisconnectTime).toMatch(/^\d{4}-\d\d-\d\d /);
+  });
+});

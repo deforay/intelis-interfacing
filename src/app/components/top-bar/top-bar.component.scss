@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  flex: none;
+}
+
+.top-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 1.5rem;
+  height: 3.25rem;
+  padding: 0 1.25rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+// A long name is cut. It never moves the menu.
+.brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: none;
+  width: 10.5rem;
+  line-height: 1.25;
+}
+
+.brand-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-small);
+  color: var(--ink-soft);
+}
+
+nav {
+  display: flex;
+  flex: none;
+
+  a {
+    display: flex;
+    align-items: center;
+    padding: 0 0.85rem;
+    border-block: 3px solid transparent;
+    color: var(--ink-soft);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover { color: var(--ink); }
+
+    &.active {
+      border-bottom-color: var(--action);
+      color: var(--ink);
+      font-weight: 600;
+    }
+  }
+}
+
+.tool-state {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+.state-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover { background: var(--surface-soft); color: var(--ink); }
+
+  &.problem {
+    background: var(--bad-soft);
+    color: var(--bad);
+    font-weight: 600;
+  }
+}
+
+.version { padding-left: 0.4rem; }
+
+@media (max-width: 1000px) {
+  .top-bar { gap: 0.75rem; padding: 0 0.75rem; }
+  nav a { padding: 0 0.5rem; }
+  .version { display: none; }
+}
+
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 1.25rem;
+  background: var(--action-soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.update-text { flex: 1; }
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.2);
+  z-index: 150;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: min(56rem, 75vw);
+  padding: 1rem;
+  background: var(--page);
+  box-shadow: -8px 0 24px rgba(15, 23, 42, 0.16);
+  z-index: 160;
+}

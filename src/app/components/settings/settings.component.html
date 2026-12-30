@@ -8,11 +8,11 @@
     </div>
     <div class="header-actions">
       <button class="btn btn-outline-primary" (click)="importSettings()">
-        <i class="fas fa-file-import"></i>
+        <i class="ph ph-download-simple"></i>
         <span>Import Settings</span>
       </button>
       <button class="btn btn-outline-primary" (click)="exportSettings()">
-        <i class="fas fa-file-export"></i>
+        <i class="ph ph-export"></i>
         <span>Export Settings</span>
       </button>
     </div>
@@ -41,7 +41,7 @@
       <!-- Sidebar -->
       <nav class="settings-sidebar" [class.collapsed]="sidebarCollapsed">
         <button type="button" class="sidebar-toggle" (click)="toggleSidebar()">
-          <i class="fas" [ngClass]="sidebarCollapsed ? 'fa-bars' : 'fa-times'"></i>
+          <i class="ph" [ngClass]="sidebarCollapsed ? 'ph-list' : 'ph-x'"></i>
           <span>Menu</span>
         </button>
         <ul class="sidebar-nav">
@@ -54,12 +54,12 @@
               <span class="setup-indicator not-configured"
                 *ngIf="sectionSetupStatus[section.id] === false"
                 title="Not configured">
-                <i class="fas fa-exclamation-circle"></i>
+                <i class="ph ph-warning-circle"></i>
               </span>
               <span class="setup-indicator configured"
                 *ngIf="sectionSetupStatus[section.id] === true"
                 title="Configured">
-                <i class="fas fa-check-circle"></i>
+                <i class="ph ph-check-circle"></i>
               </span>
             </button>
           </li>
@@ -77,7 +77,7 @@
           <div class="config-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-cog"></i>
+                <i class="ph ph-gear"></i>
                 <h2>System Configuration</h2>
               </div>
             </div>
@@ -144,7 +144,7 @@
                   <input id="settingsSqlitePath" type="text" class="form-control readonly" [value]="appPath" readonly>
                   <button class="btn btn-icon" type="button" title="Copy path to clipboard"
                     (click)="copyToClipboard(appPath)">
-                    <i class="fas fa-copy"></i>
+                    <i class="ph ph-copy"></i>
                   </button>
                 </div>
               </div>
@@ -157,7 +157,7 @@
           <div class="config-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-database"></i>
+                <i class="ph ph-database"></i>
                 <h2>MySQL Configuration</h2>
               </div>
               <span class="optional-badge">Optional</span>
@@ -196,14 +196,14 @@
                     autocomplete="new-password" [placeholder]="passwordHint('mysqlPassword')">
                   <button class="btn btn-icon" type="button" title="Toggle password visibility"
                     (click)="togglePasswordVisibility()">
-                    <i class="fas fa-eye"></i>
+                    <i class="ph ph-eye"></i>
                   </button>
                 </div>
               </div>
 
               <div class="form-actions">
                 <button type="button" class="btn btn-secondary" (click)="checkMysqlConnection()">
-                  <i class="fas fa-plug"></i>
+                  <i class="ph ph-plug"></i>
                   <span>Test Connection</span>
                 </button>
               </div>
@@ -222,28 +222,28 @@
 
             <div class="lis-choice-grid">
               <button type="button" class="lis-choice-card recommended" (click)="selectLisConnection('intelis')">
-                <span class="choice-icon"><i class="fas fa-link"></i></span>
+                <span class="choice-icon"><i class="ph ph-link"></i></span>
                 <span class="choice-content">
                   <span class="choice-title">My laboratory uses InteLIS</span>
                   <span class="choice-description">Choose this if you received a Connection Code from your InteLIS facility page.</span>
-                  <span class="choice-requirement"><i class="fas fa-key"></i> You only need a Connection Code</span>
+                  <span class="choice-requirement"><i class="ph ph-key"></i> You only need a Connection Code</span>
                 </span>
-                <i class="fas fa-chevron-right choice-arrow"></i>
+                <i class="ph ph-caret-right choice-arrow"></i>
               </button>
 
               <button type="button" class="lis-choice-card" (click)="selectLisConnection('other')">
-                <span class="choice-icon"><i class="fas fa-server"></i></span>
+                <span class="choice-icon"><i class="ph ph-hard-drives"></i></span>
                 <span class="choice-content">
                   <span class="choice-title">My laboratory uses another LIS</span>
                   <span class="choice-description">Choose this only if your LIS administrator gave you API connection details.</span>
-                  <span class="choice-requirement"><i class="fas fa-tools"></i> Requires technical API settings</span>
+                  <span class="choice-requirement"><i class="ph ph-toolbox"></i> Requires technical API settings</span>
                 </span>
-                <i class="fas fa-chevron-right choice-arrow"></i>
+                <i class="ph ph-caret-right choice-arrow"></i>
               </button>
             </div>
 
             <div class="choice-help">
-              <i class="fas fa-info-circle"></i>
+              <i class="ph ph-info"></i>
               <span>Not sure? Ask your LIS administrator whether you should use an InteLIS Connection Code or API settings.</span>
             </div>
           </div>
@@ -252,14 +252,14 @@
             *ngIf="lisConnectionChoice === 'intelis'">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-plug"></i>
+                <i class="ph ph-plug"></i>
                 <div>
                   <h2>Connect to InteLIS</h2>
                   <span class="header-subtitle">Automatic setup using a Connection Code</span>
                 </div>
               </div>
               <button type="button" class="change-connection-button" (click)="showLisConnectionChoices()">
-                <i class="fas fa-exchange-alt"></i> Change connection type
+                <i class="ph ph-arrows-left-right"></i> Change connection type
               </button>
             </div>
             <div class="card-body">
@@ -273,8 +273,8 @@
                 <div class="connection-heading">
                   <div>
                     <span class="connection-status">
-                      <i class="fas"
-                        [ngClass]="intelisConnectionState.health === 'connected' ? 'fa-check-circle' : 'fa-exclamation-circle'"></i>
+                      <i class="ph"
+                        [ngClass]="intelisConnectionState.health === 'connected' ? 'ph-check-circle' : 'ph-warning-circle'"></i>
                       {{ intelisConnectionState.health === 'connected' ? 'Connected' :
                          intelisConnectionState.health === 'revoked' ? 'Access revoked' : 'Needs attention' }}
                     </span>
@@ -339,19 +339,19 @@
                 <div class="form-actions connection-actions">
                   <button type="button" class="btn btn-secondary" (click)="refreshIntelisConnection()"
                     [disabled]="intelisBusy">
-                    <i class="fas" [ngClass]="intelisBusy ? 'fa-spinner fa-spin' : 'fa-sync-alt'"></i>
+                    <i class="ph" [ngClass]="intelisBusy ? 'ph-spinner icon-spin' : 'ph-arrows-clockwise'"></i>
                     <span>Refresh</span>
                   </button>
                   <button type="button" class="btn btn-outline-danger" (click)="forgetIntelisConnection()"
                     [disabled]="intelisBusy">
-                    <i class="fas fa-unlink"></i>
+                    <i class="ph ph-link-break"></i>
                     <span>Forget on this computer</span>
                   </button>
                 </div>
               </div>
 
               <div class="connection-alert" *ngIf="intelisError">
-                <i class="fas fa-exclamation-circle"></i>
+                <i class="ph ph-warning-circle"></i>
                 <span>{{ intelisError }}</span>
               </div>
 
@@ -381,7 +381,7 @@
                 <div class="form-actions">
                   <button type="button" class="btn btn-primary" (click)="connectToIntelis()"
                     [disabled]="intelisBusy || !settingsForm.get('intelisConnection.baseUrl').value || !intelisConnectionCodeValid">
-                    <i class="fas" [ngClass]="intelisBusy ? 'fa-spinner fa-spin' : 'fa-link'"></i>
+                    <i class="ph" [ngClass]="intelisBusy ? 'ph-spinner icon-spin' : 'ph-link'"></i>
                     <span>{{ intelisBusy ? 'Connecting...' : 'Connect to InteLIS' }}</span>
                   </button>
                 </div>
@@ -398,7 +398,7 @@
                 </div>
                 <button type="button" class="btn btn-secondary" (click)="connectToIntelis()"
                   [disabled]="intelisBusy || !intelisConnectionCodeValid">
-                  <i class="fas" [ngClass]="intelisBusy ? 'fa-spinner fa-spin' : 'fa-rotate'"></i>
+                  <i class="ph" [ngClass]="intelisBusy ? 'ph-spinner icon-spin' : 'ph-arrows-clockwise'"></i>
                   <span>{{ intelisBusy ? 'Reconnecting...' : 'Reconnect' }}</span>
                 </button>
               </details>
@@ -409,14 +409,14 @@
             *ngIf="lisConnectionChoice === 'other'">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-code-branch"></i>
+                <i class="ph ph-git-branch"></i>
                 <div>
                   <h2>Connect to another LIS</h2>
                   <span class="header-subtitle">Advanced setup using API details</span>
                 </div>
               </div>
               <button type="button" class="change-connection-button" (click)="showLisConnectionChoices()">
-                <i class="fas fa-exchange-alt"></i> Change connection type
+                <i class="ph ph-arrows-left-right"></i> Change connection type
               </button>
             </div>
             <div class="card-body">
@@ -486,19 +486,19 @@
                   <div class="form-actions">
                     <button type="button" class="btn btn-secondary" (click)="testLisApi()"
                       [disabled]="!settingsForm.get('lisApiSettings.url').value || lisApiFetchStatus === 'loading'">
-                      <i class="fas" [ngClass]="lisApiFetchStatus === 'loading' ? 'fa-spinner fa-spin' : 'fa-download'"></i>
+                      <i class="ph" [ngClass]="lisApiFetchStatus === 'loading' ? 'ph-spinner icon-spin' : 'ph-download-simple'"></i>
                       <span>Test / Fetch Instruments</span>
                     </button>
                   </div>
 
                   <div *ngIf="lisApiFetchStatus === 'success'" class="fetch-preview success">
-                    <p><i class="fas fa-check-circle"></i> Fetched {{ lisInstrumentNames.length }} instrument(s):</p>
+                    <p><i class="ph ph-check-circle"></i> Fetched {{ lisInstrumentNames.length }} instrument(s):</p>
                     <ul>
                       <li *ngFor="let name of lisInstrumentNames">{{ name }}</li>
                     </ul>
                   </div>
                   <div *ngIf="lisApiFetchStatus === 'error'" class="fetch-preview error">
-                    <p><i class="fas fa-exclamation-circle"></i> {{ lisApiFetchError }}</p>
+                    <p><i class="ph ph-warning-circle"></i> {{ lisApiFetchError }}</p>
                   </div>
                 </div>
               </div>
@@ -512,11 +512,11 @@
           <div class="instruments-section">
             <div class="section-header">
               <div class="header-content">
-                <i class="fas fa-microscope"></i>
+                <i class="ph ph-microscope"></i>
                 <h2>Instruments Configuration</h2>
               </div>
               <button type="button" class="btn btn-success" (click)="addInstrument()">
-                <i class="fas fa-plus"></i>
+                <i class="ph ph-plus"></i>
                 <span>Add Instrument</span>
               </button>
             </div>
@@ -524,11 +524,11 @@
             <div formArrayName="instrumentsSettings">
               <!-- No instruments message -->
               <div class="empty-state" *ngIf="instrumentsSettings.controls.length === 0">
-                <i class="fas fa-tools empty-illustration"></i>
+                <i class="ph ph-toolbox empty-illustration"></i>
                 <h3>No instruments configured</h3>
                 <p>Add your first instrument to get started with the interface tool.</p>
                 <button type="button" class="btn btn-primary" (click)="addInstrument()">
-                  <i class="fas fa-plus"></i>
+                  <i class="ph ph-plus"></i>
                   <span>Add First Instrument</span>
                 </button>
               </div>
@@ -545,7 +545,7 @@
                     </div>
                     <button type="button" class="btn btn-sm btn-danger"
                       (click)="confirmRemoval(i, instrument.get('analyzerMachineName')?.value || 'New Instrument', $event)">
-                      <i class="fas fa-trash"></i>
+                      <i class="ph ph-trash"></i>
                       <span>Remove</span>
                     </button>
                   </div>
@@ -559,24 +559,13 @@
                           <div class="custom-select-wrapper">
                             <select [id]="'instrument-' + i + '-analyzerMachineType'" formControlName="analyzerMachineType" class="form-control" required
                               (change)="onMachineTypeChange(i)">
-                              <optgroup label="Roche">
-                                <option value="roche-cobas-taqman">Roche Cobas Taqman</option>
-                                <option value="roche-cobas-4800">Roche Cobas 4800</option>
-                                <option value="roche-cobas-5800">Roche Cobas 5800</option>
-                                <option value="roche-cobas-6800">Roche Cobas 6800/8800</option>
-                              </optgroup>
-                              <optgroup label="Abbott">
-                                <option value="abbott-m2000">Abbott m2000</option>
-                                <option value="abbott-alinity-m">Abbott Alinity M</option>
-                              </optgroup>
-                              <optgroup label="Cepheid">
-                                <option value="cepheid-genexpert">Cepheid GeneXpert</option>
-                              </optgroup>
-                              <optgroup label="Other">
-                                <option value="other-astm-nonchecksum">Other ASTM (without checksum)</option>
-                                <option value="other-astm-checksum">Other ASTM (with checksum)</option>
-                                <option value="other-hl7">Other HL7</option>
-                              </optgroup>
+                              @for (group of analyzerTypes; track group.maker) {
+                                <optgroup [label]="group.maker">
+                                  @for (type of group.types; track type.value) {
+                                    <option [value]="type.value">{{ type.label }}</option>
+                                  }
+                                </optgroup>
+                              }
                             </select>
                           </div>
                         </div>
@@ -601,7 +590,7 @@
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-displayorder'">Display Order</label>
                           <div class="input-with-icon">
-                            <i class="fas fa-sort-numeric-down input-icon"></i>
+                            <i class="ph ph-sort-ascending input-icon"></i>
                             <input [id]="'instrument-' + i + '-displayorder'" type="number" formControlName="displayorder" class="form-control with-icon"
                               placeholder="1">
                           </div>
@@ -690,7 +679,7 @@
                         <input type="text" class="form-control" [id]="'instrument-' + i + '-rule-' + r + '-value'"
                           aria-label="Result sent by the instrument" placeholder="e.g. > Titer max" [value]="rule.value"
                           (input)="updateResultRule(i, r, 'value', $any($event.target).value)">
-                        <span class="result-rule-arrow" aria-hidden="true"><i class="fas fa-arrow-right"></i></span>
+                        <span class="result-rule-arrow" aria-hidden="true"><i class="ph ph-arrow-right"></i></span>
                         <input type="text" class="form-control" [id]="'instrument-' + i + '-rule-' + r + '-replace'"
                           aria-label="Store instead" placeholder="e.g. > 10000000" [value]="rule.replaceWith"
                           (input)="updateResultRule(i, r, 'replaceWith', $any($event.target).value)">
@@ -705,25 +694,25 @@
                         <div class="result-rule-actions">
                           <button type="button" class="btn btn-sm btn-outline-secondary" title="Duplicate rule"
                             aria-label="Duplicate rule" (click)="duplicateResultRule(i, r)">
-                            <i class="fas fa-copy"></i>
+                            <i class="ph ph-copy"></i>
                           </button>
                           <button type="button" class="btn btn-sm btn-outline-danger" title="Remove rule"
                             aria-label="Remove rule" (click)="removeResultRule(i, r)">
-                            <i class="fas fa-times"></i>
+                            <i class="ph ph-x"></i>
                           </button>
                         </div>
                       </div>
 
                       <div class="result-rules-footer">
                         <button type="button" class="btn btn-sm btn-outline-primary" (click)="addResultRule(i)">
-                          <i class="fas fa-plus"></i>
+                          <i class="ph ph-plus"></i>
                           <span>Add rule</span>
                         </button>
                         <ng-container *ngIf="ruleSourcesFor(i).length">
                           <button type="button" class="btn btn-sm btn-outline-secondary" [matMenuTriggerFor]="copyRulesMenu">
-                            <i class="fas fa-clone"></i>
+                            <i class="ph ph-copy"></i>
                             <span>Copy from another instrument</span>
-                            <i class="fas fa-caret-down"></i>
+                            <i class="ph ph-caret-down"></i>
                           </button>
                           <mat-menu #copyRulesMenu="matMenu">
                             <button type="button" mat-menu-item *ngFor="let source of ruleSourcesFor(i); trackBy: trackByIndex"
@@ -741,7 +730,7 @@
               <!-- Add instrument button at bottom -->
               <div class="add-instrument-footer" *ngIf="instrumentsSettings.controls.length > 0">
                 <button type="button" class="btn btn-outline-success" (click)="addInstrument()">
-                  <i class="fas fa-plus"></i>
+                  <i class="ph ph-plus"></i>
                   <span>Add Another Instrument</span>
                 </button>
               </div>
@@ -754,7 +743,7 @@
           <div class="config-card" [formGroup]="resultWebhookForm">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-share-square"></i>
+                <i class="ph ph-share-fat"></i>
                 <div>
                   <h2>Result Forwarding</h2>
                   <span class="header-subtitle">Send every new result to another system over HTTP</span>
@@ -790,7 +779,7 @@
               </div>
 
               <div class="connection-alert" *ngIf="resultWebhookState.enabled && resultWebhookState.lastError">
-                <i class="fas fa-exclamation-circle"></i>
+                <i class="ph ph-warning-circle"></i>
                 <span>{{ resultWebhookState.lastError.message }}</span>
               </div>
 
@@ -812,7 +801,7 @@
               </div>
 
               <div class="connection-alert warning" *ngIf="resultWebhookPlainHttp">
-                <i class="fas fa-exclamation-triangle"></i>
+                <i class="ph ph-warning"></i>
                 <span>This URL uses plain HTTP to another computer, so results and credentials cross the network
                   unencrypted. Use HTTPS unless the receiver is on a network you trust.</span>
               </div>
@@ -844,23 +833,23 @@
               </div>
 
               <div class="connection-alert" *ngIf="resultWebhookError">
-                <i class="fas fa-exclamation-circle"></i>
+                <i class="ph ph-warning-circle"></i>
                 <span>{{ resultWebhookError }}</span>
               </div>
               <div class="connection-alert success" *ngIf="resultWebhookMessage">
-                <i class="fas fa-check-circle"></i>
+                <i class="ph ph-check-circle"></i>
                 <span>{{ resultWebhookMessage }}</span>
               </div>
 
               <div class="form-actions connection-actions">
                 <button type="button" class="btn btn-secondary" (click)="testResultWebhook()"
                   [disabled]="resultWebhookBusy || !resultWebhookForm.get('url').value">
-                  <i class="fas" [ngClass]="resultWebhookBusy ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+                  <i class="ph" [ngClass]="resultWebhookBusy ? 'ph-spinner icon-spin' : 'ph-paper-plane-tilt'"></i>
                   <span>Send test</span>
                 </button>
                 <button type="button" class="btn btn-primary" (click)="saveResultWebhook()"
                   [disabled]="resultWebhookBusy || !resultWebhookForm.get('url').value">
-                  <i class="fas fa-save"></i>
+                  <i class="ph ph-floppy-disk"></i>
                   <span>Save forwarding</span>
                 </button>
               </div>
@@ -873,7 +862,7 @@
           <div class="config-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-clock-rotate-left"></i>
+                <i class="ph ph-clock-counter-clockwise"></i>
                 <h2>Automatic Backup</h2>
               </div>
             </div>
@@ -929,11 +918,11 @@
 
               <div class="button-row">
                 <button type="button" class="btn btn-outline-primary" [disabled]="backupBusy" (click)="runBackupNow()">
-                  <i class="fas" [ngClass]="backupBusy ? 'fa-spinner fa-spin' : 'fa-download'"></i>
+                  <i class="ph" [ngClass]="backupBusy ? 'ph-spinner icon-spin' : 'ph-download-simple'"></i>
                   <span>Back Up Now</span>
                 </button>
                 <button type="button" class="btn btn-outline-secondary" (click)="openBackupFolder()">
-                  <i class="fas fa-folder-open"></i>
+                  <i class="ph ph-folder-open"></i>
                   <span>Open Backup Folder</span>
                 </button>
               </div>
@@ -944,7 +933,7 @@
           <div class="config-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-file-export"></i>
+                <i class="ph ph-export"></i>
                 <h2>Manual Export and Import</h2>
               </div>
             </div>
@@ -955,7 +944,7 @@
                 passphrase and cannot be opened without it.
               </p>
               <div class="retention-notice">
-                <i class="fas fa-shield-alt"></i>
+                <i class="ph ph-shield-check"></i>
                 <div>
                   <strong>This installation's identity is never exported</strong>
                   <p>A machine restored from a settings file registers as a separate installation, so results are not
@@ -964,11 +953,11 @@
               </div>
               <div class="button-row">
                 <button type="button" class="btn btn-outline-primary" (click)="exportSettings()">
-                  <i class="fas fa-file-export"></i>
+                  <i class="ph ph-export"></i>
                   <span>Export Settings</span>
                 </button>
                 <button type="button" class="btn btn-outline-primary" (click)="importSettings()">
-                  <i class="fas fa-file-import"></i>
+                  <i class="ph ph-download-simple"></i>
                   <span>Import Settings</span>
                 </button>
               </div>
@@ -981,13 +970,13 @@
           <div class="config-card housekeeping-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-broom"></i>
+                <i class="ph ph-broom"></i>
                 <h2>Log Housekeeping</h2>
               </div>
             </div>
             <div class="card-body">
               <div class="retention-notice">
-                <i class="fas fa-shield-alt"></i>
+                <i class="ph ph-shield-check"></i>
                 <div>
                   <strong>Seven days with recorded activity are always kept</strong>
                   <p>Days when the Interface Tool was not used do not count. This means useful history is preserved even after a long break.</p>
@@ -999,7 +988,7 @@
               <button type="button" class="btn btn-outline-primary"
                 [disabled]="logCleanupBusy"
                 (click)="reviewApplicationLogCleanup()">
-                <i class="fas" [ngClass]="logCleanupBusy ? 'fa-spinner fa-spin' : 'fa-search'"></i>
+                <i class="ph" [ngClass]="logCleanupBusy ? 'ph-spinner icon-spin' : 'ph-magnifying-glass'"></i>
                 <span>{{ logCleanupBusy ? 'Checking Logs…' : 'Review Log Cleanup' }}</span>
               </button>
               <p class="housekeeping-status" *ngIf="logCleanupMessage">{{ logCleanupMessage }}</p>
@@ -1009,7 +998,7 @@
           <div class="config-card housekeeping-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-database"></i>
+                <i class="ph ph-database"></i>
                 <h2>Storage</h2>
               </div>
             </div>
@@ -1051,15 +1040,15 @@
               </table>
               <div class="storage-actions">
                 <button type="button" class="btn btn-outline-primary" [disabled]="storageBusy" (click)="refreshStorageUsage()">
-                  <i class="fas fa-chart-pie"></i>
+                  <i class="ph ph-chart-pie"></i>
                   <span>Show Storage Use</span>
                 </button>
                 <button type="button" class="btn btn-outline-primary" [disabled]="storageBusy" (click)="reviewStorageCompaction()">
-                  <i class="fas" [ngClass]="storageBusy ? 'fa-spinner fa-spin' : 'fa-compress-alt'"></i>
+                  <i class="ph" [ngClass]="storageBusy ? 'ph-spinner icon-spin' : 'ph-arrows-in'"></i>
                   <span>{{ storageBusy ? 'Compacting…' : 'Compact Storage' }}</span>
                 </button>
                 <button type="button" class="btn btn-danger" *ngIf="compactionProgress" (click)="stopStorageCompaction()">
-                  <i class="fas fa-stop"></i>
+                  <i class="ph ph-stop"></i>
                   <span>Stop</span>
                 </button>
               </div>
@@ -1080,7 +1069,7 @@
           <div class="config-card troubleshooting-card">
             <div class="card-header">
               <div class="header-content">
-                <i class="fas fa-wrench"></i>
+                <i class="ph ph-wrench"></i>
                 <h2>Troubleshooting</h2>
               </div>
             </div>
@@ -1093,7 +1082,7 @@
                   settings are kept.
                 </p>
                 <button id="repairDatabase" type="button" class="btn btn-outline-primary" (click)="repairDatabase()">
-                  <i class="fas fa-sync-alt"></i>
+                  <i class="ph ph-arrows-clockwise"></i>
                   <span>Repair and Restart</span>
                 </button>
               </div>
@@ -1103,7 +1092,7 @@
                   Each file is named by the date the Interface Tool started. Send these to support when they ask for the log.
                 </p>
                 <button id="openLogsFolder" type="button" class="btn btn-outline-secondary" (click)="openLogsFolder()">
-                  <i class="fas fa-folder-open"></i>
+                  <i class="ph ph-folder-open"></i>
                   <span>Open Logs Folder</span>
                 </button>
                 <p class="housekeeping-status" *ngIf="logsFolderMessage">{{ logsFolderMessage }}</p>
@@ -1117,12 +1106,12 @@
 
     <!-- Form Actions -->
     <div class="form-footer">
-      <button type="button" class="btn btn-outline-secondary" routerLink="/console">
-        <i class="fas fa-times"></i>
+      <button type="button" class="btn btn-outline-secondary" (click)="cancel()">
+        <i class="ph ph-x"></i>
         <span>Cancel</span>
       </button>
       <button type="submit" class="btn btn-primary" [disabled]="settingsForm.invalid">
-        <i class="fas fa-save"></i>
+        <i class="ph ph-floppy-disk"></i>
         <span>Save Settings</span>
       </button>
     </div>
@@ -1162,7 +1151,7 @@
       </div>
 
       <p class="passphrase-error" *ngIf="passphrasePrompt.error">
-        <i class="fas fa-exclamation-circle"></i>
+        <i class="ph ph-warning-circle"></i>
         <span>{{ passphrasePrompt.error }}</span>
       </p>
 
@@ -1171,7 +1160,7 @@
           <span>Cancel</span>
         </button>
         <button type="button" class="btn btn-primary" [disabled]="backupBusy" (click)="submitPassphrase()">
-          <i class="fas" [ngClass]="backupBusy ? 'fa-spinner fa-spin' : 'fa-lock'"></i>
+          <i class="ph" [ngClass]="backupBusy ? 'ph-spinner icon-spin' : 'ph-lock'"></i>
           <span>{{ passphrasePrompt.mode === 'export' ? 'Export' : 'Import' }}</span>
         </button>
       </div>
