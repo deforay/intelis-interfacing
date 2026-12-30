@@ -26,6 +26,7 @@ function storedRow(overrides: Record<string, unknown> = {}) {
     results: '<40',
     test_unit: 'cp/mL',
     result_status: 1,
+    result_status_as_sent: 'P',
     notes: null,
     tested_by: 'op1',
     repeated: 0,
@@ -51,6 +52,7 @@ describe('result webhook payload', () => {
     expect(result.order_id).toBe(' SAMPLE-012 ');
     expect(result.results).toBe('1,25E+03');
     expect(result.notes).toBe('Invalid run');
+    expect(result.result_status_as_sent).toBe('P');
     expect(result).not.toHaveProperty('lims_sync_status');
     expect(result).not.toHaveProperty('result_webhook_status');
   });

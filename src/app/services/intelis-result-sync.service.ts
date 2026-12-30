@@ -12,6 +12,8 @@ import { LoggingService } from './logging.service';
 @Injectable({ providedIn: 'root' })
 export class IntelisResultSyncService implements OnDestroy {
   private started = false;
+  /** Results that the server asked to send later. The next ones go first, so these do not block them. */
+  private readonly sendLater = new Set<number>();
   private inFlight = false;
   private rerunRequested = false;
   private retryDelayMs: number = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
@@ -106,9 +108,15 @@ export class IntelisResultSyncService implements OnDestroy {
       if (!limits) return true;
     }
 
-    const pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems);
+    let pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems, [...this.sendLater]);
+    if (pendingPage.rows.length === 0 && pendingPage.oversizedResultCount === 0 && this.sendLater.size > 0) {
+      // Every other result had its turn, so these are sent again
+      this.sendLater.clear();
+      pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems, []);
+    }
     const pendingRows = pendingPage.rows;
     if (pendingPage.oversizedResultCount > 0) {
+      this.sendLater.clear();
       this.logFailure(
         'local_result_group_too_large',
         `At least ${pendingPage.oversizedResultCount} pending results belong to one run that exceeds the server item limit.`
@@ -118,7 +126,7 @@ export class IntelisResultSyncService implements OnDestroy {
     if (pendingRows.length === 0) return true;
 
     const plan = planIntelisResultBatches(pendingRows, limits);
-    let retryAcknowledged = false;
+    plan.oversizedResultIds.forEach(id => this.sendLater.add(id));
     if (plan.oversizedResultIds.length > 0) {
       this.logFailure(
         'local_result_group_too_large',
@@ -136,7 +144,7 @@ export class IntelisResultSyncService implements OnDestroy {
       // Status values are authoritative server acknowledgements. Never infer a
       // local status from HTTP success or from the textual outcome.
       await this.database.applyIntelisResultAcknowledgements(response.data.results);
-      retryAcknowledged ||= response.data.results.some(result => result.limsSyncStatus === 0);
+      response.data.results.filter(result => result.limsSyncStatus === 0).forEach(result => this.sendLater.add(result.id));
       await this.database.recordTelemetryEvent({
         eventType: 'result.delivery_completed',
         category: 'test',
@@ -149,7 +157,7 @@ export class IntelisResultSyncService implements OnDestroy {
     this.database.resyncTestResultsToMySQL(() => {}, () => {});
     this.database.resyncIntelisStatusesToMySQL(() => {}, () => {});
     if (pendingPage.hasMore) this.rerunRequested = true;
-    return plan.oversizedResultIds.length === 0 && !retryAcknowledged;
+    return this.sendLater.size === 0;
   }
 
   private logFailure(code: string, message?: string): void {

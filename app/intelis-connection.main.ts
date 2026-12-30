@@ -67,6 +67,16 @@ function getStoredConnection(store: StoreLike): StoredIntelisConnection | null {
   return value as StoredIntelisConnection;
 }
 
+/**
+ * Saves what a request learned about its connection. While the request ran,
+ * the connection can be forgotten or replaced, and must not come back.
+ */
+function saveIfStillConnected(store: StoreLike, connection: StoredIntelisConnection): void {
+  if (getStoredConnection(store)?.encryptedCredential === connection.encryptedCredential) {
+    store.set(CONNECTION_KEY, connection);
+  }
+}
+
 function publicState(connection: StoredIntelisConnection | null): IntelisConnectionState {
   if (!connection) return { configured: false };
   const { encryptedCredential: _credential, schemaVersion: _schemaVersion, ...state } = connection;
@@ -491,7 +501,7 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
         const failure = errorResult(profileError).error;
         stored.lastError = failure;
       }
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return { ok: true, data: publicState(stored) } satisfies IntelisIpcResult<IntelisConnectionState>;
     } catch (error) {
       return errorResult(error);
@@ -510,14 +520,14 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       stored.health = 'connected';
       stored.lastCheckedAt = new Date().toISOString();
       delete stored.lastError;
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return { ok: true, data: publicState(stored) } satisfies IntelisIpcResult<IntelisConnectionState>;
     } catch (error) {
       const failure = errorResult(error).error;
       stored.health = failure?.httpStatus === 401 ? 'revoked' : 'attention';
       stored.lastError = failure;
       stored.lastCheckedAt = new Date().toISOString();
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return { ok: false, data: publicState(stored), error: failure } satisfies IntelisIpcResult<IntelisConnectionState>;
     }
   });
@@ -538,7 +548,7 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       if (!limits) {
         stored.connection = await fetchConnection(stored.baseUrl, credential);
         limits = getIntelisResultDeliveryLimits(stored.connection);
-        store.set(CONNECTION_KEY, stored);
+        saveIfStillConnected(store, stored);
       }
 
       if (!limits) {
@@ -569,14 +579,14 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       stored.health = 'connected';
       stored.lastCheckedAt = new Date().toISOString();
       delete stored.lastError;
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return { ok: true, data: validated } satisfies IntelisIpcResult<IntelisResultSubmissionResponse>;
     } catch (error) {
       const failure = errorResult(error).error;
       stored.health = failure?.httpStatus === 401 ? 'revoked' : 'attention';
       stored.lastError = failure;
       stored.lastCheckedAt = new Date().toISOString();
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return {
         ok: false,
         error: failure
@@ -596,7 +606,7 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       if (!limits) {
         stored.connection = await fetchConnection(stored.baseUrl, credential);
         limits = getIntelisActivityDeliveryLimits(stored.connection);
-        store.set(CONNECTION_KEY, stored);
+        saveIfStillConnected(store, stored);
       }
       if (!limits) {
         throw new IntelisApiRequestError('activity_not_supported', 'This InteLIS server does not accept instrument activity.');
@@ -618,14 +628,14 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       stored.health = 'connected';
       stored.lastCheckedAt = new Date().toISOString();
       delete stored.lastError;
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return ({ ok: true, data: validateActivityResponse(response, events.length) } satisfies IntelisIpcResult<IntelisActivitySubmissionResponse>);
     } catch (error) {
       const result = errorResult(error);
       stored.health = result.error?.httpStatus === 401 ? 'revoked' : 'attention';
       stored.lastError = result.error;
       stored.lastCheckedAt = new Date().toISOString();
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return result satisfies IntelisIpcResult<IntelisActivitySubmissionResponse>;
     }
   });
@@ -642,7 +652,7 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       if (!limits) {
         stored.connection = await fetchConnection(stored.baseUrl, credential);
         limits = getIntelisUsageDeliveryLimits(stored.connection);
-        store.set(CONNECTION_KEY, stored);
+        saveIfStillConnected(store, stored);
       }
       if (!limits) {
         throw new IntelisApiRequestError(
@@ -667,14 +677,14 @@ export function registerIntelisConnectionIpc(store: StoreLike): void {
       stored.health = 'connected';
       stored.lastCheckedAt = new Date().toISOString();
       delete stored.lastError;
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return ({ ok: true, data: validateUsageResponse(response, summaries) } satisfies IntelisIpcResult<IntelisUsageSubmissionResponse>);
     } catch (error) {
       const result = errorResult(error);
       stored.health = result.error?.httpStatus === 401 ? 'revoked' : 'attention';
       stored.lastError = result.error;
       stored.lastCheckedAt = new Date().toISOString();
-      store.set(CONNECTION_KEY, stored);
+      saveIfStillConnected(store, stored);
       return result satisfies IntelisIpcResult<IntelisUsageSubmissionResponse>;
     }
   });

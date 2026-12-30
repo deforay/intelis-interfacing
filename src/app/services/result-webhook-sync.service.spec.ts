@@ -99,6 +99,28 @@ describe('ResultWebhookSyncService', () => {
     expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
   });
 
+  it('delivers later results although the first ones are always refused', async () => {
+    const { service, database, webhook } = createService();
+    let waiting = Array.from({ length: 60 }, (_, index) => ({ id: index + 1 }));
+    database.fetchPendingResultWebhookResults.mockImplementation(async (most: number, skip: number[] = []) => {
+      const open = waiting.filter(row => !skip.includes(row.id));
+      return { results: open.slice(0, most), hasMore: open.length > most };
+    });
+    database.markResultWebhookDelivered.mockImplementation(async (ids: number[]) => { waiting = waiting.filter(row => !ids.includes(row.id)); });
+    webhook.submit.mockImplementation(async (batch: any[]) => batch.some(row => row.id <= 5)
+      ? { ok: false, error: { code: 'http_422', message: 'Unprocessable', httpStatus: 422 } }
+      : { ok: true, data: { httpStatus: 200, delivered: batch.length } });
+
+    for (let retry = 0; retry < 4; retry++) await (service as any).synchronize();
+    expect(waiting.map(row => row.id)).toEqual([1, 2, 3, 4, 5]);
+
+    // The refused ones stay in the queue, and go once the receiver accepts them
+    webhook.submit.mockResolvedValue({ ok: true, data: { httpStatus: 200, delivered: 1 } });
+    for (let retry = 0; retry < 2; retry++) await (service as any).synchronize();
+    expect(waiting).toEqual([]);
+    expect(await (service as any).synchronize()).toBe(true);
+  });
+
   it('backs off without splitting when the receiver rejects the credentials', async () => {
     const { service, webhook } = createService({
       submission: { ok: false, error: { code: 'http_401', message: 'Unauthorized', httpStatus: 401 } }

@@ -373,6 +373,64 @@ describe('DatabaseService result durability', () => {
     expect(remotelyStoredIds).toEqual(new Set(['stable-ingestion-id']));
   });
 
+  describe('copying results to a strict MySQL', () => {
+    const toMySQL = (service: any) => {
+      const columns = (query: string) => query.match(/\((.*?)\)/)[1].split(',').map(column => column.replaceAll('`', ''));
+      const received: any[] = [];
+      service.logCriticalDatabaseIssue = vi.fn();
+      service.resyncIntelisStatusesInBackground = vi.fn();
+      service.markOrdersAsResynced = vi.fn().mockResolvedValue(undefined);
+      service.checkMysqlConnection = vi.fn((_params: unknown, success: () => void) => success());
+      service.execQuery = vi.fn((query: string, values: any[], success: () => void, failure: (error: Error) => void) => {
+        const rows = (Array.isArray(values[0]) ? values[0] : [values])
+          .map((row: any[]) => Object.fromEntries(columns(query).map((column, index) => [column, row[index]])));
+        const long = rows.some((row: any) => row.machine_used?.length > 40 || row.test_location?.length > 40 || row.results?.length > 255);
+        if (long) return failure(new Error("Data too long for column 'x' at row 1"));
+        received.push(...rows);
+        return success();
+      });
+      return received;
+    };
+    const longName = 'National Reference Laboratory for Infectious Diseases';
+
+    it('cuts a long laboratory or instrument name to the space that MySQL has', async () => {
+      const service = createService();
+      const received = toMySQL(service);
+      const record = { ...sampleResult, id: 1, machine_used: longName, test_location: longName, instrument_id: longName };
+
+      service.replicateOrderToMySQL(record);
+      await new Promise<void>(resolve => service.processResyncRecords([record], () => resolve(), () => resolve()));
+
+      const cut = { machine_used: longName.slice(0, 40), test_location: longName.slice(0, 40), instrument_id: longName };
+      expect(received).toEqual([expect.objectContaining(cut), expect.objectContaining(cut)]);
+      expect(record.test_location).toBe(longName);
+    });
+
+    it('sends the other results when MySQL refuses one of them', async () => {
+      const service = createService();
+      const received = toMySQL(service);
+      const records = [1, 2, 3].map(id => ({ ...sampleResult, id, order_id: `S-${id}`, results: id === 2 ? 'x'.repeat(300) : '820' }));
+
+      await new Promise<void>(resolve => service.processResyncRecords(records, () => resolve(), () => resolve()));
+
+      expect(received.map(row => row.order_id)).toEqual(['S-1', 'S-3']);
+    });
+  });
+
+  it('marks only the chosen result to be sent again, not the others of its sample', () => {
+    const { DatabaseSync } = nodeRequire('node:sqlite');
+    const mysql = new DatabaseSync(':memory:');
+    mysql.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, order_id TEXT, ingestion_id TEXT, lims_sync_status INTEGER, lims_sync_date_time TEXT);
+      INSERT INTO orders VALUES (1, 'S-1', 'first', 1, NULL), (2, 'S-1', 'repeat', 1, NULL), (3, 'S-OLD', NULL, 1, NULL)`);
+    const service = createService();
+    service.execQuery = vi.fn((query: string, values: any[], success: (answer: any) => void) => success(mysql.prepare(query).run(...values)));
+
+    service.reSyncRecord({ order_id: 'S-1', ingestion_id: 'repeat' });
+    service.reSyncRecord({ order_id: 'S-OLD', ingestion_id: 'only-here' });
+
+    expect(mysql.prepare('SELECT id FROM orders WHERE lims_sync_status = 0').all().map((row: any) => row.id)).toEqual([2, 3]);
+  });
+
   describe('resyncing results to MySQL when nothing is sent', () => {
     const resync = (service: any) => new Promise<any[]>(resolve => {
       service.resyncTestResultsToMySQL(
@@ -433,7 +491,7 @@ describe('DatabaseService result durability', () => {
     const rows = page.rows;
 
     expect(service.execSqlite.mock.calls[0][0]).toContain('WHERE lims_sync_status = 0');
-    expect(service.execSqlite.mock.calls[0][1]).toEqual([501]);
+    expect(service.execSqlite.mock.calls[0][1]).toEqual(['[]', 501]);
     expect(page.hasMore).toBe(false);
     expect(rows).toEqual([{
       id: 19,
@@ -795,7 +853,7 @@ describe('DatabaseService result webhook queue', () => {
     const [query, values] = service.execSqlite.mock.calls[0];
     expect(query).toContain('WHERE result_webhook_status = ?');
     expect(query).not.toContain('lims_sync_status');
-    expect(values).toEqual([0, 2]);
+    expect(values).toEqual([0, '[]', 2]);
     expect(page.hasMore).toBe(true);
     expect(page.results).toHaveLength(1);
     expect(page.results[0]).toMatchObject({ id: 3, ingestion_id: 'generated-3', results: '<40' });

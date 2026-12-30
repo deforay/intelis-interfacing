@@ -20,6 +20,8 @@ import { ResultWebhookService } from './result-webhook.service';
 export class ResultWebhookSyncService implements OnDestroy {
   private static readonly MAX_REFUSALS_BEFORE_ANY_DELIVERY = 3;
   private started = false;
+  /** Results that the receiver refused. The next retry starts after them, so they do not block later ones. */
+  private readonly refused = new Set<number>();
   private inFlight = false;
   private rerunRequested = false;
   private retryDelayMs: number = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
@@ -102,7 +104,12 @@ export class ResultWebhookSyncService implements OnDestroy {
     const state = await this.webhook.load();
     if (!state.ok || !state.data?.enabled) return true;
 
-    const page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS);
+    let page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, [...this.refused]);
+    if (page.results.length === 0 && this.refused.size > 0) {
+      // Every other result had its turn, so the refused ones are tried again
+      this.refused.clear();
+      page = await this.database.fetchPendingResultWebhookResults(RESULT_WEBHOOK_MAX_ITEMS, []);
+    }
     if (page.results.length === 0) return true;
 
     let everythingDelivered = true;
@@ -117,8 +124,12 @@ export class ResultWebhookSyncService implements OnDestroy {
 
       // Nothing in a refused batch is marked: every row stays pending.
       this.logFailure(response.error?.code || 'result_forwarding_failed', response.error?.message);
-      if (batch.length === 1 || !RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
+      if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
         // The receiver is unreachable or refuses everything: stop and back off.
+        return false;
+      }
+      if (batch.length === 1) {
+        this.refused.add(batch[0].id);
         return false;
       }
       if (!(await this.deliverIndividually(batch))) return false;
@@ -133,7 +144,7 @@ export class ResultWebhookSyncService implements OnDestroy {
     // Continue straight on while results are moving. A page that moves nothing
     // falls back to the retry delay, so a stuck result cannot cause a busy loop.
     if (page.hasMore && progressed) this.rerunRequested = true;
-    return everythingDelivered;
+    return everythingDelivered && this.refused.size === 0;
   }
 
   /**
@@ -154,6 +165,9 @@ export class ResultWebhookSyncService implements OnDestroy {
         delivered++;
         consecutiveRefusals = 0;
         continue;
+      }
+      if (RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
+        this.refused.add(result.id);
       }
       consecutiveRefusals++;
       if (delivered === 0 && consecutiveRefusals >= ResultWebhookSyncService.MAX_REFUSALS_BEFORE_ANY_DELIVERY) {

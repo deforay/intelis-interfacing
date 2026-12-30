@@ -249,8 +249,8 @@ export class UtilitiesService {
     return this.dbService.fetchRecentSystemLogs();
   }
 
-  reSyncRecord(orderId: string): Observable<any> {
-    return this.dbService.reSyncRecord(orderId);
+  reSyncRecord(result: { order_id: string; ingestion_id?: string | null }): Observable<any> {
+    return this.dbService.reSyncRecord(result);
   }
 
   resyncIntelisStatusesToMySQL(success: any, errorf: any): void {

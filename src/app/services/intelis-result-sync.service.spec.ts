@@ -91,6 +91,30 @@ describe('IntelisResultSyncService', () => {
     expect(database.applyIntelisResultAcknowledgements).toHaveBeenCalledWith([acknowledgement]);
   });
 
+  it('sends later results although the server puts off a full page of earlier ones', async () => {
+    const { service, database, connection } = createService({ ok: true });
+    let waiting = Array.from({ length: 501 }, (_, index) => ({ ...pendingRow, id: index + 1, order_id: `S-${index}`, test_id: `S-${index}` }));
+    database.fetchPendingIntelisResults.mockImplementation(async (most: number, skip: number[] = []) => {
+      const open = waiting.filter(row => !skip.includes(row.id));
+      return { rows: open.slice(0, most), hasMore: open.length > most, oversizedResultCount: 0 };
+    });
+    database.applyIntelisResultAcknowledgements.mockImplementation(async (answers: any[]) => {
+      waiting = waiting.filter(row => !answers.some(answer => answer.id === row.id && answer.limsSyncStatus !== 0));
+    });
+    let busy = true;
+    connection.submitResults.mockImplementation(async (rows: any[]) => ({ ok: true, data: { results: rows.map(row =>
+      ({ id: row.id, limsSyncStatus: busy && row.id <= 500 ? 0 : 1 })) } }));
+
+    await (service as any).synchronize();
+    expect(await (service as any).synchronize()).toBe(false);
+    expect(waiting).toHaveLength(500);
+    expect(waiting.some(row => row.id === 501)).toBe(false);
+
+    busy = false;
+    expect(await (service as any).synchronize()).toBe(true);
+    expect(waiting).toEqual([]);
+  });
+
   it('does nothing when the server does not advertise resultsWrite', async () => {
     const { service, database, connection } = createService({ ok: true });
     connection.load.mockResolvedValue({

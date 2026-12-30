@@ -726,6 +726,23 @@ describe('comparing a result with its transmission', () => {
 });
 
 describe('finding a stored result', () => {
+  for (const name of ['001', '123', 'ANALYZER-1']) {
+    it(`finds the same result again for the instrument ${name}, with the laboratory name of the settings`, async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      s.setInstrument({ analyzerMachineName: name, labName: undefined });
+      s.store.set('commonConfig', { labName: 'Example Lab' });
+      s.connection.instrumentId = name;
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+
+      expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ failed: 0, saved: 0, unchanged: COBAS_4800_RUN.length });
+      expect(s.rows('SELECT id FROM orders')).toHaveLength(COBAS_4800_RUN.length);
+
+      s.database.exec('DELETE FROM orders');
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(s.rows('SELECT DISTINCT test_location FROM orders')).toEqual([{ test_location: 'Example Lab' }]);
+    });
+  }
+
   it('never takes a sample ID that differs only in case for the same sample', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
     // As MySQL's usual collation would answer "ab12" for "AB12".
