@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { from, EMPTY, merge, Subscription } from 'rxjs';
-import { catchError, debounceTime, startWith, switchMap, throttleTime } from 'rxjs/operators';
+import { catchError, startWith, switchMap, throttleTime } from 'rxjs/operators';
 import { BackgroundSyncService } from '../../services/background-sync.service';
 import { ConnectionManagerService, connectionLabel, connectionTone, ConnectionState } from '../../services/connection-manager.service';
 import { DatabaseService, ResultCounts } from '../../services/database.service';
@@ -19,6 +19,8 @@ type Row = ResultCounts & { instrument?: any };
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   rows: Row[] = [];
+  /** Zeros are shown only after a count, never for a count that failed. */
+  counted: 'not yet' | 'yes' | 'failed' = 'not yet';
   totals = { received: 0, synced: 0, waiting: 0, notSynced: 0 };
   readonly tone = connectionTone;
   readonly label = connectionLabel;
@@ -44,15 +46,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.subscriptions.add(this.logBuffer.changes$.pipe(throttleTime(1000, undefined, { leading: false, trailing: true }))
       .subscribe(() => this.cdRef.detectChanges()));
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
-      .pipe(debounceTime(1000), startWith(null), switchMap(() => from(this.database.countResultsByInstrument()).pipe(
+      .pipe(throttleTime(1000, undefined, { leading: true, trailing: true }), startWith(null), switchMap(() => from(this.database.countResultsByInstrument()).pipe(
         // One failed read must not stop the reads after it
         catchError(error => {
           console.error('Could not count the results:', error);
+          this.counted = 'failed';
+          this.cdRef.detectChanges();
           return EMPTY;
         })
       )))
       .subscribe(counts => {
         this.counts = counts;
+        this.counted = 'yes';
         this.show();
       }));
   }

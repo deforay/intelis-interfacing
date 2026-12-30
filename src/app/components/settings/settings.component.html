@@ -499,7 +499,6 @@
                             </select>
                           </div>
                         </div>
-
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-analyzerMachineName'">Instrument Name/Code</label>
                           <input [id]="'instrument-' + i + '-analyzerMachineName'" type="text" formControlName="analyzerMachineName" class="form-control"
@@ -516,25 +515,38 @@
                             Another instrument already has this name
                           </div>
                         </div>
-
+                        <div class="form-group">
+                          <label [attr.for]="'instrument-' + i + '-interfaceCommunicationProtocol'">Communication Protocol</label>
+                          <div class="custom-select-wrapper">
+                            <select [id]="'instrument-' + i + '-interfaceCommunicationProtocol'" formControlName="interfaceCommunicationProtocol" class="form-control" required>
+                              <option value="astm-nonchecksum">ASTM (without checksum)</option>
+                              <option value="astm-checksum">ASTM (with checksum)</option>
+                              <option value="hl7">HL7</option>
+                            </select>
+                          </div>
+                          <div class="warning-message" *ngIf="protocolWarning(i) as warning">{{ warning }}</div>
+                        </div>
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-displayorder'">Display Order</label>
                           <input [id]="'instrument-' + i + '-displayorder'" type="number" formControlName="displayorder" class="form-control"
                               placeholder="1">
                           <small class="help-text">Number 1 is first in the list.</small>
                         </div>
-
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-interfaceConnectionMode'">Connection Mode</label>
                           <div class="custom-select-wrapper">
                             <select [id]="'instrument-' + i + '-interfaceConnectionMode'" formControlName="interfaceConnectionMode" class="form-control" required
                               (change)="onConnectionModeChange(i, $event)">
-                              <option value="tcpclient">TCP Client: connect to the instrument</option>
-                              <option value="tcpserver">TCP Server: the instrument connects here</option>
+                              <option value="tcpclient">TCP Client</option>
+                              <option value="tcpserver">TCP Server</option>
                             </select>
                           </div>
+                          @if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver') {
+                            <small class="help-text">The instrument connects to this computer.</small>
+                          } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpclient') {
+                            <small class="help-text">This computer connects to the instrument.</small>
+                          }
                         </div>
-
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-analyzerMachineHost'">IP Address</label>
                           <div class="custom-select-wrapper"
@@ -551,10 +563,9 @@
                           } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver' && isMissingAddress(instrument)) {
                             <div class="error-message">This computer does not have this IP address now.</div>
                           } @else if (instrument.get('interfaceConnectionMode')?.value === 'tcpserver') {
-                            <small class="help-text">Enter this address and port on the instrument.</small>
+                            <small class="help-text">{{ addressHelp(instrument) }}</small>
                           }
                         </div>
-
                         <div class="form-group">
                           <label [attr.for]="'instrument-' + i + '-analyzerMachinePort'">Port Number</label>
                           <input [id]="'instrument-' + i + '-analyzerMachinePort'" type="text" formControlName="analyzerMachinePort" class="form-control" placeholder="3120"
@@ -566,30 +577,28 @@
                             Another instrument already uses this IP address and port
                           </div>
                         </div>
-
-                        <div class="form-group">
-                          <label [attr.for]="'instrument-' + i + '-interfaceCommunicationProtocol'">Communication Protocol</label>
-                          <div class="custom-select-wrapper">
-                            <select [id]="'instrument-' + i + '-interfaceCommunicationProtocol'" formControlName="interfaceCommunicationProtocol" class="form-control" required>
-                              <option value="astm-nonchecksum">ASTM (without checksum)</option>
-                              <option value="astm-checksum">ASTM (with checksum)</option>
-                              <option value="hl7">HL7</option>
-                            </select>
-                          </div>
-                          <div class="warning-message" *ngIf="protocolWarning(i) as warning">{{ warning }}</div>
-                        </div>
                       </div>
 
-                    <div class="result-rules-section" [class.no-rules]="!resultRulesOf(i).length">
+                    <div class="result-rules-section">
                       <div class="result-rules-heading">
                         <h3>Result Rules</h3>
                         <p class="help-text" *ngIf="!resultRulesOf(i).length">
                           A rule changes a result before the tool saves it. Example: the instrument sends "&gt; Titer max" and the tool saves "&gt; 10000000". Without rules, the tool saves each result as the instrument sends it.
                         </p>
                       </div>
-                      <p class="help-text" *ngIf="resultRulesOf(i).length">
-                        A rule changes a result before the tool saves it. If more than one rule fits, the tool uses the first one. The tool never changes "Failed" and "Incomplete". It also keeps the original result. Be careful with "Contains" and numbers: a rule for "20" also changes "1200".
-                      </p>
+                      @if (resultRulesOf(i).length) {
+                        <p class="help-text">A rule changes a result before the tool saves it. If more than one rule fits, the tool uses the first one.</p>
+                        @if (usesContains(i)) {
+                          <p class="help-text">Be careful with "Contains" and numbers. A rule for "20" also changes "1200".</p>
+                        }
+                        <div class="result-rule result-rule-titles" aria-hidden="true">
+                          <span>If the result</span>
+                          <span></span>
+                          <span></span>
+                          <span>Save it as</span>
+                          <span title="Capital and small letters are the same">ABC = abc</span>
+                        </div>
+                      }
 
                       <div class="result-rule" *ngFor="let rule of resultRulesOf(i); let r = index; trackBy: trackByIndex"
                         [class.incomplete]="!rule.value?.trim() || !rule.replaceWith?.trim()">
@@ -608,14 +617,10 @@
                         <input type="text" class="form-control" [id]="'instrument-' + i + '-rule-' + r + '-replace'"
                           aria-label="Store instead" placeholder="e.g. > 10000000" [value]="rule.replaceWith"
                           (input)="updateResultRule(i, r, 'replaceWith', $any($event.target).value)">
-                        <label class="checkbox-label result-rule-case" [attr.for]="'instrument-' + i + '-rule-' + r + '-case'">
-                          <input type="checkbox" [id]="'instrument-' + i + '-rule-' + r + '-case'" [checked]="rule.ignoreCase === true"
+                        <label class="checkbox-label result-rule-case" title="Capital and small letters are the same" [attr.for]="'instrument-' + i + '-rule-' + r + '-case'">
+                          <input type="checkbox" aria-label="Capital and small letters are the same" [id]="'instrument-' + i + '-rule-' + r + '-case'" [checked]="rule.ignoreCase === true"
                             (change)="updateResultRule(i, r, 'ignoreCase', $any($event.target).checked)">
-                          <span>Capital and small letters are the same</span>
                         </label>
-                        <small class="result-rule-hint" *ngIf="!rule.value?.trim() || !rule.replaceWith?.trim()">
-                          The tool does not use this rule yet. Fill in both fields.
-                        </small>
                         <div class="result-rule-actions">
                           <button type="button" class="btn btn-sm btn-outline-secondary" title="Copy rule"
                             aria-label="Copy rule" (click)="duplicateResultRule(i, r)">
@@ -626,6 +631,9 @@
                             <i class="ph ph-x"></i>
                           </button>
                         </div>
+                        <small class="result-rule-hint" *ngIf="!rule.value?.trim() || !rule.replaceWith?.trim()">
+                          The tool does not use this rule yet. Fill in both fields.
+                        </small>
                       </div>
 
                       <div class="result-rules-footer">
@@ -646,9 +654,9 @@
                             </button>
                           </mat-menu>
                         </ng-container>
+                        <button type="button" class="btn btn-sm btn-danger remove-instrument" (click)="removeInstrument(i)">Remove Instrument</button>
                       </div>
                     </div>
-                    <button type="button" class="btn btn-danger remove-instrument" (click)="removeInstrument(i)">Remove Instrument</button>
                 </div>
               </div>
             </div>

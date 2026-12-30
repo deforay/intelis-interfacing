@@ -3,6 +3,9 @@
   <span>All results saved on this computer</span>
 </div>
 
+@if (counted === 'failed') {
+  <p class="problem">The tool could not count the results. Open this page again. If you see this message again, open Settings, Troubleshooting, and press Repair and Restart.</p>
+} @else if (counted === 'yes') {
 <dl class="totals">
   <div><dt>Results Received</dt><dd class="received">{{ totals.received | number }}</dd></div>
   <div><dt>Synced to LIS</dt><dd>{{ totals.synced | number }}</dd></div>
@@ -49,3 +52,4 @@
     </tbody>
   </table>
 </div>
+}

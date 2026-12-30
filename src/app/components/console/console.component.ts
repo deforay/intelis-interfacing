@@ -110,20 +110,33 @@ export class ConsoleComponent implements OnInit, OnDestroy {
     return host === 'localhost' || host === '::1' || host.startsWith('127.') ? 'local' : 'network';
   }
 
-  facts(instrument: any, state: ConnectionState): string[] {
+  facts(instrument: any): string[] {
     const params = instrument.connectionParams;
-    const facts = [
+    return [
       analyzerTypeLabel(params.machineType),
       protocolLabel(params.connectionProtocol),
       this.isServer(instrument) ? 'TCP Server' : 'TCP Client',
       `${params.host}:${params.port}`
-    ];
-    if (this.tone(state) === 'ok' && instrument.lastConnectTime) {
-      facts.push(`connected since ${this.utilitiesService.humanReadableDateTime(instrument.lastConnectTime)}`);
-    } else if (instrument.lastDisconnectTime) {
-      facts.push(`disconnected since ${this.utilitiesService.humanReadableDateTime(instrument.lastDisconnectTime)}`);
+    ].filter(Boolean);
+  }
+
+  icon(state: ConnectionState): string {
+    switch (state) {
+      case 'connected': return 'ph-check-circle';
+      case 'receiving': return 'ph-download-simple';
+      case 'waiting': return 'ph-clock';
+      case 'starting': return 'ph-spinner';
+      case 'failing': return 'ph-warning-circle';
+      default: return 'ph-plug';
     }
-    return facts.filter(Boolean);
+  }
+
+  connectedSince(instrument: any): string {
+    return this.utilitiesService.humanReadableDateTime(instrument.lastConnectTime);
+  }
+
+  disconnectedAt(instrument: any): string {
+    return this.utilitiesService.humanReadableDateTime(instrument.lastDisconnectTime);
   }
 
   connect(instrument: any): void {
