@@ -27,8 +27,11 @@ export class ConsoleComponent implements OnInit, OnDestroy {
   latestResult: { order_id: string; results: string; test_unit: string } | null = null;
   lastReceived = '';
   lastSynced = '';
-  /** When the user pressed Try Again Now, for each instrument. */
-  private readonly triedAt = new Map<string, number>();
+  /**
+   * The last failed try when the user pressed Try Again Now, for each
+   * instrument. A different one ends the try, also after a clock change.
+   */
+  private readonly failedBefore = new Map<string, number>();
   private tryTimer: ReturnType<typeof setInterval> | null = null;
   private pulseTimer: ReturnType<typeof setInterval> | null = null;
   private readonly subscriptions = new Subscription();
@@ -157,7 +160,8 @@ export class ConsoleComponent implements OnInit, OnDestroy {
 
   /** A second failure of the same kind writes no log line, so the page looks for the end of the try. */
   tryAgain(instrument: any): void {
-    this.triedAt.set(instrument.connectionParams.instrumentId, Date.now());
+    const params = instrument.connectionParams;
+    this.failedBefore.set(params.instrumentId, this.tcpService.lastFailedTry(params));
     this.connect(instrument);
     clearInterval(this.tryTimer);
     this.tryTimer = setInterval(() => {
@@ -167,14 +171,14 @@ export class ConsoleComponent implements OnInit, OnDestroy {
   }
 
   isTrying(instrument: any): boolean {
-    const pressed = this.triedAt.get(instrument.connectionParams.instrumentId);
-    return pressed !== undefined && this.connectionManager.connectionState(instrument) === 'failing'
-      && this.tcpService.lastFailedTry(instrument.connectionParams) < pressed;
+    const before = this.failedBefore.get(instrument.connectionParams.instrumentId);
+    return before !== undefined && this.connectionManager.connectionState(instrument) === 'failing'
+      && this.tcpService.lastFailedTry(instrument.connectionParams) === before;
   }
 
   /** The time of the last try that failed, once the user asked for one. */
   failedAgainAt(instrument: any): string {
-    if (!this.triedAt.has(instrument.connectionParams.instrumentId) || this.isTrying(instrument)) return '';
+    if (!this.failedBefore.has(instrument.connectionParams.instrumentId) || this.isTrying(instrument)) return '';
     const at = this.tcpService.lastFailedTry(instrument.connectionParams);
     return at ? this.utilitiesService.humanReadableDateTime(new Date(at)).split(' ').pop() : '';
   }

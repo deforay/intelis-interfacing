@@ -156,9 +156,12 @@ test.describe('Console', () => {
     await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now');
 
     // A try that fails for the same reason still gives an answer
+    const pressedAt = new Date().toTimeString().slice(0, 8);
     await page.getByRole('button', { name: 'Try Again Now' }).click();
     await expect(page.getByRole('button', { name: 'Trying…' })).toBeDisabled();
     await expect(page.locator('.last-try')).toHaveText(/^Last try at \d\d:\d\d:\d\d\. It did not work\.$/, { timeout: 15000 });
+    const failedAt = /\d\d:\d\d:\d\d/.exec(await page.locator('.last-try').textContent())[0];
+    expect(failedAt > pressedAt).toBe(true);
     await expect(page.getByRole('button', { name: 'Try Again Now' })).toBeEnabled();
 
     // The Dashboard names the problem, and opens this instrument in the console
