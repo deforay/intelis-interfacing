@@ -130,7 +130,8 @@ export class ResultWebhookSyncService implements OnDestroy {
       }
       if (batch.length === 1) {
         this.refused.add(batch[0].id);
-        return false;
+        everythingDelivered = false;
+        continue;
       }
       if (!(await this.deliverIndividually(batch))) return false;
       everythingDelivered = false;

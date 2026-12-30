@@ -121,6 +121,22 @@ describe('ResultWebhookSyncService', () => {
     expect(await (service as any).synchronize()).toBe(true);
   });
 
+  it('tries a refused result again although a new refused one comes in each time', async () => {
+    const { service, database, webhook } = createService();
+    const waiting: { id: number }[] = [];
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_most: number, skip: number[] = []) =>
+      ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
+    webhook.submit.mockResolvedValue({ ok: false, error: { code: 'http_422', message: 'Unprocessable', httpStatus: 422 } });
+
+    for (const id of [1, 2]) {
+      waiting.push({ id });
+      webhook.submit.mockClear();
+      expect(await (service as any).synchronize()).toBe(false);
+    }
+
+    expect(webhook.submit.mock.calls.flat(2).map((row: any) => row.id)).toContain(1);
+  });
+
   it('backs off without splitting when the receiver rejects the credentials', async () => {
     const { service, webhook } = createService({
       submission: { ok: false, error: { code: 'http_401', message: 'Unauthorized', httpStatus: 401 } }

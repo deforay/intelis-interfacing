@@ -545,6 +545,18 @@ describe('HL7 over the wire', () => {
       });
     }
 
+    it('takes the test name from the same OBX as the result when there is no order', async () => {
+      const wire = harness();
+      await wire.receive(mllp([
+        msh('Other', 'MSG-NO-ORDER'), 'SPM|1|S-001', 'SPM|2|S-002',
+        obxSegment(1, { 2: 'ST', 3: 'A^ASSAY-A', 4: '1', 5: '111', 11: 'F', 19: '20260714113000' }),
+        obxSegment(2, { 2: 'ST', 3: 'B^ASSAY-B', 4: '2', 5: '222', 11: 'F', 19: '20260714113000' })
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results, result.test_type]))
+        .toEqual([['S-001', '111', 'ASSAY-A'], ['S-002', '222', 'ASSAY-B']]);
+    });
+
     it('does not count the time of a run as a result', async () => {
       const wire = harness();
       await wire.receive(mllp([
