@@ -273,6 +273,23 @@ test.describe('Console', () => {
     await expect(row).toContainText('NEW-NAME');
   });
 
+  test('connects the instruments again when the settings cannot be saved', async () => {
+    await start([instrument('HL7-1', PORT, 1)]);
+    const first = await connect();
+    await expect(page.locator('.status strong')).toHaveText('Connected');
+    await open('Settings');
+    fs.chmodSync(profile, 0o555);
+    try {
+      const closed = new Promise(resolve => first.on('close', resolve));
+      await page.getByRole('button', { name: 'Save Settings' }).click();
+      await expect(page.getByText('The settings are not saved.')).toBeVisible();
+      await closed;
+      (await connect()).destroy();
+    } finally {
+      fs.chmodSync(profile, 0o755);
+    }
+  });
+
   test('asks before it leaves Settings with changes that are not saved', async () => {
     await start([]);
     await expect(page.getByRole('heading', { name: 'No Instruments Added' })).toBeVisible();

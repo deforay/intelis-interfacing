@@ -1139,8 +1139,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
       // First, disconnect all instruments if settings are being updated
       // This ensures clean connection state when settings change
       const activeInstruments = Array.from(this.availableInstruments);
-      const disconnectPromises = activeInstruments
-        .filter(instrument => instrument.isConnected)
+      const connectedInstruments = activeInstruments.filter(instrument => instrument.isConnected);
+      const disconnectPromises = connectedInstruments
         .map(instrument => {
           return new Promise<void>(resolve => {
             this.connectionManagerService.disconnect(instrument);
@@ -1194,6 +1194,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
       }).catch(error => {
         savingNotification.remove();
         console.error('Could not save settings:', error);
+        connectedInstruments.forEach(instrument => this.connectionManagerService.reconnect(instrument));
+        this.snackBar.open('The settings are not saved. Try again. If this happens again, restart the computer or contact support.', 'OK');
       });
     } else {
       console.error('Unable to update settings.');
