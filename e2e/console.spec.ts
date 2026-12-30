@@ -92,6 +92,11 @@ test.describe('Console', () => {
     await expect(page.locator('app-results mat-row')).toHaveCount(1);
     await open('Dashboard');
     await expect(page.locator('app-dashboard .received')).toHaveText('32');
+    await expect(page.locator('app-dashboard .bars li')).toHaveCount(30);
+    await expect(page.locator('app-dashboard .bars li').last()).toHaveAttribute('aria-label', /: 32$/);
+    await page.getByRole('button', { name: 'Last 12 months' }).click();
+    await expect(page.locator('app-dashboard .bars li')).toHaveCount(12);
+    await expect(page.locator('app-dashboard .bars li').last()).toHaveAttribute('aria-label', /: 32$/);
     await open('Console');
     await expect.poll(acknowledged).toEqual([...first, 'AWAY-1', 'AWAY-2']);
 
@@ -150,6 +155,15 @@ test.describe('Console', () => {
     await page.locator('.instruments button', { hasText: 'HL7-2' }).click();
     await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now');
     await expect(page.getByRole('button', { name: 'Open Port Now' })).toBeVisible();
+
+    // The Dashboard names the problem, and opens this instrument in the console
+    await page.locator('.instruments button', { hasText: 'HL7-1' }).click();
+    await open('Dashboard');
+    await expect(page.locator('.attention')).toContainText('HL7-2: Port not open');
+    await expect(page.locator('.attention')).toContainText('No LIS connection is set up');
+    await expect(page.locator('.attention')).not.toContainText('HL7-1');
+    await page.locator('.attention').getByRole('link', { name: 'Open Console' }).click();
+    await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now');
 
     // The button opens the fields of this instrument
     await page.getByRole('link', { name: 'Change in Settings' }).click();

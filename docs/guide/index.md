@@ -26,7 +26,7 @@ If you are installing for the first time, read in order:
 | Change settings | **Settings** in the menu |
 | Find a result | **Results** in the menu |
 | View raw data | **Raw Data** in the menu |
-| See how many results each instrument sent | **Dashboard** in the menu |
+| See what needs attention, and how many results arrive | [Dashboard](dashboard.md) |
 | Export settings | Settings → **Backup & Restore** → **Export Settings** |
 | Import settings | Settings → **Backup & Restore** → **Import Settings** |
 | Change backup schedule | Settings → **Backup & Restore** → **Automatic Backup** |
