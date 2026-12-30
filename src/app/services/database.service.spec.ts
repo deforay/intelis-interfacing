@@ -1060,6 +1060,34 @@ describe('DatabaseService recent results', () => {
     expect(await samples('overdue')).toEqual(['OLD']);
   });
 
+  it('stores a message with more results than one statement of SQLite can take', async () => {
+    const service = createService();
+    service.replicateOrderToMySQL = vi.fn();
+    service.resultRecordedSubject = { next: vi.fn() };
+    service.recordProcessedTest = vi.fn();
+    await service.execSqlite('DELETE FROM orders', []);
+    const results = Array.from({ length: 2001 }, (_, index) => ({
+      order_id: `S-${index}`, test_id: 'VL', test_type: 'HIVVL', results: '0820.50', test_unit: 'cp/mL', machine_used: 'HL7-9',
+      instrument_id: 'HL7-9', tested_by: 'TECH01', raw_text: 'OBX|"DÉTECTÉ"\r\u000b\\', results_as_sent: '820', notes: null, test_location: null,
+      result_status: 1, result_status_as_sent: 'F', analysed_date_time: null, specimen_date_time: null, authorised_date_time: null
+    }));
+
+    const save = () => new Promise((resolve, reject) => service.recordTestResultsTogether(results, resolve, reject));
+    await save();
+
+    const rows = await service.execSqlite('SELECT * FROM orders ORDER BY id', []);
+    expect(rows.map((row: any) => row.order_id)).toEqual(results.map(result => result.order_id));
+    // Each value keeps its characters. This test table stores numbers as text
+    expect(rows[2000]).toMatchObject({ ...results[2000], result_status: '1', lims_sync_status: '0', mysql_inserted: '0' });
+    expect(service.replicateOrderToMySQL).toHaveBeenCalledTimes(results.length);
+
+    // All or none: the last row is refused, so no other row stays
+    await service.execSqlite('DELETE FROM orders', []);
+    await service.execSqlite(`CREATE TRIGGER refuse BEFORE INSERT ON orders WHEN NEW.order_id = 'S-2000' BEGIN SELECT RAISE(ABORT, 'refused'); END`, []);
+    await expect(save()).rejects.toThrow('refused');
+    expect(await service.execSqlite('SELECT id FROM orders', [])).toEqual([]);
+  });
+
   it('counts failed runs as the instrument sent them, for any instrument name', async () => {
     const service = createService();
     const add = `INSERT INTO orders (order_id, machine_used, results, results_as_sent, added_on) VALUES (?, ?, ?, ?, '2026-01-02 09:00:00')`;

@@ -107,6 +107,8 @@ export interface ResultCounts {
 })
 export class DatabaseService {
 
+  /** SQLite takes at most this many values in one statement. */
+  private static readonly SQLITE_MOST_VALUES = 32_766;
   private mysqlPool = null;
   private commonSettings = null;
   private migrationDir: string; // Path for migrations
@@ -1029,11 +1031,18 @@ export class DatabaseService {
     // The results of one message have the same columns
     const inserts = sqliteRecords.map(record => this.buildInsertQuery('orders', record));
     const oneRow = inserts[0].query.slice(inserts[0].query.lastIndexOf('('));
-    const query = inserts[0].query + `,${oneRow}`.repeat(inserts.length - 1);
+    let query = inserts[0].query + `,${oneRow}`.repeat(inserts.length - 1);
+    let values = inserts.flatMap(insert => insert.values);
+    if (values.length > DatabaseService.SQLITE_MOST_VALUES) {
+      // All rows as one value, so that it is still one statement
+      const columns = inserts[0].values.map((_, index) => `json_extract(value, '$[${index}]')`).join(', ');
+      query = inserts[0].query.replace(/VALUES \([?,]*\)$/, () => `SELECT ${columns} FROM json_each(?) ORDER BY key`);
+      values = [JSON.stringify(inserts.map(insert => insert.values))];
+    }
 
     // SQLite is the durability boundary. Remote availability must never decide
     // whether an instrument result is safely accepted by this application.
-    this.execSqlite(query, inserts.flatMap(insert => insert.values))
+    this.execSqlite(query, values)
       .then((sqliteResult) => {
         // SQLite numbers the rows of one statement one after another
         const firstId = sqliteResult.lastID - sqliteRecords.length + 1;
