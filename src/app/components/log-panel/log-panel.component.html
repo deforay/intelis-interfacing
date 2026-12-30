@@ -24,7 +24,7 @@
 
   <div class="viewer">
     <div #lines class="lines" tabindex="0" role="log" aria-live="off" [attr.aria-label]="heading" (scroll)="onScroll()">
-      @for (entry of view.shown; track trackLine($index, entry)) {
+      @for (entry of drawn; track trackLine($index, entry)) {
         <div class="line" [class]="'line ' + entry.type">
           <span class="time">{{ entry.timestamp | date:'yyyy-MM-dd HH:mm:ss.SSS' }}</span>
           <span class="level">{{ entry.type }}</span>

@@ -7,7 +7,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
 import { catchError, EMPTY, forkJoin, map, merge, of, Subject, Subscription, switchMap } from 'rxjs';
-import { debounceTime } from 'rxjs/operators';
+import { debounceTime, throttleTime } from 'rxjs/operators';
 import { resultStatusDisplay, ResultStatusDisplay } from '../../../../shared/result-status';
 import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
@@ -92,7 +92,8 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     })).subscribe(rows => this.show(rows)));
     this.subscriptions.add(this.typed.pipe(debounceTime(300)).subscribe(() => this.load()));
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
-      .pipe(debounceTime(250))
+      // Reads 1,000 results again, so not for each one while many arrive
+      .pipe(throttleTime(2000, undefined, { leading: true, trailing: true }))
       .subscribe(() => {
         this.reload.next();
         // The list then leaves out a new instrument, so show() cannot see it
