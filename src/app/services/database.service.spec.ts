@@ -1036,15 +1036,21 @@ describe('DatabaseService recent results', () => {
   });
 
   it('counts the results of each instrument by what the LIS did with them', async () => {
-    const counts = await createService().countResultsByInstrument();
+    const service = createService();
+    const add = `INSERT INTO orders (order_id, machine_used, lims_sync_status, lims_sync_date_time, added_on) VALUES (?, 'HL7-9', ?, ?, ?)`;
+    await service.execSqlite(add, ['A', '1', '2026-01-02 10:00:00', '2026-01-02 09:00:00']);
+    await service.execSqlite(add, ['B', '1', '2026-01-03 10:00:00', '2026-01-03 09:00:00']);
+    await service.execSqlite(add, ['C', '2', '2026-01-04 10:00:00', '2026-01-04 09:00:00']);
+    await service.execSqlite(add, ['D', '0', null, '2026-01-01 09:00:00']);
 
-    expect(counts.map(item => item.name)).toEqual(['ASTM-1', 'ASTM-2']);
-    const rows = await createService().execSqlite('SELECT machine_used, lims_sync_status FROM orders', []);
-    for (const item of counts) {
-      const own = rows.filter((row: any) => row.machine_used === item.name).map((row: any) => Number(row.lims_sync_status));
-      expect(item.received).toBe(own.length);
-      expect([item.waiting, item.synced, item.notSynced]).toEqual([0, 1, 2].map(status => own.filter((value: number) => value === status).length));
-    }
+    const counts = await service.countResultsByInstrument();
+
+    expect(counts.map(item => item.name)).toEqual(['ASTM-1', 'ASTM-2', 'HL7-9']);
+    // The newest row is last, although its time is earlier
+    expect(counts[2]).toEqual({
+      name: 'HL7-9', received: 4, synced: 2, waiting: 1, notSynced: 1,
+      lastReceived: '2026-01-01 09:00:00', lastSynced: '2026-01-03 10:00:00'
+    });
   });
 
   it('reads the newest result with its unit for the console', async () => {

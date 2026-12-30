@@ -66,8 +66,9 @@
 
 .instrument-head {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.9rem;
 
   h1 {
     min-width: 0;
@@ -78,35 +79,52 @@
     font-size: var(--text-title);
     font-weight: 600;
   }
-
-  .ui-pill, .ui-btn { flex: none; }
 }
 
 .facts {
-  margin: 0;
   color: var(--ink-soft);
   font-size: var(--text-small);
 }
 
-.note {
+.status {
+  --tone: var(--ink-soft);
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 0.65rem 0.9rem;
+  gap: 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid var(--tone);
   border-radius: var(--radius);
+  background: var(--surface);
 
-  > div { flex: 1; }
-  strong, span { display: block; }
-  .ui-btn { flex: none; }
+  &.ok { --tone: var(--ok); background: var(--ok-soft); }
+  // Nothing to do, so one line is enough
+  &.ok .status-text { display: flex; gap: 0.6rem; }
+  &.wait { --tone: var(--wait); background: var(--wait-soft); }
+  &.bad { --tone: var(--bad); background: var(--bad-soft); }
 
-  &.wait { background: var(--wait-soft); }
-  &.bad { background: var(--bad-soft); }
+  > i { flex: none; color: var(--tone); font-size: 1.6rem; }
 
   code {
     color: inherit;
+    font-family: inherit;
     font-size: 1em;
     font-weight: 600;
   }
+}
+
+.status-text {
+  flex: 1;
+  min-width: 0;
+
+  strong { color: var(--tone); }
+  span { display: block; }
+  .last { color: var(--ink-soft); font-size: var(--text-small); }
+}
+
+.status-actions {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
 }
 
 .results-line {

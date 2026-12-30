@@ -141,19 +141,6 @@ app-root {
   &.bad { border-radius: 2px; background: var(--bad); }
 }
 
-.ui-pill {
-  display: inline-block;
-  padding: 0.15rem 0.6rem;
-  border-radius: 1rem;
-  font-size: var(--text-small);
-  font-weight: 600;
-  white-space: nowrap;
-
-  &.ok { background: var(--ok-soft); color: var(--ok); }
-  &.wait { background: var(--wait-soft); color: var(--wait); }
-  &.bad { background: var(--bad-soft); color: var(--bad); }
-}
-
 .ui-empty {
   display: flex;
   flex: 1;

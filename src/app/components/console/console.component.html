@@ -23,83 +23,87 @@
     @let params = selected.connectionParams;
     <div class="instrument-head">
       <h1>{{ params.instrumentId }}</h1>
-      <span class="ui-pill" [class]="'ui-pill ' + tone(current)">{{ stateLabel(selected, current) }}</span>
-      <span class="ui-space"></span>
-      @switch (current) {
-        @case ('connected') {
-          <button type="button" class="ui-btn" (click)="disconnect(selected)">Disconnect</button>
-        }
-        @case ('receiving') {
-          <button type="button" class="ui-btn" (click)="disconnect(selected)">Disconnect</button>
-        }
-        @case ('waiting') {
-          <button type="button" class="ui-btn" (click)="restart(selected)">Restart Connection</button>
-          <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
-        }
-        @case ('starting') {
-          <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
-        }
-        @case ('failing') {
-          <button type="button" class="ui-btn" (click)="connect(selected)">{{ isServer(selected) ? 'Open Port Now' : 'Connect Now' }}</button>
-          <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
-        }
-        @default {
-          <button type="button" class="ui-btn ui-btn-primary" (click)="connect(selected)">
-            {{ isServer(selected) ? 'Start Server' : 'Connect' }}
-          </button>
-        }
-      }
+      <span class="facts">{{ facts(selected).join(' · ') }}</span>
     </div>
-    <p class="facts">{{ facts(selected, current).join(' · ') }}</p>
 
-    @if (current === 'waiting') {
-      <div class="note wait">
-        <div>
-        <strong>This computer is ready. Now connect from the instrument.</strong>
-        @switch (addressKind(params.host)) {
-          @case ('any') {
-            <span>On the instrument, enter the IP address of this computer and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection on the instrument.</span>
+    <!-- One box for every state, always in the same place -->
+    <div class="status" [class]="'status ' + (current === 'stopped' ? 'off' : tone(current))">
+      <i class="ph" [class]="'ph ' + icon(current)" [class.icon-spin]="current === 'starting'"></i>
+      <div class="status-text" role="status">
+        <strong>{{ stateLabel(selected, current) }}</strong>
+        @switch (current) {
+          @case ('connected') {
+            <span>Since {{ connectedSince(selected) }}</span>
           }
-          @case ('local') {
-            <span>Only programs on this computer can connect to <code>{{ params.host }}</code>, port <code>{{ params.port }}</code>. If the instrument is a separate machine, choose another IP address in Settings.</span>
+          @case ('waiting') {
+            <span>This computer is ready. Now connect from the instrument.</span>
+            @switch (addressKind(params.host)) {
+              @case ('any') {
+                <span>On the instrument, enter the IP address of this computer and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection.</span>
+              }
+              @case ('local') {
+                <span>Only programs on this computer can connect to <code>{{ params.host }}</code>, port <code>{{ params.port }}</code>. If the instrument is a separate machine, choose another IP address in Settings.</span>
+              }
+              @default {
+                <span>On the instrument, enter IP address <code>{{ params.host }}</code> and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection.</span>
+              }
+            }
           }
-          @default {
-            <span>On the instrument, enter IP address <code>{{ params.host }}</code> and port <code>{{ params.port }}</code>. Then turn on the LIS (host) connection on the instrument.</span>
+          @case ('failing') {
+            @if (isServer(selected)) {
+              @switch (portProblem(selected)) {
+                @case ('address') {
+                  <span>This computer does not have the IP address <code>{{ params.host }}</code> now. Check the network cable or Wi-Fi. If this computer has a new IP address, choose it in Settings. Then enter it on the instrument.</span>
+                }
+                @case ('used') {
+                  <span>Another program on this computer already uses port <code>{{ params.port }}</code>. Close the other program. Or choose another port in Settings, and enter it on the instrument.</span>
+                }
+                @default {
+                  <span>This computer cannot open port <code>{{ params.port }}</code>. Check the IP address and the port in Settings.</span>
+                }
+              }
+              <span>The tool tries to open the port again automatically. Then the instrument can connect.</span>
+            } @else {
+              <span>The instrument does not answer at <code>{{ params.host }}:{{ params.port }}</code>. Check that the instrument is on, and that its LIS (host) connection is on. Check the IP address and the port in Settings.</span>
+              <span>The tool tries to connect again automatically.</span>
+            }
+          }
+          @case ('stopped') {
+            <span>The tool does not receive results from this instrument now.</span>
           }
         }
-        </div>
-        @if (addressKind(params.host) === 'local') {
+        @if (current !== 'connected' && current !== 'receiving' && selected.lastDisconnectTime) {
+          <span class="last">Last connection ended {{ disconnectedAt(selected) }}</span>
+        }
+      </div>
+      <div class="status-actions">
+        @if (current === 'failing' || (current === 'waiting' && addressKind(params.host) === 'local')) {
           <a class="ui-btn" routerLink="/settings" [queryParams]="{ section: 'instruments', instrument: params.instrumentId }">Change in Settings</a>
         }
-      </div>
-    }
-    @if (current === 'failing') {
-      <div class="note bad">
-        <div>
-        @if (isServer(selected)) {
-          @switch (portProblem(selected)) {
-            @case ('address') {
-              <strong>This computer does not have the IP address {{ params.host }} now.</strong>
-              <span>Check that the network cable or Wi-Fi is connected. If this computer has a new IP address, choose it in Settings. Then enter the new address on the instrument.</span>
-            }
-            @case ('used') {
-              <strong>Another program on this computer already uses port {{ params.port }}.</strong>
-              <span>Close the other program. Or choose another port in Settings, and enter the same port on the instrument.</span>
-            }
-            @default {
-              <strong>This computer cannot open port {{ params.port }}.</strong>
-              <span>Check the IP address and the port in Settings.</span>
-            }
+        @switch (current) {
+          @case ('connected') {
+            <button type="button" class="ui-btn" (click)="disconnect(selected)">Disconnect</button>
           }
-          <span>The tool tries to open the port on this computer again automatically. When the port is open, the instrument can connect.</span>
-        } @else {
-          <strong>The instrument does not answer at {{ params.host }}:{{ params.port }}.</strong>
-          <span>Check that the instrument is on. Check that its LIS (host) connection is on. Check the IP address and the port in Settings. The tool tries to connect to the instrument again automatically.</span>
+          @case ('receiving') {
+            <button type="button" class="ui-btn" (click)="disconnect(selected)">Disconnect</button>
+          }
+          @case ('waiting') {
+            <button type="button" class="ui-btn" (click)="restart(selected)">Restart Connection</button>
+            <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
+          }
+          @case ('starting') {
+            <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
+          }
+          @case ('failing') {
+            <button type="button" class="ui-btn" (click)="connect(selected)">{{ isServer(selected) ? 'Open Port Now' : 'Connect Now' }}</button>
+            <button type="button" class="ui-btn" (click)="stop(selected)">Stop</button>
+          }
+          @default {
+            <button type="button" class="ui-btn ui-btn-primary" (click)="connect(selected)">{{ isServer(selected) ? 'Start Server' : 'Connect' }}</button>
+          }
         }
-        </div>
-        <a class="ui-btn" routerLink="/settings" [queryParams]="{ section: 'instruments', instrument: params.instrumentId }">Change in Settings</a>
       </div>
-    }
+    </div>
 
     <app-log-panel heading="Connection Log" [logId]="params.instrumentId"></app-log-panel>
   } @else {

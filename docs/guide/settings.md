@@ -64,7 +64,7 @@ Settings**. Its results are kept.
 |-------|------------|
 | **Connection Mode** | `TCP Server`: the analyzer connects to this tool. `TCP Client`: this tool connects to the analyzer. The analyzer's own configuration decides which one you need. |
 | **Communication Protocol** | `ASTM (without checksum)`, `ASTM (with checksum)`, or `HL7`. |
-| **IP Address** | In server mode, an address of this computer. Enter the same address on the instrument. In client mode, the address of the instrument. A red text tells you if this computer does not have the address now. |
+| **IP Address** | In server mode, an address of this computer. Enter the same address on the instrument. `0.0.0.0` means every address of this computer, so enter one of them on the instrument. `127.0.0.1` works only for programs on this computer. In client mode, the address of the instrument. A red text tells you if this computer does not have the address now. |
 | **Port Number** | 1–65535, matching what the analyzer is configured for. |
 
 !!! warning "Checksum or not is the analyzer's decision, not a preference"
@@ -105,7 +105,7 @@ the instrument does not send it. Each instrument has its own rules.
 | **Is exactly / Contains** | Whether the whole result must match, or only part of it. Spaces around the result are ignored. |
 | **Result** | The text the instrument sends, e.g. `> Titer max`. |
 | **Store instead** | The value to store. It replaces the whole result, exactly as typed. |
-| **Capital and small letters are the same** | The rule also fits `NOT DETECTED` if you wrote `Not Detected`. |
+| **ABC = abc** | Capital and small letters are the same. The rule also fits `NOT DETECTED` if you wrote `Not Detected`. |
 
 The first rule that matches is used. A result that no rule matches is stored
 exactly as the instrument sent it. `Failed` and `Incomplete` are never

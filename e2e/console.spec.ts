@@ -69,7 +69,7 @@ test.describe('Console', () => {
     test.setTimeout(90000);
     await start([instrument('HL7-1', PORT, 1)]);
     const lines = page.locator('app-console .lines');
-    await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument', { timeout: 15000 });
     await expect(page.getByText('Now connect from the instrument.')).toBeVisible();
     await expect(page.locator('.instruments')).toHaveCount(0);
 
@@ -110,8 +110,8 @@ test.describe('Console', () => {
 
     // Analyzers close the connection between runs. The tool still waits.
     wire.destroy();
-    await expect(page.getByText('Waiting for the instrument', { exact: true })).toBeVisible();
-    await expect(page.locator('.facts')).toContainText('disconnected since');
+    await expect(page.locator('.status strong')).toHaveText('Waiting for the instrument');
+    await expect(page.locator('.status')).toContainText('Last connection ended');
 
     // Removing the instrument asks to be saved, then closes its port
     await open('Settings');
@@ -146,13 +146,15 @@ test.describe('Console', () => {
   });
 
   test('says which address is missing, and keeps it in Settings', async () => {
-    await start([{ ...instrument('HL7-1', PORT, 1), analyzerMachineHost: '192.0.2.10' }]);
-    await expect(page.getByText('This computer does not have the IP address 192.0.2.10 now.', { exact: true })).toBeVisible();
+    await start([instrument('HL7-1', PORT + 1, 1), { ...instrument('HL7-2', PORT, 2), analyzerMachineHost: '192.0.2.10' }]);
+    await page.locator('.instruments button', { hasText: 'HL7-2' }).click();
+    await expect(page.locator('.status')).toContainText('This computer does not have the IP address 192.0.2.10 now.');
     await expect(page.getByRole('button', { name: 'Open Port Now' })).toBeVisible();
 
     // The button opens the fields of this instrument
     await page.getByRole('link', { name: 'Change in Settings' }).click();
-    await expect(page.locator('app-settings .instrument-row')).toContainText('192.0.2.10');
+    await expect(page.locator('app-settings .instrument-row')).toHaveCount(2);
+    await expect(page.getByLabel('IP Address')).toHaveCount(1);
     await expect(page.getByLabel('IP Address')).toHaveValue('192.0.2.10');
 
     // An instrument with a field to correct opens, and nothing is saved
@@ -166,7 +168,7 @@ test.describe('Console', () => {
     const other = net.createServer().listen(PORT, '127.0.0.1');
     try {
       await start([instrument('HL7-1', PORT, 1)]);
-      await expect(page.getByText(`Another program on this computer already uses port ${PORT}.`)).toBeVisible();
+      await expect(page.locator('.status')).toContainText(`Another program on this computer already uses port ${PORT}.`);
     } finally {
       other.close();
     }

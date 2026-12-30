@@ -248,14 +248,16 @@ textarea.form-control {
 
 .field-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
-  column-gap: 1.25rem;
+  column-gap: 1rem;
+
+  .form-group { margin-bottom: 0.75rem; }
 
   @media (max-width: 900px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.remove-instrument { margin-top: 1.25rem; }
+.remove-instrument { margin-left: auto; }
 
 // Status overview
 // Sidebar layout
@@ -744,11 +746,13 @@ select.form-control {
 }
 
 .result-rules-section {
+  p { margin: 0.15rem 0 0; }
+
   grid-column: 1 / -1;
 
   .result-rule {
     display: grid;
-    grid-template-columns: 9rem minmax(0, 1fr) auto minmax(0, 1fr) auto auto;
+    grid-template-columns: 9rem minmax(0, 14rem) 1rem minmax(0, 14rem) 5.5rem auto;
     gap: 0.5rem;
     align-items: center;
     margin-bottom: 0.5rem;
@@ -794,29 +798,14 @@ select.form-control {
     margin-top: 0.75rem;
   }
 
-  // No rules: what a rule is and the actions, instead of a whole section.
-  &.no-rules {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1.5rem;
-
-    .result-rules-heading {
-      flex: 1 1 28rem;
-
-      h4 {
-        margin: 0 0 0.375rem;
-      }
-
-      .help-text {
-        margin: 0;
-      }
-    }
-
-    .result-rules-footer {
-      margin: 0;
-    }
+  .result-rule-titles {
+    margin: 0.5rem 0 0.2rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
+    font-weight: 600;
   }
+
+  .result-rule-case { justify-content: center; }
 }
 
 // Loading state

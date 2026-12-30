@@ -711,6 +711,10 @@ export class SettingsComponent implements OnInit, OnDestroy {
       .filter(source => source.index !== instrumentIndex && source.count > 0);
   }
 
+  usesContains(index: number): boolean {
+    return this.resultRulesOf(index).some(rule => rule.match === 'contains');
+  }
+
   /** Appends another instrument's rules, skipping any this instrument already has. */
   copyResultRules(fromIndex: number, toIndex: number): void {
     const existing = this.resultRulesOf(toIndex);
@@ -1091,6 +1095,13 @@ export class SettingsComponent implements OnInit, OnDestroy {
   addressesFor(instrument: AbstractControl): string[] {
     const saved = instrument.get('analyzerMachineHost').value;
     return !saved || this.machineIps.includes(saved) ? this.machineIps : [...this.machineIps, saved];
+  }
+
+  addressHelp(instrument: AbstractControl): string {
+    const address: string = instrument.get('analyzerMachineHost').value;
+    if (address === '0.0.0.0') return 'The tool uses every IP address of this computer. Enter one of them on the instrument.';
+    if (address.startsWith('127.')) return 'Only programs on this computer can connect. For a separate instrument, choose another address.';
+    return 'Enter this address and port on the instrument.';
   }
 
   /** 0.0.0.0 means every address, so it is never missing. */
