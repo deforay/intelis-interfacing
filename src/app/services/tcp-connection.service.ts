@@ -72,6 +72,19 @@ export class TcpConnectionService implements OnDestroy {
     } as ConnectionParams;
   }
 
+  /**
+   * Gives a known connection the name, type and laboratory that are in the
+   * settings now. Its key has only the address, the mode and the protocol.
+   */
+  useSettings(connectionParams: ConnectionParams): void {
+    const connection = this.connectionStack.get(this._generateConnectionIdentifierKey(connectionParams));
+    if (connection) {
+      connection.instrumentId = connectionParams.instrumentId;
+      connection.machineType = connectionParams.machineType;
+      connection.labName = connectionParams.labName;
+    }
+  }
+
   // Method used to connect to the Testing Machine
   connect(connectionParams: ConnectionParams, handleTCPCallback: (connectionIdentifierKey: string, data: any) => void) {
 
@@ -93,6 +106,9 @@ export class TcpConnectionService implements OnDestroy {
 
     if (this.connectionStack.has(connectionIdentifierKey)) {
       instrumentConnectionData = this.connectionStack.get(connectionIdentifierKey);
+      this.useSettings(connectionParams);
+      // The error of an earlier connection says nothing about this one
+      instrumentConnectionData.errorOccurred = false;
     }
     else {
 

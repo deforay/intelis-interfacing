@@ -166,6 +166,10 @@ export class ConnectionManagerService implements OnDestroy {
 
         // Update existing instrument's connection parameters
         instrument.connectionParams = { ...connectionParams };
+        if (!settingsChanged) {
+          // A server that waits at its port is not connected again
+          this.tcpService.useSettings(connectionParams);
+        }
 
         // Update the status text
         instrument.statusText = this.getStatusText(instrument);
