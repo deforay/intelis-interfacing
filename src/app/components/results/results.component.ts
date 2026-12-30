@@ -78,7 +78,11 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     this.subscriptions.add(this.typed.pipe(debounceTime(300)).subscribe(() => this.load()));
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
       .pipe(debounceTime(250))
-      .subscribe(() => this.reload.next()));
+      .subscribe(() => {
+        this.reload.next();
+        // The list then leaves out a new instrument, so show() cannot see it
+        if (this.instrument) this.listInstruments();
+      }));
 
     this.reload.next();
     this.backgroundSync.syncResults();
