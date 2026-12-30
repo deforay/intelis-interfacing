@@ -545,6 +545,165 @@ describe('HL7 over the wire', () => {
       });
     }
 
+    const listResult = (number: string, value: string) =>
+      obxSegment(1, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: number, 5: value, 11: 'F', 19: '20260714113000' });
+    for (const [name, segments] of [
+      ['one result comes before the samples', [listResult('1', '111'), 'SPM|1|S-001', 'SPM|2|S-002']],
+      ['there are more results than samples, without numbers', ['SPM|1|S-001', 'SPM|2|S-002', ...['1', '2', '3'].map(value => listResult('', value))]],
+      ['a result has the number of a sample that is not there', ['SPM|1|S-001', 'SPM|2|S-002', listResult('3', '111'), listResult('4', '222')]],
+      ['the numbers count the results of one sample', ['SPM|1|S-001', 'SPM|2|S-002', listResult('1/2', '111'), listResult('2/2', '222')]],
+      ['a sample has no number and a result has the number 0', ['SPM||S-001', 'SPM|1|S-002', listResult('0', '111'), listResult('1', '222')]],
+      ['two samples have the same number', ['SPM|1|S-001', 'SPM|1|S-002', listResult('1', '111'), listResult('1', '222')]]
+    ] as const) {
+      it(`stores no result of a list when ${name}`, async () => {
+        const wire = harness();
+
+        await wire.receive(mllp([msh('Other', 'MSG-UNCLEAR'), ...segments].join(CR)));
+
+        expect(wire.saved()).toEqual([]);
+        expect(wire.raw()).toHaveLength(1);
+        expect(wire.failures()).toEqual(Array(2).fill('result_parsing_failed'));
+      });
+    }
+
+    const listNumber = (number: string, value: string) => listResult(number, value).replace('|ST|', '|NM|').replaceAll('HIVVL', 'GLU').replace('HIV-1 Viral Load', 'Glucose');
+    const runTime = obxSegment(9, { 2: 'DR', 3: 'RunTimeRange^Run Execution Time Range^99ROC', 5: '20260714100000^20260714113000', 11: 'F' });
+    const threeSamples = ['SPM|1|S-001', 'SPM|2|S-002', 'SPM|3|S-003'];
+
+    it('stores no result of a list of numbers with fewer results than samples', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-NUMBERS'), ...threeSamples, listNumber('3', '5.1'), runTime, listNumber('', '30')
+      ].join(CR)));
+
+      expect(wire.saved()).toEqual([]);
+      expect(wire.failures()).toEqual(Array(3).fill('result_parsing_failed'));
+    });
+
+    for (const [name, samples, results] of [
+      ['numbers that do not start at 1', ['SPM|3|S-001', 'SPM|4|S-002', 'SPM|5|S-003'], ['', '', '']],
+      ['a sample number 0', ['SPM|0|S-001', 'SPM|1|S-002', 'SPM|2|S-003'], ['', '', '']],
+      ['results in another order', threeSamples, ['1', '3', '2']],
+      ['numbers with a zero in front', ['SPM|1|S-001', 'SPM|02|S-002', 'SPM|3|S-003'], ['01', '03', '2']],
+      ['two results for each sample', threeSamples, ['1', '1', '3', '3', '2', '2']]
+    ] as const) {
+      for (const machineType of ['generic', 'roche-cobas-4800', 'roche-cobas-5800']) {
+        it(`gives each sample of a list its own result: ${name} (${machineType})`, async () => {
+          const wire = harness(machineType);
+          const values = results.map((number, index) => listNumber(number, String(100 + index)));
+
+          await wire.receive(mllp([msh('Other', 'MSG-CLEAR'), ...samples, runTime, ...values].join(CR)));
+
+          const own = samples.map((_, index) => results[0] === '' ? index : results.findIndex(number => Number(number) === index + 1));
+          expect(wire.saved().map(result => [result.order_id, result.results]))
+            .toEqual(own.map((result, index) => [`S-00${index + 1}`, String(100 + result)]));
+          expect(wire.failures()).toEqual([]);
+        });
+      }
+    }
+
+    it('gives a sample without a number no result that has no number either', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-NO-NUMBER'), 'SPM||S-001', 'SPM|1|S-002', 'SPM|2|S-003',
+        listNumber('1', '5.1'), listNumber('', '30'), listNumber('', '31')
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-002', '5.1']]);
+    });
+
+    for (const machineType of parsers) {
+      it(`reads each sample with its own result when the time of the run comes first (${machineType})`, async () => {
+        const wire = harness(machineType);
+
+        await wire.receive(mllp([
+          msh('cobas 4800', 'MSG-RUN-FIRST'), runTime,
+          ...specimen(1, 'S-001', 'S-001', '0BHIV1', 'Target Not Detected'), ...specimen(2, 'S-002', 'S-002', '0BHIV1', '4.12E+03 cp/mL')
+        ].join(CR)));
+
+        expect(wire.saved().map(result => [result.order_id, result.results]))
+          .toEqual([['S-001', 'Target Not Detected'], ['S-002', '4.12E+03 cp/mL']]);
+      });
+    }
+
+    it('takes the test name and the ID of each sample of a list from its own segments', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-OWN'), 'SPM|1|', 'SAC|||C-001', 'SPM|2|', 'SAC|||C-002',
+        'OBR|1|||A^ASSAY-A', listResult('1', '111'), 'OBR|2|||B^ASSAY-B', listResult('2', '222')
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results, result.test_type]))
+        .toEqual([['C-001', '111', 'ASSAY-A'], ['C-002', '222', 'ASSAY-B']]);
+    });
+
+    it('never guesses which container belongs to a sample of a list', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-CONTAINERS'), 'SPM|1|', 'SPM|2|S-002', 'SAC|||C-001', 'SAC|||C-002', listResult('1', '111'), listResult('2', '222')
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['', '111'], ['S-002', '222']]);
+    });
+
+    it('stores no result of a list when a result has the number of another sample', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-ALL-OF-ONE'), ...threeSamples,
+        ...['5.1', '30', '31', '32'].map(value => listNumber('2', value)), runTime
+      ].join(CR)));
+
+      expect(wire.saved()).toEqual([]);
+      expect(wire.failures()).toEqual(Array(3).fill('result_parsing_failed'));
+    });
+
+    it('stores a result that is clear, although the other samples of the list have none', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-ONE-CLEAR'), ...threeSamples,
+        listNumber('1', '5.1'), listNumber('', '30'), listNumber('', '31'), runTime
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-001', '5.1']]);
+      expect(wire.failures()).toEqual(Array(2).fill('result_parsing_failed'));
+    });
+
+    it('reads a list with a result for each sample also when the results come before the samples', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp([
+        msh('Other', 'MSG-RESULTS-FIRST'), listResult('1', '111'), listResult('2', '222'), 'SPM|1|S-001', 'SPM|2|S-002'
+      ].join(CR)));
+
+      expect(wire.saved().map(result => [result.order_id, result.results])).toEqual([['S-001', '111'], ['S-002', '222']]);
+    });
+
+    for (const machineType of ['abbott-alinity-m', 'roche-cobas-6800']) {
+      const samples = ['SPM|1|S-001|S-001', 'SPM|2|S-002|S-002'];
+      const results = [
+        'OBR|1|||HIVVL^HIV-1 Viral Load',
+        ...['111', '222'].map((value, index) =>
+          obxSegment(index + 1, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: String(index + 1), 5: value, 11: 'F', 19: '20260714113000' }))
+      ];
+      for (const [layout, segments] of [['after', [...samples, ...results]], ['before', [...results, ...samples]]] as const) {
+        it(`never gives all samples the same result when the results come ${layout} the samples (${machineType})`, async () => {
+          const wire = harness(machineType);
+
+          await wire.receive(mllp([msh('Other', 'MSG-LIST'), ...segments].join(CR)));
+
+          expect(wire.saved()).toEqual([]);
+          expect(wire.raw()).toHaveLength(1);
+          expect(wire.failures()).toEqual(Array(2).fill('result_parsing_failed'));
+        });
+      }
+    }
+
     it('takes the test name from the same OBX as the result when there is no order', async () => {
       const wire = harness();
       await wire.receive(mllp([

@@ -21,6 +21,18 @@ export function hl7ControlId(timestamp: string): string {
   return timestamp + suffix;
 }
 
+/** One specimen of an HL7 message, with the segments to read it from. */
+export interface HL7Specimen {
+  spm: any;
+  obx: any[];
+  message: Message;
+  /** The segments are this specimen's own */
+  grouped: boolean;
+  /** The message lists its specimens apart from their results */
+  listed: boolean;
+  text: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -461,29 +473,29 @@ export class HL7HelperService {
    * OBR and the last result OBX of the message belong to one specimen only.
    *
    * The split relies on the OUL^R22 order, specimen before its results, which
-   * is what every analyzer captured so far sends. A message whose results come
-   * before its first specimen cannot be split that way and is read as a
-   * whole, as it always was.
+   * is what every analyzer captured so far sends. A message that lists its
+   * specimens apart from their results cannot be split that way: see
+   * `listedSpecimens`.
    *
    * Each specimen also carries `text`, the segments it was read from, which
    * is what its result keeps as raw text: its own group behind the header,
-   * or the whole message when the message is read whole.
+   * or the whole message when it has one specimen or is a list.
    */
-  hl7Specimens(rawHl7Text: string, message: Message): { spm: any; obx: any[]; message: Message; grouped: boolean; text: string }[] {
+  hl7Specimens(rawHl7Text: string, message: Message): HL7Specimen[] {
     const specimens = message.get('SPM').toArray();
-    const wholeMessage = () => specimens.map(spm => ({ spm, obx: message.get('OBX').toArray(), message, grouped: false, text: rawHl7Text }));
     if (specimens.length <= 1) {
-      return wholeMessage();
+      return specimens.map(spm => ({ spm, obx: message.get('OBX').toArray(), message, grouped: false, listed: false, text: rawHl7Text }));
     }
 
     const segments = rawHl7Text.split('\r').filter(segment => segment !== '');
     const firstSpecimen = segments.findIndex(segment => segment.startsWith('SPM|'));
-    const firstResult = segments.findIndex(segment => segment.startsWith('OBX|'));
+    const firstResult = segments.findIndex(segment => HL7HelperService.isResult(segment));
     if (firstSpecimen === -1 || (firstResult !== -1 && firstResult < firstSpecimen)) {
-      return wholeMessage();
+      return this.listedSpecimens(segments, rawHl7Text);
     }
 
-    const header = segments.slice(0, firstSpecimen);
+    // Before the first specimen an OBX can only be the time of the run
+    const header = segments.slice(0, firstSpecimen).filter(segment => !segment.startsWith('OBX|'));
     const groups: string[][] = [];
     for (const segment of segments.slice(firstSpecimen)) {
       if (segment.startsWith('SPM|')) {
@@ -493,22 +505,15 @@ export class HL7HelperService {
     }
 
     // Specimens listed one after another with every result behind the last
-    // of them do not own the segments that follow them: read as a whole.
+    // of them do not own the segments that follow them.
     // A specimen with its own order is not in such a list. It has no result,
     // and must not get another's.
     const count = (group: string[], type: string) => group.filter(segment => segment.startsWith(type)).length;
     const listed = groups.slice(0, -1).every(group => count(group, 'OBX|') === 0 && count(group, 'OBR|') === 0);
     if (listed) {
-      const results = groups.at(-1).filter(segment =>
-        segment.startsWith('OBX|') && !/^OBX\|[^|]*\|DR\|RunTimeRange(?:[\^|]|$)/.test(segment)
-      ).length;
-      if (results >= groups.length) {
-        return wholeMessage();
-      }
-      // Several results, but not one for each specimen: nothing says for sure
-      // which specimen has none. No result is better than another patient's.
-      if (results > 1) {
-        return wholeMessage().map(specimen => ({ ...specimen, obx: [] }));
+      // A single result belongs to the specimen before it
+      if (groups.at(-1).filter(segment => HL7HelperService.isResult(segment)).length > 1) {
+        return this.listedSpecimens(segments, rawHl7Text);
       }
     }
 
@@ -524,9 +529,98 @@ export class HL7HelperService {
         obx: specimenMessage.get('OBX').toArray(),
         message: specimenMessage,
         grouped: true,
+        listed: false,
         text
       };
     });
+  }
+
+  private static isResult(segment: string): boolean {
+    return segment.startsWith('OBX|') && !/^OBX\|[^|]*\|DR\|RunTimeRange(?:[\^|]|$)/.test(segment);
+  }
+
+  /**
+   * The specimens of a message that lists them apart from their results. Each
+   * gets a message of its own, with only the segments that are surely its own.
+   */
+  private listedSpecimens(segments: string[], rawHl7Text: string): HL7Specimen[] {
+    const specimens: { text: string; containers: string[] }[] = [];
+    const results: { text: string; order: string }[] = [];
+    let order = '';
+    let current: { text: string; containers: string[] } = null;
+    for (const segment of segments) {
+      if (segment.startsWith('SPM|')) {
+        current = { text: segment, containers: [] };
+        specimens.push(current);
+      } else if (segment.startsWith('SAC|')) {
+        current?.containers.push(segment);
+      } else if (segment.startsWith('OBR|')) {
+        order = segment;
+        current = null;
+      } else if (segment.startsWith('OBX|')) {
+        current = null;
+        if (HL7HelperService.isResult(segment)) {
+          results.push({ text: segment, order });
+        }
+      }
+    }
+
+    const field = (segment: string, position: number) => (segment.split('|')[position] ?? '').trim().replace(/^0+(?=\d)/, '');
+    const owned = this.resultsOfList(
+      results.map(result => field(result.text, 4)),
+      specimens.map(specimen => field(specimen.text, 1))
+    ).map(index => results[index]);
+    // The ID can come from the container. A list where only some specimens
+    // have one can have it before or after its specimen, so none is used: an
+    // empty ID is better than another patient's.
+    const ownContainers = specimens.every(specimen => specimen.containers.length === 1);
+
+    return specimens.map((specimen, index) => {
+      const message = this.createHL7Message([
+        segments[0], specimen.text, ...(ownContainers ? specimen.containers : []), owned[index]?.order, owned[index]?.text
+      ].filter(segment => segment).join('\r'));
+      return {
+        spm: message.get('SPM').toArray()[0],
+        obx: message.get('OBX').toArray(),
+        message,
+        grouped: true,
+        listed: true,
+        text: rawHl7Text
+      };
+    });
+  }
+
+  /**
+   * For each specimen of a list, the index of its result, or undefined when
+   * the message does not say for sure whose a result is. No result is better
+   * than another patient's.
+   *
+   * @param names OBX.4 of each result: the number of its specimen, or empty
+   * @param numbers the number of each specimen, or empty
+   */
+  private resultsOfList(names: string[], numbers: string[]): number[] {
+    const none: number[] = numbers.map(() => undefined);
+    if (names.length < numbers.length) {
+      return none;
+    }
+    if (names.every(name => name === '')) {
+      // Only the order is left: one result for each specimen
+      return names.length === numbers.length ? numbers.map((_, index) => index) : none;
+    }
+
+    const repeats = (values: unknown[]) => new Set(values).size < values.length;
+    const named = names.filter(name => name !== '');
+    const missing = numbers.some(number => !named.includes(number));
+    if (
+      repeats(numbers)
+      // Another count, such as "1/2", or the number of a specimen that is not here
+      || named.some(name => !numbers.includes(name))
+      // Several results of one specimen are clear only if each specimen has its own
+      || (repeats(named) && missing)
+    ) {
+      return none;
+    }
+    return numbers.map(number => number !== '' && names.includes(number) ? names.indexOf(number) : undefined);
   }
 
   /**
