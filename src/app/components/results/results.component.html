@@ -139,7 +139,7 @@
       </mat-row>
     </mat-table>
     @if (loaded && dataSource.data.length === 0) {
-      <p class="none">{{ searchText || instrument ? 'No result matches the search.' : 'No results yet. They appear here when an instrument sends them.' }}</p>
+      <p class="none">{{ sync ? 'No result has this state now. To see every result, choose All results.' : searchText || instrument ? 'No result matches the search.' : 'No results yet. They appear here when an instrument sends them.' }}</p>
     }
   </div>
   <mat-paginator [pageSizeOptions]="[50, 100, 250, 500]" [pageSize]="50" showFirstLastButtons></mat-paginator>

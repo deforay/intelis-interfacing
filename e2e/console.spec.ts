@@ -92,6 +92,7 @@ test.describe('Console', () => {
     await expect(page.locator('app-results mat-row')).toHaveCount(1);
     await page.getByLabel('Show results by LIS sync').selectOption('Could Not Sync');
     await expect(page.locator('app-results mat-row')).toHaveCount(0);
+    await expect(page.locator('app-results .none')).toContainText('No result has this state now.');
     await page.getByLabel('Show results by LIS sync').selectOption('Not Yet Synced');
     await expect(page.locator('app-results mat-row')).toHaveCount(1);
     await open('Dashboard');
