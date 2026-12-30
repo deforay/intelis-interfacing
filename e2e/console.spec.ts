@@ -117,6 +117,18 @@ test.describe('Console', () => {
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
     await expect(lines.locator('.line', { hasText: 'Sent HL7 ACK for message: M-LATER-2' })).toBeInViewport();
 
+    // A minimized window saves and answers, and draws once it is back. The
+    // event is sent by hand, because a test server has no window manager.
+    const tell = (event: string) => app.evaluate(({ BrowserWindow }, name) => { BrowserWindow.getAllWindows()[0].emit(name); }, event);
+    await tell('minimize');
+    await page.waitForTimeout(300);
+    await send(wire, ['HIDDEN-1']);
+    await page.waitForTimeout(1000);
+    await expect(lines).not.toContainText('HIDDEN-1');
+    await tell('restore');
+    await expect(lines).toContainText('Sent HL7 ACK for message: M-HIDDEN-1');
+    await expect(page.locator('.results-line')).toContainText('HIDDEN-1, 820 copies/mL');
+
     // A long live log draws only its latest lines, and every line once it is read
     const more = Array.from({ length: 20 }, (_, index) => `MORE-${index + 1}`);
     await send(wire, more);

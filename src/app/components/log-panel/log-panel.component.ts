@@ -3,8 +3,10 @@ import {
 } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
 import { LogEntry } from '../../services/log-display.service';
 import { LogBufferService, LogLevelFilter, LogView } from '../../services/log-buffer.service';
+import { WindowStateService } from '../../services/window-state.service';
 
 /**
  * Shows one log as it is written, newest line at the bottom. It follows new
@@ -20,7 +22,7 @@ import { LogBufferService, LogLevelFilter, LogView } from '../../services/log-bu
 export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   // WHY: a busy analyzer writes several lines per frame. Drawing each one
   // would run hundreds of page updates a second. A timer, not an animation
-  // frame, so the log also keeps up while the window is hidden.
+  // frame, so the log also keeps up while another window covers this one.
   private static readonly RENDER_INTERVAL_MS = 100;
 
   @Input() heading = '';
@@ -40,12 +42,16 @@ export class LogPanelComponent implements OnInit, OnChanges, OnDestroy {
   constructor(
     private readonly logBuffer: LogBufferService,
     private readonly snackBar: MatSnackBar,
-    private readonly cdRef: ChangeDetectorRef
+    private readonly cdRef: ChangeDetectorRef,
+    private readonly windowState: WindowStateService
   ) { }
 
   ngOnInit(): void {
-    this.subscription = this.logBuffer.changes$.subscribe(id => {
-      if (id !== this.logId || this.renderTimer) return;
+    this.subscription = this.logBuffer.changes$.pipe(
+      filter(id => id === this.logId),
+      this.windowState.whenShown()
+    ).subscribe(() => {
+      if (this.renderTimer) return;
       this.renderTimer = setTimeout(() => {
         this.renderTimer = null;
         this.render();
