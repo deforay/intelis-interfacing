@@ -37,7 +37,8 @@ The tool cannot start this connection. Only the instrument can start it.
       have the same port. Check that the tool is not open two times.
 2. If the console shows **Waiting for the instrument to connect**, look at the
    instrument. Enter the address and the port that the console shows. Then turn on
-   its LIS (host) connection.
+   its LIS (host) connection. If the console shows the address `0.0.0.0`, enter the IP
+   address of this computer on the instrument.
 3. If the instrument is a separate device, do not use the address `127.0.0.1`. It
    works only for programs on this computer.
 4. If the instrument still does not connect, ask your IT support if a firewall

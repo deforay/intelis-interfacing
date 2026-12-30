@@ -21,7 +21,7 @@ instrument, there is no list.
 |-------|---------------|------------|
 | **Connected** | The instrument and the tool are connected. | Nothing. |
 | **Receiving data** | The instrument sends data now. | Nothing. |
-| **Waiting for the instrument** | The tool is ready (TCP Server mode). Only the instrument can start the connection. Some instruments close the connection between tests. Then you also see this state. | On the instrument, enter the address and the port that the console shows. Then turn on its LIS (host) connection. |
+| **Waiting for the instrument** | The tool is ready (TCP Server mode). Only the instrument can start the connection. Some instruments close the connection between tests. Then you also see this state. | On the instrument, enter the address and the port that the console shows. If the address is `0.0.0.0`, enter the IP address of this computer. Then turn on its LIS (host) connection. |
 | **Starting** or **Connecting** | The tool opens the port, or connects to the instrument. | Wait a few seconds. |
 | **Cannot connect** | The instrument does not answer (TCP Client mode). The tool tries to connect again automatically. | Check that the instrument is on. Check that its LIS (host) connection is on. Press **Change in Settings** to check the address and the port. Then press **Try Again Now**. |
 | **Port not open** | This computer cannot open the port (TCP Server mode), so the instrument cannot connect. The tool tries to open the port again automatically. | Read the red message. It tells you if this computer does not have the IP address, or if another program uses the port. Press **Change in Settings** to correct it. If you connected a cable or closed the other program, press **Try Again Now**. |

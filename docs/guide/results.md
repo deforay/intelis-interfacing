@@ -44,9 +44,14 @@ This works only if the tool uses a MySQL database.
 1. Choose **Could Not Sync** in the list that shows **All results**.
 2. Select the results.
 3. Press **Re-sync Selected**.
-4. Choose **All results** and press **Refresh**. The results now show `Not yet`.
-5. Press **Refresh** again after some time. When the LIS has the results, they show
+4. Read the message at the bottom. If it says that a result could not be marked,
+   select that result and press **Re-sync Selected** again.
+5. Choose **All results** and press **Refresh**. The results now show `Not yet`.
+6. Press **Refresh** again after some time. When the LIS has the results, they show
    `Yes`.
+
+The list shows 1,000 results at most. If you do not see an older result, choose
+**Not Yet Synced** or **Synced to LIS**, or search for its sample ID.
 
 ## See what the instrument sent
 
@@ -61,8 +66,9 @@ the data of this result, and the whole transmission that it came with.
     - An instrument set to French sends `NON DÉTECTÉ`. It writes numbers with a
       decimal comma, such as `1420403,41`.
     - An Abbott m2000 sends `< 40`.
-    - A Roche 6800 sends a number together with a power of ten.
+    - A Roche 6800 can send a number and a unit with a power of ten. The number is
+      then not the final value. Always read the number together with its unit.
 
     The tool does not correct these values, because a wrong guess can change a
-    result. If your LIS needs another form, change it in the LIS, or add a
-    [result rule](settings.md#result-rules).
+    result. If a number must be calculated or converted, do this in the LIS. Do not
+    use a result rule for this. A rule changes only the result, not the unit.
