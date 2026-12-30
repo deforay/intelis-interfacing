@@ -364,7 +364,7 @@ export class InstrumentInterfaceService {
       raw_text: specimen.text,
       order_id: ids.order_id,
       test_id: ids.test_id,
-      test_type: this.hl7Helper.extractHL7TestType(specimen.message)
+      test_type: this.hl7Helper.extractHL7TestType(specimen.message, singleObx)
     };
 
     const resultData = this.hl7Helper.processHL7ResultValue(singleObx, resultStatusType);

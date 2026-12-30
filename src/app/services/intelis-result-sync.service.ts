@@ -157,7 +157,10 @@ export class IntelisResultSyncService implements OnDestroy {
     this.database.resyncTestResultsToMySQL(() => {}, () => {});
     this.database.resyncIntelisStatusesToMySQL(() => {}, () => {});
     if (pendingPage.hasMore) this.rerunRequested = true;
-    return this.sendLater.size === 0;
+    const allSent = this.sendLater.size === 0;
+    // At the end of the queue the next run starts from the beginning again
+    if (!pendingPage.hasMore) this.sendLater.clear();
+    return allSent;
   }
 
   private logFailure(code: string, message?: string): void {

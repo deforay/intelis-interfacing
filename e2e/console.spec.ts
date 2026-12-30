@@ -260,10 +260,12 @@ test.describe('Console', () => {
     await open('Settings');
     await page.getByText('Instruments', { exact: true }).click();
     const name = page.locator('input[formcontrolname="analyzerMachineName"]').first();
-    if (!(await name.isVisible())) await page.locator('app-settings .instrument-row').first().click();
+    // The form of a single instrument is open already
     await name.fill('NEW-NAME');
+    await expect(name).toHaveValue('NEW-NAME');
     await page.getByRole('button', { name: 'Save Settings' }).click();
     await expect(page.locator('app-console')).toBeVisible({ timeout: 15000 });
+    expect(JSON.parse(fs.readFileSync(path.join(profile, 'config.json'), 'utf8')).instrumentsConfig[0].analyzerMachineName).toBe('NEW-NAME');
 
     const wire = await connect();
     await send(wire, ['S-RENAMED']);

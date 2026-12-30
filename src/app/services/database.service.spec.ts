@@ -428,6 +428,10 @@ describe('DatabaseService result durability', () => {
     service.reSyncRecord({ order_id: 'S-1', ingestion_id: 'repeat' });
     service.reSyncRecord({ order_id: 'S-OLD', ingestion_id: 'only-here' });
 
+    service.execQuery = vi.fn((_query: string, _values: any[], success: (answer: any) => void) => success({ affectedRows: 0 }));
+    const failed = vi.fn();
+    service.reSyncRecord({ order_id: 'S-2', ingestion_id: 'not-copied-yet' }).subscribe({ error: failed });
+    expect(failed).toHaveBeenCalledOnce();
     expect(mysql.prepare('SELECT id FROM orders WHERE lims_sync_status = 0').all().map((row: any) => row.id)).toEqual([2, 3]);
   });
 

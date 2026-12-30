@@ -110,7 +110,10 @@ describe('IntelisResultSyncService', () => {
     expect(waiting).toHaveLength(500);
     expect(waiting.some(row => row.id === 501)).toBe(false);
 
+    // A new result does not keep the earlier ones waiting
     busy = false;
+    waiting.push({ ...pendingRow, id: 502, order_id: 'S-NEW', test_id: 'S-NEW' });
+    await (service as any).synchronize();
     expect(await (service as any).synchronize()).toBe(true);
     expect(waiting).toEqual([]);
   });
