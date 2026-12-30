@@ -121,6 +121,17 @@ describe('ResultWebhookSyncService', () => {
     expect(await (service as any).synchronize()).toBe(true);
   });
 
+  it('stops after three refusals also when each result is too large to share a request', async () => {
+    const { service, database, webhook } = createService({
+      submission: { ok: false, error: { code: 'http_422', message: 'Unprocessable', httpStatus: 422 } }
+    });
+    const rows = Array.from({ length: 10 }, (_, index) => ({ id: index + 1, raw_text: 'x'.repeat(600 * 1024) }));
+    database.fetchPendingResultWebhookResults.mockResolvedValue({ results: rows, hasMore: false });
+
+    expect(await (service as any).synchronize()).toBe(false);
+    expect(webhook.submit).toHaveBeenCalledTimes(3);
+  });
+
   it('tries a refused result again although a new refused one comes in each time', async () => {
     const { service, database, webhook } = createService();
     const waiting: { id: number }[] = [];

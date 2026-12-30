@@ -114,6 +114,7 @@ export class ResultWebhookSyncService implements OnDestroy {
 
     let everythingDelivered = true;
     let progressed = false;
+    let refusedAlone = 0;
     for (const batch of planResultWebhookBatches(page.results)) {
       const response = await this.webhook.submit(batch);
       if (response.ok) {
@@ -131,6 +132,8 @@ export class ResultWebhookSyncService implements OnDestroy {
       if (batch.length === 1) {
         this.refused.add(batch[0].id);
         everythingDelivered = false;
+        refusedAlone++;
+        if (!progressed && refusedAlone >= ResultWebhookSyncService.MAX_REFUSALS_BEFORE_ANY_DELIVERY) return false;
         continue;
       }
       if (!(await this.deliverIndividually(batch))) return false;
