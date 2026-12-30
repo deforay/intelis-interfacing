@@ -81,7 +81,7 @@ export interface ApplicationLogCleanupResult {
 }
 
 /** What the LIS did with a result, or '' for every result. */
-export type SyncFilter = '' | 'synced' | 'waiting' | 'notSynced';
+export type SyncFilter = '' | 'synced' | 'waiting' | 'overdue' | 'notSynced';
 
 export interface ResultActivity {
   groups: { name: string; date: string; test: string; status: 'synced' | 'waiting' | 'notSynced'; count: number }[];
@@ -2040,8 +2040,13 @@ export class DatabaseService {
       queryParams.push(instrument);
     }
 
-    if (sync === 'waiting') conditions.push('COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)');
-    else if (sync) conditions.push(`CAST(lims_sync_status AS INTEGER) = ${sync === 'synced' ? 1 : 2}`);
+    if (sync === 'waiting' || sync === 'overdue') {
+      conditions.push('COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)');
+      if (sync === 'overdue') {
+        conditions.push('added_on < ?');
+        queryParams.push(formatInTimeZone(new Date(Date.now() - 86_400_000), this.commonSettings?.timeZone));
+      }
+    } else if (sync) conditions.push(`CAST(lims_sync_status AS INTEGER) = ${sync === 'synced' ? 1 : 2}`);
 
     if (trimmedSearchParam !== '') {
       const searchTerm = `%${trimmedSearchParam}%`;
@@ -2125,8 +2130,7 @@ export class DatabaseService {
         `SELECT ${name} AS name, substr(added_on, 1, ${perMonth ? 7 : 10}) AS date, COALESCE(TRIM(test_type), '') AS test,
            CAST(lims_sync_status AS INTEGER) AS status, COUNT(*) AS count
          FROM orders WHERE added_on >= ? AND added_on < ? GROUP BY 1, 2, 3, 4`, [from, before]),
-      // Few results are words, so the rule of the Results page can judge each one. A result
-      // rule can replace the word of a failed run, so the result as sent counts too
+      // Few results are words, so the rule of the Results page can judge each one
       this.execSqlite(
         `SELECT ${name} AS name, results, results_as_sent, result_status_as_sent, COUNT(*) AS count
          FROM orders WHERE added_on >= ? AND added_on < ?
@@ -2136,10 +2140,12 @@ export class DatabaseService {
         `SELECT COUNT(*) AS count, MIN(added_on) AS oldest
          FROM orders WHERE added_on < ? AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince])
     ]);
-    const noResult: Record<string, number> = {};
+    // Without a prototype, so an instrument named "constructor" starts at zero too
+    const noResult: Record<string, number> = Object.create(null);
     for (const row of texts) {
-      const failed = [row, { ...row, results: row.results_as_sent }].some(item => resultStatusDisplay(item).tone === 'failed');
-      if (failed) noResult[row.name] = (noResult[row.name] ?? 0) + Number(row.count);
+      // What the instrument sent, because a result rule can add or replace the word of a failed run
+      const sent = { ...row, results: row.results_as_sent ?? row.results };
+      if (resultStatusDisplay(sent).tone === 'failed') noResult[row.name] = (noResult[row.name] ?? 0) + Number(row.count);
     }
     return {
       groups: groups.map((row: any) => ({
@@ -2164,6 +2170,16 @@ export class DatabaseService {
     // WHY a ReplaySubject: the query starts before anyone subscribes, so a
     // quick answer must still reach a subscriber that arrives after it.
     const subject = new ReplaySubject<any>(1);
+    if (!this.commonSettings?.mysqlHost) {
+      // Without MySQL, results go to InteLIS from this computer, which sends every row with status 0
+      this.execSqlite('UPDATE orders SET lims_sync_status = 0 WHERE order_id = ?', [orderId])
+        .then(result => {
+          subject.next(result);
+          subject.complete();
+        })
+        .catch(error => subject.error(error));
+      return subject.asObservable();
+    }
     const updateQuery = `UPDATE orders SET lims_sync_status = '0', lims_sync_date_time = CURRENT_TIMESTAMP WHERE order_id = ?`;
     this.execQuery(
       updateQuery,

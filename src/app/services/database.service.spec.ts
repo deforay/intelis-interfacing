@@ -1,6 +1,7 @@
 import { firstValueFrom } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseService } from './database.service';
+import { formatInTimeZone } from '../../../shared/time-zone';
 
 // Loaded when the tests run: the test bundler cannot bundle node:sqlite.
 const nodeRequire = (name: string) => require(name);
@@ -1047,6 +1048,39 @@ describe('DatabaseService recent results', () => {
     expect(await samples('notSynced')).toEqual(['REFUSED']);
     // The two results of the setup have no status yet
     expect(await samples('waiting')).toEqual(['SAMPLE-002', 'SAMPLE-001']);
+
+    // Only results from more than one day ago
+    const addOn = `INSERT INTO orders (order_id, machine_used, lims_sync_status, added_on) VALUES (?, 'HL7-9', '0', ?)`;
+    const hoursAgo = (hours: number) => formatInTimeZone(new Date(Date.now() - hours * 3_600_000), undefined);
+    await service.execSqlite('DELETE FROM orders', []);
+    await service.execSqlite(addOn, ['OLD', hoursAgo(25)]);
+    await service.execSqlite(addOn, ['NEW', hoursAgo(23)]);
+    expect(await samples('overdue')).toEqual(['OLD']);
+  });
+
+  it('sends a result to InteLIS again without MySQL', async () => {
+    const service = createService();
+    const add = `INSERT INTO orders (order_id, machine_used, lims_sync_status) VALUES (?, 'HL7-9', '2')`;
+    await service.execSqlite('DELETE FROM orders', []);
+    await service.execSqlite(add, ['AGAIN']);
+    await service.execSqlite(add, ['REFUSED']);
+
+    await firstValueFrom(service.reSyncRecord('AGAIN'));
+
+    expect((await service.fetchPendingIntelisResults(10)).rows.map((row: any) => row.order_id)).toEqual(['AGAIN']);
+  });
+
+  it('counts failed runs as the instrument sent them, for any instrument name', async () => {
+    const service = createService();
+    const add = `INSERT INTO orders (order_id, machine_used, results, results_as_sent, added_on) VALUES (?, ?, ?, ?, '2026-01-02 09:00:00')`;
+    await service.execSqlite(add, ['A', 'constructor', 'Failed', 'Failed']);
+    // A result rule made this word. The run did not fail
+    await service.execSqlite(add, ['B', 'HL7-9', 'Invalid', '820']);
+
+    const { noResult } = await service.readResultActivity('2026-01-02', '2026-01-03', false, '2026-01-01');
+
+    expect(Object.entries(noResult)).toEqual([['constructor', 1]]);
+    expect(noResult['toString']).toBeUndefined();
   });
 
   it('counts the results of each instrument by what the LIS did with them', async () => {

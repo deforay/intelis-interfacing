@@ -44,6 +44,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     { value: '', label: 'All results' },
     { value: 'synced', label: 'Synced to LIS' },
     { value: 'waiting', label: 'Not Yet Synced' },
+    { value: 'overdue', label: 'Not Yet Synced for One Day' },
     { value: 'notSynced', label: 'Could Not Sync' }
   ];
   loaded = false;
