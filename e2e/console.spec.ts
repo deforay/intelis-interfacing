@@ -275,6 +275,29 @@ test.describe('Console', () => {
     await expect(row).toContainText('NEW-NAME');
   });
 
+  // A second restart followed 1.5 seconds after the first, and closed the new connection
+  test('keeps the first connection after the port of an instrument is changed', async () => {
+    test.setTimeout(60000);
+    await start([instrument('HL7-1', PORT + 1, 1)]);
+    await expect(page.locator('.status')).toContainText('Waiting', { timeout: 15000 });
+    await open('Settings');
+    await page.getByText('Instruments', { exact: true }).click();
+    await page.getByLabel('Port Number').fill(String(PORT));
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(page.locator('app-console')).toBeVisible({ timeout: 15000 });
+
+    const wire = await connect();
+    let closed = false;
+    wire.on('close', () => { closed = true; });
+    await send(wire, ['S-FIRST']);
+    await page.waitForTimeout(5000);
+    expect(closed).toBe(false);
+    await send(wire, ['S-SECOND']);
+    wire.destroy();
+    await open('Results');
+    await expect(page.locator('app-results mat-row')).toHaveCount(2);
+  });
+
   test('connects the instruments again when the settings cannot be saved', async () => {
     await start([instrument('HL7-1', PORT, 1)]);
     const first = await connect();

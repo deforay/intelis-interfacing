@@ -138,3 +138,63 @@ describe('ConnectionManagerService after a change in Settings', () => {
     expect(service.scheduleInstrumentTask).not.toHaveBeenCalled();
   });
 });
+
+describe('ConnectionManagerService restarts', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => {
+    vi.useFakeTimers();
+    const service = Object.create(ConnectionManagerService.prototype) as any;
+    const setting = (port: number) => [{
+      analyzerMachineName: 'HL7-1', analyzerMachineHost: '127.0.0.1', analyzerMachinePort: port,
+      interfaceConnectionMode: 'tcpserver', interfaceCommunicationProtocol: 'hl7', analyzerMachineType: 'other-hl7'
+    }];
+    service.tcpService = { isListening: () => false, disconnect: vi.fn(), useSettings: vi.fn() };
+    service.instrumentInterfaceService = { reconnect: vi.fn() };
+    service.updateInstrumentStatusSubscription = vi.fn();
+    service.commonSettings = { labName: 'Example Lab', interfaceAutoConnect: 'yes' };
+    service.activeInstruments = new Map();
+    service.pendingInstrumentTimers = new Map();
+    service.instrumentStatusSubscriptions = new Map();
+    service.activeInstrumentsSubject = { next: vi.fn() };
+    const save = (port: number) => {
+      service.instrumentsSettings = setting(port);
+      service.updateInstrumentsList();
+    };
+    save(5001);
+    vi.advanceTimersByTime(10_000);
+    const instrument = service.activeInstruments.get('HL7-1');
+    instrument.isConnected = false;
+    instrument.connectionInProcess = false;
+    const restarts = service.instrumentInterfaceService.reconnect;
+    restarts.mockClear();
+    return { service, save, restarts, instrument };
+  };
+
+  // The second restart closed the new connection, also while the instrument sent data
+  it('restarts a changed instrument once when the console opens after saving', () => {
+    const { service, save, restarts } = setup();
+    save(5002);
+    vi.advanceTimersByTime(1500);
+    service.reconnectAllAutoConnectInstruments();
+    vi.advanceTimersByTime(20_000);
+    expect(restarts).toHaveBeenCalledOnce();
+  });
+
+  it('restarts once when the settings are saved twice', () => {
+    const { save, restarts } = setup();
+    save(5002);
+    vi.advanceTimersByTime(1000);
+    save(5003);
+    vi.advanceTimersByTime(20_000);
+    expect(restarts).toHaveBeenCalledOnce();
+    expect(restarts.mock.calls[0][0].connectionParams.port).toBe(5003);
+  });
+
+  it('still connects an instrument that did not change', () => {
+    const { service, restarts } = setup();
+    service.reconnectAllAutoConnectInstruments();
+    vi.advanceTimersByTime(20_000);
+    expect(restarts).toHaveBeenCalledOnce();
+  });
+});

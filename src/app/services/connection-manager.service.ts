@@ -347,7 +347,9 @@ export class ConnectionManagerService implements OnDestroy {
   reconnect(instrument: any) {
     if (!instrument?.connectionParams) return;
 
-    const connectionMode = instrument.connectionParams.instrumentId;
+    // This restart replaces one that is still planned. A second one would close
+    // the connection that the first one opened.
+    this.clearInstrumentTimers(instrument.connectionParams.instrumentId);
 
     // Ensure we're disconnected first
     this.tcpService.disconnect(instrument.connectionParams);
@@ -587,7 +589,9 @@ export class ConnectionManagerService implements OnDestroy {
 
         return instrument.connectionParams.interfaceAutoConnect === AUTO_CONNECT.ENABLED &&
           !instrument.isConnected &&
-          !instrument.connectionInProcess;
+          !instrument.connectionInProcess &&
+          // Changed settings have planned a restart already
+          !this.pendingInstrumentTimers.has(instrument.connectionParams.instrumentId);
       });
 
     console.log(`Found ${autoConnectInstruments.length} instruments to auto-connect`);
