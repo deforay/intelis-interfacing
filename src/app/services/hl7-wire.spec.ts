@@ -528,6 +528,23 @@ describe('HL7 over the wire', () => {
       });
     }
 
+    for (const machineType of parsers) {
+      it(`stores no result of a list with fewer results than specimens (${machineType})`, async () => {
+        const wire = harness(machineType);
+        const result = (number: string, value: string) =>
+          obxSegment(1, { 2: 'ST', 3: 'HIVVL^HIV-1 Viral Load', 4: number, 5: value, 11: 'F', 19: '20260714113000' });
+
+        await wire.receive(mllp([
+          msh('Other', 'MSG-SHORT-LIST'), 'SPM|1|S-001|S-001', 'SPM|2|S-002|S-002', 'SPM|3|S-003|S-003',
+          'OBR|1|||HIVVL^HIV-1 Viral Load', result('1', '111'), result('3', '333')
+        ].join(CR)));
+
+        expect(wire.saved()).toEqual([]);
+        expect(wire.raw()).toHaveLength(1);
+        expect(wire.failures()).toEqual(Array(3).fill('result_parsing_failed'));
+      });
+    }
+
     it('gives the only result of a message to the specimen before it, also when no specimen has an order', async () => {
       const wire = harness();
 

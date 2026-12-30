@@ -224,6 +224,20 @@ describe('an ASTM save that takes too long', () => {
     expect(s.dbService.recordTelemetryEvent).not.toHaveBeenCalledWith(
       expect.objectContaining({ failureCode: 'result_persistence_failed' })
     );
+    const counted = s.dbService.recordTelemetryEvent.mock.calls.filter(([event]: any[]) => event.eventType === 'test.processed');
+    expect(counted).toHaveLength(M2000_RUN_SAMPLES.length);
+  });
+});
+
+describe('a transmission with UTF-8 text', () => {
+  it('is stored as the same bytes that arrived', async () => {
+    const s = setup('hl7', 'generic');
+    const bytes = Buffer.from(mllp(COBAS_4800_MESSAGE.replace('Target Not Detected', 'NON D\u00c9TECT\u00c9')), 'utf8');
+    await s.receive(bytes.toString('binary'));
+
+    const [{ stored, sha256 }] = s.rows('SELECT CAST(data AS BLOB) AS stored, sha256 FROM raw_data');
+    expect(Buffer.from(stored).equals(bytes)).toBe(true);
+    expect(sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
   });
 });
 

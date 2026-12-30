@@ -358,7 +358,8 @@ export class TcpConnectionService implements OnDestroy {
       }
       instrumentConnectionData.pendingReconnectTimer = setTimeout(() => {
         instrumentConnectionData.pendingReconnectTimer = null;
-        this.connect(connectionParams, this.handleTCPCallback);
+        // The laboratory name can have changed in the settings since
+        this.connect({ ...connectionParams, labName: instrumentConnectionData.labName }, this.handleTCPCallback);
       }, delay);
     }
 
@@ -379,7 +380,8 @@ export class TcpConnectionService implements OnDestroy {
       instrumentConnectionData.reconnectAttempts = attempt + 1;
       instrumentConnectionData.pendingReconnectTimer = setTimeout(() => {
         instrumentConnectionData.pendingReconnectTimer = null;
-        this.connect(connectionParams, this.handleTCPCallback);
+        // The laboratory name can have changed in the settings since
+        this.connect({ ...connectionParams, labName: instrumentConnectionData.labName }, this.handleTCPCallback);
       }, delay);
     }
   }

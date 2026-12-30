@@ -494,12 +494,20 @@ export class HL7HelperService {
 
     // Specimens listed one after another with every result behind the last
     // of them do not own the segments that follow them: read as a whole.
-    // A specimen with its own order, or fewer results than specimens, is not
-    // such a list: a specimen has no result, and must not get another's.
+    // A specimen with its own order is not in such a list. It has no result,
+    // and must not get another's.
     const count = (group: string[], type: string) => group.filter(segment => segment.startsWith(type)).length;
     const listed = groups.slice(0, -1).every(group => count(group, 'OBX|') === 0 && count(group, 'OBR|') === 0);
-    if (listed && count(groups.at(-1), 'OBX|') >= groups.length) {
-      return wholeMessage();
+    if (listed) {
+      const results = count(groups.at(-1), 'OBX|');
+      if (results >= groups.length) {
+        return wholeMessage();
+      }
+      // Several results, but not one for each specimen: nothing says for sure
+      // which specimen has none. No result is better than another patient's.
+      if (results > 1) {
+        return wholeMessage().map(specimen => ({ ...specimen, obx: [] }));
+      }
     }
 
     return groups.map(group => {

@@ -1014,7 +1014,17 @@ export class DatabaseService {
 
 
   recordTestResults(data: any, success: any, errorf: any) {
-    this.recordTestResultsTogether([data], success, errorf);
+    this.recordTestResultsTogether([data], success, (error: any) => {
+      if (/UNIQUE constraint failed: orders\.ingestion_id/.test(error?.message ?? '')) {
+        // An earlier save of this same result was reported as failed because
+        // it took too long, and succeeded after all.
+        this.resultRecordedSubject.next();
+        this.recordProcessedTest(data);
+        success({ changes: 0 });
+        return;
+      }
+      errorf(error);
+    });
   }
 
   /** Stores results in one statement, so that either all of them are stored or none. */

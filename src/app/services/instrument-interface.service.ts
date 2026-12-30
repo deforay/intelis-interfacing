@@ -815,6 +815,7 @@ export class InstrumentInterfaceService {
     instrumentConnectionData.transmissionStatusSubject.next(false);
     this.utilitiesService.logger('info', 'Received File Separator Character. Ready to process HL7 data', instrumentConnectionData.instrumentId);
 
+    // Valid UTF-8 is written to the database as the same bytes that arrived
     for (const message of messages.map(receivedText)) {
       const transmissionId = uuidv4();
       const rawData: RawMachineData = {
@@ -1131,12 +1132,6 @@ export class InstrumentInterfaceService {
             resolve(true);
           },
           (err) => {
-            if (/UNIQUE constraint failed: orders\.ingestion_id/.test(err?.message ?? '')) {
-              // The earlier save of this same result succeeded after all
-              this.reportSaved(data, sampleResult, instrumentConnectionData, options);
-              resolve(true);
-              return;
-            }
             this.reportNotSaved(err, sampleResult, instrumentConnectionData);
             resolve(false);
           }
