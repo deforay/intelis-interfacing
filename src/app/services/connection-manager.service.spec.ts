@@ -115,3 +115,26 @@ describe('ConnectionManagerService.connectionState', () => {
     expect(instrument.lastDisconnectTime).toMatch(/^\d{4}-\d\d-\d\d /);
   });
 });
+
+describe('ConnectionManagerService after a change in Settings', () => {
+  it('gives a waiting server the new laboratory name without connecting it again', () => {
+    const service = Object.create(ConnectionManagerService.prototype) as any;
+    const instrument = { analyzerMachineName: 'HL7-1', analyzerMachineType: 'other-hl7', interfaceCommunicationProtocol: 'hl7',
+      interfaceConnectionMode: 'tcpserver', analyzerMachineHost: '127.0.0.1', analyzerMachinePort: 5001 };
+    service.activeInstruments = new Map();
+    service.instrumentsSettings = [instrument];
+    service.commonSettings = { labName: 'Old Lab', interfaceAutoConnect: 'yes' };
+    service.scheduleInstrumentTask = vi.fn();
+    service.notifyInstrumentsChanged = vi.fn();
+    service.tcpService = { useSettings: vi.fn(), disconnect: vi.fn(), isListening: () => true };
+    service.updateInstrumentsList();
+    service.scheduleInstrumentTask.mockClear();
+
+    service.commonSettings = { labName: 'New Lab', interfaceAutoConnect: 'yes' };
+    service.updateInstrumentsList();
+
+    expect(service.tcpService.useSettings).toHaveBeenLastCalledWith(expect.objectContaining({ instrumentId: 'HL7-1', labName: 'New Lab' }));
+    expect(service.tcpService.disconnect).not.toHaveBeenCalled();
+    expect(service.scheduleInstrumentTask).not.toHaveBeenCalled();
+  });
+});

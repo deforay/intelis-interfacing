@@ -254,6 +254,25 @@ test.describe('Console', () => {
     }
   });
 
+  test('stores results under the new name after an instrument is renamed', async () => {
+    await start([instrument('OLD-NAME', PORT, 1)]);
+    await expect(page.locator('.status')).toContainText('Waiting', { timeout: 15000 });
+    await open('Settings');
+    await page.getByText('Instruments', { exact: true }).click();
+    const name = page.locator('input[formcontrolname="analyzerMachineName"]').first();
+    if (!(await name.isVisible())) await page.locator('app-settings .instrument-row').first().click();
+    await name.fill('NEW-NAME');
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(page.locator('app-console')).toBeVisible({ timeout: 15000 });
+
+    const wire = await connect();
+    await send(wire, ['S-RENAMED']);
+    wire.destroy();
+    await open('Results');
+    const row = page.locator('app-results mat-row').filter({ hasText: 'S-RENAMED' });
+    await expect(row).toContainText('NEW-NAME');
+  });
+
   test('asks before it leaves Settings with changes that are not saved', async () => {
     await start([]);
     await expect(page.getByRole('heading', { name: 'No Instruments Added' })).toBeVisible();
