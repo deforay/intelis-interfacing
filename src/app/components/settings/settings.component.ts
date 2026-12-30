@@ -1112,6 +1112,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
 
   updateSettings(): void {
     if (this.settingsForm.valid) {
+      // From here an Undo of a removed instrument would change only the page
+      this.snackBar.dismiss();
       // Store the form values before disconnecting instruments
       const updatedSettings = structuredClone(this.settingsForm.value);
 
