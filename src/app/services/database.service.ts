@@ -1933,7 +1933,7 @@ export class DatabaseService {
    * instrument count, because the LIS sees one sample and one test. Undefined
    * when it is not certain which result is the latest one.
    */
-  public async latestResult(record: any): Promise<{ storedLast: Map<string, any>; latest: any[] } | undefined> {
+  public async latestResult(record: any): Promise<{ storedLast: any; lastByUnit: Map<string, any>; latest: any[] } | undefined> {
     const rows = await this.execSqlite(
       `SELECT id, results, test_unit, transmission_id, result_accepted_date_time AS tested,
          (SELECT MIN(raw_data.id) FROM raw_data WHERE raw_data.transmission_id = orders.transmission_id) AS arrival
@@ -1950,13 +1950,14 @@ export class DatabaseService {
       || (last.transmission_id && row.transmission_id === last.transmission_id && row.tested === last.tested));
     // Arrival order decides the latest reading, but insertion order decides
     // what the LIS saw last for each unit after reprocessing.
-    const storedLast = new Map<string, any>();
+    const lastByUnit = new Map<string, any>();
     for (const row of rows) {
       const unit = row.test_unit ?? '';
-      if (!storedLast.has(unit) || storedLast.get(unit).id < row.id) storedLast.set(unit, row);
+      if (!lastByUnit.has(unit) || lastByUnit.get(unit).id < row.id) lastByUnit.set(unit, row);
     }
     return {
-      storedLast,
+      storedLast: rows.reduce((newest: any, row: any) => row.id > newest.id ? row : newest, rows[0]),
+      lastByUnit,
       latest: [...new Map<any, any>(ofLast.map((row: any) => [row.test_unit ?? '', row])).values()]
     };
   }

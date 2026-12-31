@@ -13,7 +13,7 @@ export class IntelisResultSyncService implements OnDestroy {
   /** Results that the server asked to send later. The next ones go first, so these do not block them. */
   private readonly sendLater = new Set<number>();
   private readonly timer = new ResultDeliveryTimer(() => this.deliver());
-  private rerunRequested = false;
+  private continuation: DeliveryStep = 'retry';
   private lastFailureCode: string | null = null;
   private profileRefreshedThisSession = false;
 
@@ -32,11 +32,10 @@ export class IntelisResultSyncService implements OnDestroy {
   }
 
   private async deliver(): Promise<DeliveryStep> {
-    this.rerunRequested = false;
+    this.continuation = 'retry';
     try {
       const complete = await this.synchronize();
-      if (this.rerunRequested) return 'next';
-      return complete ? 'idle' : 'retry';
+      return complete ? 'idle' : this.continuation;
     } catch (error) {
       this.logFailure('local_sync_error', `Result delivery could not read or update its local queue: ${error?.message ?? error}`);
       return 'retry';
@@ -76,7 +75,8 @@ export class IntelisResultSyncService implements OnDestroy {
       );
     }
     if (pendingRows.length === 0) {
-      if (!pendingPage.oversizedResultCount) this.lastFailureCode = null;
+      if (pendingPage.oversizedResultCount) this.continuation = 'pending';
+      else this.lastFailureCode = null;
       return !pendingPage.oversizedResultCount;
     }
 
@@ -89,6 +89,7 @@ export class IntelisResultSyncService implements OnDestroy {
       );
     }
 
+    let progressed = false;
     for (const batch of plan.batches) {
       const response = await this.connection.submitResults(batch);
       if (!response.ok || !response.data) {
@@ -99,6 +100,7 @@ export class IntelisResultSyncService implements OnDestroy {
       // Status values are authoritative server acknowledgements. Never infer a
       // local status from HTTP success or from the textual outcome.
       await this.database.applyIntelisResultAcknowledgements(response.data.results);
+      if (response.data.results.some(result => result.limsSyncStatus !== 0)) progressed = true;
       response.data.results.filter(result => result.limsSyncStatus === 0).forEach(result => this.sendLater.add(result.id));
       await this.database.recordTelemetryEvent({
         eventType: 'result.delivery_completed',
@@ -111,10 +113,14 @@ export class IntelisResultSyncService implements OnDestroy {
     if (!pendingPage.oversizedResultCount && !plan.oversizedResultIds.length) this.lastFailureCode = null;
     this.database.resyncTestResultsToMySQL(() => {}, () => {});
     this.database.resyncIntelisStatusesToMySQL(() => {}, () => {});
-    if (pendingPage.hasMore) this.rerunRequested = true;
+    if (pendingPage.hasMore) {
+      this.continuation = 'next';
+      return false;
+    }
+    if (progressed || !plan.batches.length) this.continuation = 'pending';
     const allSent = this.sendLater.size === 0 && !pendingPage.oversizedResultCount;
     // At the end of the queue the next run starts from the beginning again
-    if (!pendingPage.hasMore) this.sendLater.clear();
+    this.sendLater.clear();
     return allSent;
   }
 

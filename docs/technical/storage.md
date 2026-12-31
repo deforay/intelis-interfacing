@@ -77,6 +77,8 @@ transmission that arrived later counts. Each unit is compared separately.
 - If an older transmission has left a different value last for any unit, the
   tool copies all units of the latest result together in one SQLite statement
   with `repeated = 1`. A matching log value cannot hide a change in copies/mL.
+  The final row must also have a unit the latest run reports. This matters
+  when a quantified value is followed by a negative result without a unit.
 
 If it is not certain which result is the latest one, nothing is stored again. Results
 that only MySQL has are not compared. Results
@@ -205,7 +207,9 @@ because the alternative is a result nobody knows is missing.
 InteLIS compares pending rows with the same `order_id` and `test_id` together.
 If the group exceeds the server's item limit, every row in it stays pending
 and the tool logs a warning. Other groups can still be delivered. A control
-whose ID is reused across runs can exceed this limit.
+whose ID is reused across runs can exceed this limit. When only oversized
+groups remain, the sender checks again after 30 seconds. A new result can
+bring that check forward.
 
 New results can bring an idle delivery forward. They cannot postpone a
 scheduled delivery or shorten the retry delay after a failure. Saving the

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Subject } from 'rxjs';
 import { IntelisResultSyncService } from './intelis-result-sync.service';
 
 describe('IntelisResultSyncService', () => {
@@ -117,6 +118,36 @@ describe('IntelisResultSyncService', () => {
     expect(waiting.map(row => row.id)).toEqual([502]);
     expect(await (service as any).synchronize()).toBe(true);
     expect(waiting).toEqual([]);
+  });
+
+  it('retains the growing retry delay across pages when the server defers every result', async () => {
+    vi.useFakeTimers();
+    const { service, database, connection } = createService({ ok: true });
+    const arrivals = new Subject<void>();
+    Object.assign(database, { resultRecorded$: arrivals });
+    const waiting = Array.from({ length: 501 }, (_, i) => ({ ...pendingRow, id: i + 1, order_id: String(i) }));
+    database.fetchPendingIntelisResults.mockImplementation(async (limit: number, skip: number[]) => {
+      const open = waiting.filter(row => !skip.includes(row.id));
+      return { rows: open.slice(0, limit), hasMore: open.length > limit, oversizedResultCount: 0 };
+    });
+    connection.submitResults.mockImplementation(async (rows: any[]) => ({
+      ok: true, data: { results: rows.map(row => ({ id: row.id, limsSyncStatus: 0 })) }
+    }));
+    try {
+      service.start();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(connection.submitResults).toHaveBeenCalledTimes(2);
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(31000);
+      expect(connection.submitResults).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(59999);
+      expect(connection.submitResults).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(connection.submitResults).toHaveBeenCalledTimes(5);
+    } finally {
+      service.ngOnDestroy();
+      vi.useRealTimers();
+    }
   });
 
   it('does nothing when the server does not advertise resultsWrite', async () => {

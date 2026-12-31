@@ -185,7 +185,7 @@ describe('ResultWebhookSyncService', () => {
 
     await (service as any).synchronize();
 
-    expect((service as any).rerunRequested).toBe(true);
+    expect((service as any).continuation).toBe('next');
   });
 
   it('never touches InteLIS or MySQL delivery state', async () => {

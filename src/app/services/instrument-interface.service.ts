@@ -1168,10 +1168,16 @@ export class InstrumentInterfaceService {
   private async keepLatestLast(record: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {
     try {
       const known = await this.dbService.latestResult(record);
-      if (!known || known.latest.every(row => {
-        const last = known.storedLast.get(row.test_unit ?? '');
+      if (!known) return true;
+      // A quantified result can have a unit while a later negative has none.
+      // Check the final row as well as every unit still reported by the latest run.
+      const lastUnit = known.storedLast.test_unit ?? '';
+      const latestIncludesLastUnit = known.latest.some(row => (row.test_unit ?? '') === lastUnit);
+      const allUnitsMatch = known.latest.every(row => {
+        const last = known.lastByUnit.get(row.test_unit ?? '');
         return String(row.results ?? '') === String(last.results ?? '');
-      })) return true;
+      });
+      if (latestIncludesLastUnit && allUnitsMatch) return true;
       const copies = await this.dbService.copiesOf(known.latest);
       await new Promise((resolve, reject) => this.dbService.recordTestResultsTogether(copies, resolve, reject));
       if (options.stats) {

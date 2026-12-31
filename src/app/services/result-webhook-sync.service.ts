@@ -21,7 +21,7 @@ export class ResultWebhookSyncService implements OnDestroy {
   /** Results that the receiver refused. The next retry starts after them, so they do not block later ones. */
   private readonly refused = new Set<number>();
   private readonly timer = new ResultDeliveryTimer(() => this.deliver());
-  private rerunRequested = false;
+  private continuation: DeliveryStep = 'retry';
   private lastFailureCode: string | null = null;
 
   constructor(
@@ -43,11 +43,10 @@ export class ResultWebhookSyncService implements OnDestroy {
   }
 
   private async deliver(): Promise<DeliveryStep> {
-    this.rerunRequested = false;
+    this.continuation = 'retry';
     try {
       const complete = await this.synchronize();
-      if (this.rerunRequested) return 'next';
-      return complete ? 'idle' : 'retry';
+      return complete ? 'idle' : this.continuation;
     } catch (error) {
       this.logFailure('local_sync_error', `Result forwarding could not read or update its local queue: ${error?.message ?? error}`);
       return 'retry';
@@ -107,7 +106,11 @@ export class ResultWebhookSyncService implements OnDestroy {
     }
     // Continue straight on while results are moving. A page that moves nothing
     // falls back to the retry delay, so a stuck result cannot cause a busy loop.
-    if (page.hasMore && progressed) this.rerunRequested = true;
+    if (page.hasMore && progressed) {
+      this.continuation = 'next';
+      return false;
+    }
+    if (progressed) this.continuation = 'pending';
     return everythingDelivered && this.refused.size === 0;
   }
 

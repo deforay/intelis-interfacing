@@ -5,7 +5,7 @@
  * application's own migrations, so what they check is the stored rows.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { IntelisResultSyncService } from './intelis-result-sync.service';
 import { DatabaseService } from './database.service';
 import { InstrumentInterfaceService } from './instrument-interface.service';
@@ -464,6 +464,25 @@ describe('reprocessing', () => {
       expect(newest(s)).toBe('Target Not Detected');
     });
 
+    it('keeps a unitless negative last when an older quantified result is recovered or reinterpreted', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      const sampleId = 'VL230101';
+      const negative = 'Target Not Detected';
+      await s.receive(mllp(cobas4800Run('OLD', [{ sampleId, value: '4.12E+03 cp/mL' }])));
+      await s.receive(mllp(cobas4800Run('NEW', [{ sampleId, value: negative }])));
+      s.database.exec('DELETE FROM orders WHERE id = 1');
+      const older = s.rows('SELECT * FROM raw_data ORDER BY id LIMIT 1');
+      const last = () => s.rows('SELECT results, test_unit FROM orders ORDER BY id DESC LIMIT 1')[0];
+
+      await s.processor.reprocessRawData(older);
+      expect.soft(last()).toEqual({ results: negative, test_unit: '' });
+      // A rule can make the text equal while the units still differ.
+      s.setInstrument({ resultRules: [{ match: 'contains', value: '4.12', replaceWith: negative }] });
+      await s.processor.reprocessRawData(older);
+      expect(last()).toEqual({ results: negative, test_unit: '' });
+      expect(await s.processor.reprocessRawData(older)).toMatchObject({ saved: 0 });
+    });
+
     it.each([
       ['3.0', false],
       ['1004', true]
@@ -482,8 +501,8 @@ describe('reprocessing', () => {
       if (includeLog) add.run('3.0', 'log', 'old', '2026-01-01 10:00:00');
 
       const service = s.service as any;
-      // A corrected rule must restore the affected unit even when the log value matches.
-      const corrected = [{ ...latest[0], results: '999' }, latest[1]];
+      // A corrected rule must restore the affected unit even when another unit has its previous value.
+      const corrected = [{ ...latest[0], results: '999' }, { ...latest[1], results: '1000' }];
       expect.soft(await service.isReplaced(corrected[0], corrected)).toBe(true);
       const restore = () => service.keepLatestLast(sample, s.connection, {});
       expect(await restore()).toBe(true);
@@ -1037,6 +1056,25 @@ describe('InteLIS delivery of controls', () => {
     expect(submitted).toEqual([4, 7, 8]);
     expect(logSystemError).toHaveBeenCalledOnce();
     expect(await (service as any).synchronize()).toBe(false);
+
+    // Only the control remains. Wait normally, but deliver a new sample promptly.
+    const arrivals = new Subject<void>();
+    s.dbService.resultRecorded$ = arrivals;
+    vi.useFakeTimers();
+    try {
+      service.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      insert.run('C', 'VL');
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(500);
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(submitted).toEqual([4, 7, 8, 9]);
+      expect(logSystemError).toHaveBeenCalledOnce();
+    } finally {
+      service.ngOnDestroy();
+      vi.useRealTimers();
+    }
     expect(s.rows('SELECT id FROM orders WHERE lims_sync_status = 0 ORDER BY id').map(row => row.id)).toEqual([1, 2, 3, 5, 6]);
   });
 });

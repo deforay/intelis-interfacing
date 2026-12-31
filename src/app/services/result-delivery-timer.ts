@@ -1,7 +1,7 @@
 import { Observable, Subscription } from 'rxjs';
 import { BACKGROUND_INTERVAL_MS } from '../constants/domain.constants';
 
-export type DeliveryStep = 'idle' | 'next' | 'retry';
+export type DeliveryStep = 'idle' | 'next' | 'pending' | 'retry';
 
 /** One outstanding request per destination, even when instruments keep writing. */
 export class ResultDeliveryTimer {
@@ -63,8 +63,13 @@ export class ResultDeliveryTimer {
       return;
     }
 
-    this.retryDelay = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
-    const soon = this.settingsChanged || this.arrived || step === 'next';
-    this.schedule(soon ? 1000 : BACKGROUND_INTERVAL_MS.RESULT_API_IDLE);
+    // Moving to the next page does not mean the receiver accepted this one.
+    if (step !== 'next') this.retryDelay = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
+    if (this.settingsChanged || this.arrived || step === 'next') {
+      this.schedule(1000);
+      return;
+    }
+    // A healthy destination with a few unsendable rows can still take new work.
+    this.schedule(step === 'pending' ? this.retryDelay : BACKGROUND_INTERVAL_MS.RESULT_API_IDLE);
   }
 }
