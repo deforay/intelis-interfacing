@@ -1950,7 +1950,6 @@ export class DatabaseService {
     if (one.arrival !== null && other.arrival !== null) return one.arrival > other.arrival;
     // Results from before 4.8.0 can have no transmission
     if (!one.transmission_id && !other.transmission_id) return one.id > other.id;
-    if (one.tested && other.tested && !(one.transmission_id && other.transmission_id)) return !!one.transmission_id;
     return undefined;
   }
 

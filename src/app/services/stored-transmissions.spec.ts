@@ -373,7 +373,7 @@ describe('reprocessing', () => {
       s.setInstrument({ resultRules: [] });
       await s.receive(mllp(LATER));
 
-      await s.processor.reprocessMatching('sqlite', {});
+      expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0 });
 
       expect(newest(s)).toBe('Target Not Detected');
     });
@@ -449,6 +449,40 @@ describe('reprocessing', () => {
       expect(s.rows("SELECT results FROM orders WHERE order_id = 'VL260004' ORDER BY id").map(row => row.results))
         .toEqual(['Invalid', 'Target Not Detected', 'Wrong']);
       expect(await s.dbService.latestResult(s.rows("SELECT * FROM orders WHERE order_id = 'VL260004' LIMIT 1")[0])).toBeUndefined();
+    });
+
+    it('does not guess the order of two results with the same test time when one has no transmission', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      await s.receive(mllp(LATER));
+      // As a result from before 4.8.0 that Compact Storage could not link
+      s.database.exec("UPDATE orders SET transmission_id = NULL WHERE results = 'Target Not Detected'");
+
+      await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
+
+      expect(newest(s)).toBe('Target Not Detected');
+    });
+
+    it('stores the copies of a result with two units together or not at all', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      const add = (id: string, value: string, unit: string, time: string) => s.database.prepare(
+        "INSERT INTO orders (order_id, test_type, results, test_unit, transmission_id, result_accepted_date_time, ingestion_id) VALUES ('S1', 'VL', ?, ?, ?, ?, ?)"
+      ).run(value, unit, id, time, `${id}-${unit}`);
+      add('new', '1000', 'cp/mL', '2026-01-02 10:00:00');
+      add('new', '3.0', 'log', '2026-01-02 10:00:00');
+      add('old', '20', 'cp/mL', '2026-01-01 10:00:00');
+      const log = vi.spyOn((s.service as any).utilitiesService, 'logger');
+      const keep = () => (s.service as any).keepLatestLast({ order_id: 'S1', test_type: 'VL' }, s.connection, {});
+      const values = () => s.rows("SELECT results FROM orders WHERE order_id = 'S1' ORDER BY id").map(row => row.results);
+
+      s.database.exec("CREATE TRIGGER full BEFORE INSERT ON orders WHEN NEW.results = '3.0' BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+      expect(await keep()).toBe(false);
+      expect(values()).toEqual(['1000', '3.0', '20']);
+
+      s.database.exec('DROP TRIGGER full');
+      expect(await keep()).toBe(true);
+      expect(values()).toEqual(['1000', '3.0', '20', '1000', '3.0']);
+      expect(JSON.stringify(log.mock.calls)).not.toContain('S1');
     });
 
     it('does not take an older test as the latest one because a test time between them is missing', async () => {
