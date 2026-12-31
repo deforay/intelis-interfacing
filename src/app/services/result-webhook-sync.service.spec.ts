@@ -193,6 +193,29 @@ describe('ResultWebhookSyncService', () => {
     expect(waiting).toEqual([]);
   });
 
+  it('defers a row that still gets 503 as the first request of a fresh retry', async () => {
+    const { service, database, webhook } = createService();
+    let waiting = [...pending];
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
+      ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
+    database.markResultWebhookDelivered.mockImplementation(async (ids: number[]) => {
+      waiting = waiting.filter(row => !ids.includes(row.id));
+    });
+    webhook.submit.mockImplementation(async (rows: { id: number }[]) => {
+      if (rows.length > 1) return { ok: false, error: { httpStatus: 413 } };
+      return rows[0].id === 7 ? { ok: false, error: { httpStatus: 503 } } : { ok: true };
+    });
+    const run = () => (service as any).synchronize();
+    await run();
+    expect(webhook.submit.mock.calls.map(([rows]) => rows.map(row => row.id))).toEqual([[7, 8], [7]]);
+    await run();
+    expect(webhook.submit).toHaveBeenLastCalledWith([pending[0]]);
+    expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
+    await run();
+    expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[8]]]);
+    expect(waiting).toEqual([pending[0]]);
+  });
+
   it('revisits a recovered row after a later batch keeps failing', async () => {
     const { service, database, webhook } = createService();
     const rows = [{ id: 1, raw_text: 'x'.repeat(1024 * 1024) }, { id: 2 }, { id: 3 }];
