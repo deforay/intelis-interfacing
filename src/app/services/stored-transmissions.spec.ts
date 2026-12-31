@@ -745,10 +745,19 @@ describe('finding a stored result', () => {
 
   it('finds the results again after only capital letters or spaces of the instrument name changed', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
+    s.connection.instrumentId = 'ÉCHO-1';
     await s.receive(mllp(COBAS_4800_MESSAGE));
-    s.setInstrument({ analyzerMachineName: 'Analyzer-1 ' });
+    s.setInstrument({ analyzerMachineName: 'écho-1 ' });
 
     expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ failed: 0, saved: 0, unchanged: COBAS_4800_RUN.length });
+  });
+
+  it('does not take the result of another instrument whose name differs only in capital letters', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    await s.receive(mllp(COBAS_4800_MESSAGE));
+    s.database.exec("UPDATE orders SET instrument_id = 'analyzer-1', machine_used = 'analyzer-1'");
+
+    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ failed: 0, saved: COBAS_4800_RUN.length, unchanged: 0 });
   });
 
   it('never takes a sample ID that differs only in case for the same sample', async () => {

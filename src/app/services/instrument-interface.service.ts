@@ -33,6 +33,8 @@ export interface ResultSaveOptions {
    * LIS again.
    */
   skipIdentical?: boolean;
+  /** The instrument name the transmission was stored under. Settings can write it differently now. */
+  storedUnder?: string;
   stats?: ResultSaveStats;
   /**
    * Counts the specimens in the data that could not be read. Reprocessing
@@ -1088,7 +1090,7 @@ export class InstrumentInterfaceService {
     const records = sampleResults.map(sampleResult =>
       sampleResult ? this.resultRecord(sampleResult, instrumentConnectionData, options) : null
     );
-    const stored = await Promise.all(records.map(record => record ? this.storedState(record) : null));
+    const stored = await Promise.all(records.map(record => record ? this.storedState(record, options.storedUnder) : null));
 
     const outcomes: boolean[] = [];
     for (let index = 0; index < records.length; index++) {
@@ -1117,12 +1119,12 @@ export class InstrumentInterfaceService {
    * is stored for the same sample and test. Not knowing is no reason to lose
    * a result: when the check fails, the result is stored.
    */
-  private async storedState(record: any): Promise<{ identical: boolean; earlier: boolean }> {
+  private async storedState(record: any, storedUnder?: string): Promise<{ identical: boolean; earlier: boolean }> {
     try {
-      if (await this.dbService.findIdenticalResult(record)) {
+      if (await this.dbService.findIdenticalResult(record, storedUnder)) {
         return { identical: true, earlier: true };
       }
-      return { identical: false, earlier: await this.dbService.hasEarlierResult(record) };
+      return { identical: false, earlier: await this.dbService.hasEarlierResult(record, storedUnder) };
     } catch (error) {
       console.error('Could not check for an identical stored result:', error);
       return { identical: false, earlier: false };

@@ -473,7 +473,7 @@ export class RawDataProcessorService {
     const transmissionId = entry.store
       ? await this.instrumentInterfaceService.dbService.ensureTransmissionIdentity(entry)
       : entry.transmission_id ?? undefined;
-    return this.reprocessUsingInstrumentInterface(entry, instrumentSettings, { transmissionId, skipIdentical: true, stats });
+    return this.reprocessUsingInstrumentInterface(entry, instrumentSettings, { transmissionId, skipIdentical: true, storedUnder: instrumentId, stats });
   }
 
   /**

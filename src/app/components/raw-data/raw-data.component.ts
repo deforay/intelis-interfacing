@@ -213,6 +213,8 @@ export class RawDataComponent implements OnInit, OnDestroy {
       const names = await this.databaseService.listRawDataInstruments(page.store);
       // The operator went on to another page while this one was read
       if (load !== this.loads) return;
+      // The same ID is another transmission in the other database
+      if (page.store !== this.store) this.selection.clear();
       this.store = page.store;
       this.total = page.total;
       this.dataSource.data = page.rows.map(row => ({ ...row, expanded: false }));
@@ -267,7 +269,11 @@ export class RawDataComponent implements OnInit, OnDestroy {
     this.selection.clear();
   }
 
-  /** Reprocesses every transmission the current filter matches, not only the page shown. */
+  /**
+   * Reprocesses every transmission the current filter matches, not only the
+   * page shown. Those that arrived since the list was read are included: their
+   * results are saved already, so nothing is saved twice.
+   */
   async reprocessAllMatching(): Promise<void> {
     if (this.isReprocessing || this.total === 0) {
       return;
