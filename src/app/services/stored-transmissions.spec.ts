@@ -487,6 +487,9 @@ describe('reprocessing', () => {
       const newest = s.rows('SELECT * FROM raw_data ORDER BY id DESC LIMIT 1');
       s.database.exec("UPDATE orders SET test_unit = '1/mL', results = 'obsolete' WHERE id = 2");
       expect(await s.processor.reprocessRawData(newest)).toMatchObject({ saved: 0 });
+      s.database.exec('UPDATE orders SET id = 100 WHERE id = 2');
+      expect(await s.processor.reprocessRawData(newest)).toMatchObject({ saved: 1 });
+      expect(s.rows('SELECT results, test_unit FROM orders WHERE id > 100')).toEqual([{ results: negative, test_unit: '' }]);
     });
 
     it.each([

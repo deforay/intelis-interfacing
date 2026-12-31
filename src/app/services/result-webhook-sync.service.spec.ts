@@ -40,6 +40,11 @@ describe('ResultWebhookSyncService', () => {
       service.start();
       await vi.advanceTimersByTimeAsync(31000);
       expect(webhook.submit).toHaveBeenCalledTimes(2);
+      // Once the batch is split, a server error on row 7 must not hide row 8.
+      webhook.submit.mockImplementation(async (batch: any[]) => {
+        if (batch.length > 1) return { ok: false, error: { code: 'http_413', httpStatus: 413 } };
+        return batch[0].id === 7 ? { ok: false, error: { code: 'http_500', httpStatus: 500 } } : { ok: true };
+      });
       waiting.push(pending[1]);
       arrivals.next();
       await vi.advanceTimersByTimeAsync(500);

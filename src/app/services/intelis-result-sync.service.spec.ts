@@ -145,6 +145,12 @@ describe('IntelisResultSyncService', () => {
       expect(connection.submitResults).toHaveBeenCalledTimes(4);
       await vi.advanceTimersByTimeAsync(1);
       expect(connection.submitResults).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(connection.submitResults).toHaveBeenCalledTimes(6);
+      waiting.push({ ...pendingRow, id: 502, order_id: 'new' });
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(connection.submitResults.mock.calls.at(-1)[0].map((row: any) => row.id)).toContain(502);
     } finally {
       service.ngOnDestroy();
       vi.useRealTimers();
