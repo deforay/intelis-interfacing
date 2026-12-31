@@ -399,9 +399,15 @@ describe('reprocessing', () => {
       await s.receive(mllp(LATER));
       s.database.exec('UPDATE orders SET lims_sync_status = 1');
       s.setInstrument(wrongRule('i'));
+      const counted = () => s.dbService.recordTelemetryEvent.mock.calls.filter(([event]: any) => event.eventType === 'test.processed').length;
+      const before = counted();
 
-      await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
+      const status = await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
 
+      // The statistics do not count the copies as tests
+      const copies = s.rows("SELECT id FROM orders WHERE repeated = 1 AND results <> 'Wrong'").length;
+      expect(copies).toBeGreaterThan(0);
+      expect(counted() - before).toBe(status.saved - copies);
       const stored = s.rows("SELECT * FROM orders WHERE order_id = 'VL260004' ORDER BY id");
       expect(stored.map(row => row.results)).toEqual(['Invalid', 'Target Not Detected', 'Wrong', 'Target Not Detected']);
       const { id, ingestion_id, repeated, lims_sync_status, added_on, ...copy } = stored[3];
@@ -436,9 +442,23 @@ describe('reprocessing', () => {
       // As with raw data that only MySQL has
       s.database.exec('UPDATE orders SET result_accepted_date_time = NULL');
       s.database.exec("UPDATE orders SET transmission_id = 'not-here' WHERE results = 'Target Not Detected'");
-      const record = s.rows("SELECT * FROM orders WHERE order_id = 'VL260004' LIMIT 1")[0];
+      s.setInstrument(wrongRule('i'));
 
-      expect(await s.dbService.latestResult(record)).toBeUndefined();
+      await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
+
+      expect(s.rows("SELECT results FROM orders WHERE order_id = 'VL260004' ORDER BY id").map(row => row.results))
+        .toEqual(['Invalid', 'Target Not Detected', 'Wrong']);
+    });
+
+    it('does not take an older test as the latest one because a test time between them is missing', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      for (const [index, time] of ['2026-01-01 12:00:00', null, '2026-01-01 10:00:00'].entries()) {
+        s.database.prepare("INSERT INTO raw_data (data, machine, transmission_id) VALUES ('x', 'ANALYZER-1', ?)").run(`t${index}`);
+        s.database.prepare("INSERT INTO orders (order_id, test_type, results, transmission_id, result_accepted_date_time, ingestion_id) VALUES ('S1', 'VL', ?, ?, ?, ?)")
+          .run(`${index}`, `t${index}`, time, `i${index}`);
+      }
+
+      expect(await s.dbService.latestResult({ order_id: 'S1', test_type: 'VL' })).toBeUndefined();
     });
 
     // The letter i is in the older value only, the letter d is in both

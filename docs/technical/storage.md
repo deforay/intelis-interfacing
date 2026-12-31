@@ -78,6 +78,7 @@ cases:
   result is then copied to a new row with `repeated = 1`.
 
 If it is not certain which result is the latest one, nothing is stored again. Results
+that only MySQL has are not compared. Results
 received live are stored and sent in the order in which they arrive.
 
 Reprocessing checks every result of a

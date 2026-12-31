@@ -1069,6 +1069,7 @@ export class DatabaseService {
   }
 
   private recordProcessedTest(orderData: any): void {
+    if (orderData.is_copy) return;
     const testOccurredAt = orderData.analysed_date_time
       || orderData.authorised_date_time
       || orderData.result_accepted_date_time;
@@ -1933,12 +1934,9 @@ export class DatabaseService {
     if (rows.length === 0) return undefined;
 
     const readings = [...new Map<any, any>(rows.map((row: any) => [row.transmission_id ?? row.id, row])).values()];
-    let last = readings[0];
-    for (const reading of readings.slice(1)) {
-      const later = this.isLaterResult(reading, last);
-      if (later === undefined) return undefined;
-      if (later) last = reading;
-    }
+    const last = readings.reduce((latest, reading) => this.isLaterResult(reading, latest) ? reading : latest);
+    // With a missing time, a result can be later than the one before it and still not the latest
+    if (!readings.every(reading => reading === last || this.isLaterResult(last, reading))) return undefined;
     const ofLast = rows.filter((row: any) => row.id === last.id
       || (last.transmission_id && row.transmission_id === last.transmission_id && row.tested === last.tested));
     return {
@@ -1965,7 +1963,9 @@ export class DatabaseService {
       ...result,
       // SQLite keeps the name 001 as the number 1 here, and as text in machine_used
       instrument_id: result.machine_used ?? result.instrument_id,
-      repeated: 1
+      repeated: 1,
+      // Not a column. The usage statistics count a test one time.
+      is_copy: true
     }));
   }
 
