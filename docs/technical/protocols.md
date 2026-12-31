@@ -103,6 +103,8 @@ An HL7 message is wrapped in a **minimal lower layer protocol** block:
 
 `<VT>` (0x0B) opens, `<FS>` (0x1C) closes, `<CR>` terminates. The tool answers
 with an `ACK` echoing the message control ID, HL7 version and character set.
+The answer to a result also has the event of the message, for example `ACK^R01`
+for `ORU^R01`. Every other message is answered with `ACK^R22`.
 
 The answer comes after the save in SQLite. The results of one message are saved
 all together or not at all:
@@ -113,6 +115,10 @@ all together or not at all:
 | `AR` | A save failed, for example because the disk is full. The message itself is fine, so the instrument can send it again. |
 
 The tool does not answer a block that is not HL7.
+
+The tool reads the sample ID only in a message with an `SPM` segment. Older
+`ORU^R01` messages often have no `SPM`. The tool saves such a message as raw
+data, stores no result, writes an error in the log and answers `AA`.
 
 Two tolerances matter, because analyzers in the field need both:
 

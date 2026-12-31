@@ -278,6 +278,7 @@ export class InstrumentInterfaceService {
     const characterSet = message.get('MSH.18')?.toString() ?? 'UNICODE UTF-8';
     const messageProfileIdentifier = message.get('MSH.21')?.toString() ?? '';
     const hl7Version = message.get('MSH.12')?.toString() ?? '2.5.1';
+    const event = message.get('MSH.9.2')?.toString() ?? '';
     // The answer goes to the connection that the message came through, also if
     // the instrument has opened another one since.
     const receivedThrough = { instrumentId: instrumentConnectionData.instrumentId, connectionSocket: instrumentConnectionData.connectionSocket };
@@ -286,16 +287,16 @@ export class InstrumentInterfaceService {
       if (!saved) {
         this.utilitiesService.logger('error', 'Could not save the HL7 message. Send it again from the instrument: ' + msgID, instrumentConnectionData.instrumentId);
       }
-      this.hl7Helper.sendHL7ACK(receivedThrough, msgID, characterSet, messageProfileIdentifier, hl7Version, saved ? 'AA' : 'AR');
+      this.hl7Helper.sendHL7ACK(receivedThrough, msgID, characterSet, messageProfileIdentifier, hl7Version, saved ? 'AA' : 'AR', event);
     };
   }
 
   /**
    * Each specimen of each message in the text, with the segments it was read
-   * from. A message that cannot be parsed is reported and the others are
-   * still read.
+   * from. A message that cannot be parsed, or that has a result and no
+   * specimen, is reported and the others are still read.
    */
-  private hl7SpecimensIn(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, report: boolean): HL7Specimen[] {
+  private hl7SpecimensIn(instrumentConnectionData: InstrumentConnectionStack, rawHl7Text: string, report: boolean, unreadable?: { count: number }): HL7Specimen[] {
     const specimens: HL7Specimen[] = [];
     for (let rawText of rawHl7Text.split('MSH|')) {
       if (rawText.trim() === '') { continue; }
@@ -305,6 +306,13 @@ export class InstrumentInterfaceService {
         const message = this.hl7Helper.createHL7Message(rawText);
 
         if (!this.hl7Helper.isValidHL7Message(message)) {
+          if (this.hl7Helper.hasResult(message)) {
+            if (unreadable) {
+              unreadable.count++;
+            }
+            this.reportUnreadableSpecimen(instrumentConnectionData, 'HL7 message ' + (message.get('MSH.10')?.toString() ?? '')
+              + ' has a result, but no SPM segment with the sample ID. No result is stored from this message.', report);
+          }
           continue;
         }
         specimens.push(...this.hl7Helper.hl7Specimens(rawText, message));
@@ -331,7 +339,7 @@ export class InstrumentInterfaceService {
     unreadable?: { count: number }
   ): any[] {
     const results: any[] = [];
-    for (const specimen of this.hl7SpecimensIn(instrumentConnectionData, rawHl7Text, report)) {
+    for (const specimen of this.hl7SpecimensIn(instrumentConnectionData, rawHl7Text, report, unreadable)) {
       try {
         const result = read(specimen);
         if (result) {

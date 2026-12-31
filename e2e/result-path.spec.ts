@@ -195,11 +195,19 @@ test('receives, saves and sends each result once, through forced stops and a LIS
 
     // Stopped right after the instrument was told that the result is received
     const hl7Wire = await connect(HL7_PORT);
+    // The older style, without the sample ID that the tool needs: the message is kept
+    await sendPart(hl7Wire, hl7('OLD-STYLE', '777').replace('OUL^R22^OUL_R22', 'ORU^R01').replace(/SPM[^\r]*\r/, ''));
+    expect(hl7Wire.received).toContain('||ACK^R01^ACK|');
+    expect(hl7Wire.received).toContain('MSA|AA|M-OLD-STYLE');
+    await expect.poll(() => query("SELECT COUNT(*) AS logged FROM app_log WHERE log_message LIKE '%M-OLD-STYLE has a result, but no SPM segment%'"),
+      { timeout: 15000 }).toEqual([{ logged: 1 }]);
+    hl7Wire.received = '';
     hl7Wire.write(hl7('HL7-RESULT', '820'));
     await expect.poll(() => hl7Wire.received, { intervals: [5] }).toContain('MSA|AA');
     await forceStop();
     await start();
     await isStored('HL7-RESULT');
+    expect(await query("SELECT COUNT(*) AS kept FROM raw_data WHERE data LIKE '%M-OLD-STYLE%'")).toEqual([{ kept: 1 }]);
 
     // The same for ASTM: stopped after the answer to the last frame, before EOT
     const answered = await connect(ASTM_PORT);
