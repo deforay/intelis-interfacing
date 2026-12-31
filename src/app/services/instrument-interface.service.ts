@@ -1017,12 +1017,13 @@ export class InstrumentInterfaceService {
 
   /**
    * True while anything received is not yet stored: a raw copy or a result
-   * being written, or HL7 bytes still held for the rest of a message. An
+   * being written, or records waiting for the rest of a message. An
    * instrument stops counting as sending before its results are written, so a
    * restart must wait for this as well as for instruments that are sending.
    */
   hasUnsavedData(): boolean {
-    return this.savesInProgress > 0 || this.hl7PendingTerminator.size > 0 || this.hl7ReceiveBuffers.size > 0;
+    return this.savesInProgress > 0 || this.hl7PendingTerminator.size > 0 || this.hl7ReceiveBuffers.size > 0
+      || this.astmWork.size > 0 || this.astmHelper.hasUnsavedRecords();
   }
 
   private trackSave<T>(save: Promise<T>): Promise<T> {

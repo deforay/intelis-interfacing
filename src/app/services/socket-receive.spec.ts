@@ -61,7 +61,7 @@ async function start(mode: 'tcpserver' | 'tcpclient', protocol: 'hl7' | 'astm-ch
     };
     return { socket, write, received: () => received };
   };
-  return { wire, connect, wait, stack };
+  return { wire, connect, wait, stack, service };
 }
 
 for (const mode of ['tcpserver', 'tcpclient'] as const) {
@@ -114,12 +114,13 @@ it('keeps the new HL7 prefix when the previous socket closes late', async () => 
 });
 
 it('keeps acknowledged ASTM records while discarding the unfinished next frame', async () => {
-  const { wire, connect, wait } = await start('tcpserver', 'astm-checksum');
+  const { wire, connect, wait, stack, service } = await start('tcpserver', 'astm-checksum');
   const frames = astmFrames(ABBOTT_M2000_HIV_VL);
   const first = await connect();
   await first.write(ENQ + frames.slice(0, 2).join('') + frames[2].slice(0, 8));
   await wait(() => first.received() === ACK.repeat(3));
-  first.socket.end();
+  await closeFromInstrument(first.socket, stack.connectionSocket);
+  expect(service.hasUnsavedData()).toBe(true);
   const second = await connect();
   await second.write(ENQ);
   await wait(() => second.received() === ACK);
@@ -127,4 +128,5 @@ it('keeps acknowledged ASTM records while discarding the unfinished next frame',
   await wait(() => second.received() === ACK.repeat(frames.length));
   expect(wire.saved().map(row => row.order_id)).toEqual(['SAMPLE-M2000-001']);
   expect(wire.raw()[0]).toContain(frames[1].trimEnd());
+  expect(service.hasUnsavedData()).toBe(false);
 });

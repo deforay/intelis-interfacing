@@ -29,7 +29,10 @@ describe('ResultWebhookSyncService', () => {
     const { service, database, webhook } = createService();
     const arrivals = new Subject<void>();
     Object.assign(database, { resultRecorded$: arrivals });
-    const waiting = [pending[0]];
+    let waiting = [pending[0]];
+    database.markResultWebhookDelivered.mockImplementation(async (ids: number[]) => {
+      waiting = waiting.filter(row => !ids.includes(row.id));
+    });
     database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
       ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
     webhook.submit.mockImplementation(async (batch: any[]) => batch.some(row => row.id === 7)
@@ -51,7 +54,7 @@ describe('ResultWebhookSyncService', () => {
       arrivals.next();
       await vi.advanceTimersByTimeAsync(500);
       expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[8]]]);
-      waiting.pop();
+      expect(waiting).toEqual([pending[0]]);
       webhook.submit.mockResolvedValue({ ok: true });
       await vi.advanceTimersByTimeAsync(30000);
       expect(webhook.submit).toHaveBeenLastCalledWith([pending[0]]);
@@ -169,7 +172,7 @@ describe('ResultWebhookSyncService', () => {
     expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
   });
 
-  it('delivers later results although the first ones are always refused', async () => {
+  it.each([422, 409])('delivers later results although the first ones always get HTTP %i', async status => {
     const { service, database, webhook } = createService();
     let waiting = Array.from({ length: 60 }, (_, index) => ({ id: index + 1 }));
     database.fetchPendingResultWebhookResults.mockImplementation(async (most: number, skip: number[] = []) => {
@@ -177,9 +180,11 @@ describe('ResultWebhookSyncService', () => {
       return { results: open.slice(0, most), hasMore: open.length > most };
     });
     database.markResultWebhookDelivered.mockImplementation(async (ids: number[]) => { waiting = waiting.filter(row => !ids.includes(row.id)); });
-    webhook.submit.mockImplementation(async (batch: any[]) => batch.some(row => row.id <= 5)
-      ? { ok: false, error: { code: 'http_422', message: 'Unprocessable', httpStatus: 422 } }
-      : { ok: true, data: { httpStatus: 200, delivered: batch.length } });
+    webhook.submit.mockImplementation(async (batch: any[]) => {
+      if (!batch.some(row => row.id <= 5)) return { ok: true, data: { httpStatus: 200, delivered: batch.length } };
+      const httpStatus = batch.length === 1 ? status : 422;
+      return { ok: false, error: { code: `http_${httpStatus}`, httpStatus } };
+    });
 
     for (let retry = 0; retry < 4; retry++) await (service as any).synchronize();
     expect(waiting.map(row => row.id)).toEqual([1, 2, 3, 4, 5]);

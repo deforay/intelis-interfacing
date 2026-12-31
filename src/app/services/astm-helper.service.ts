@@ -458,6 +458,11 @@ export class ASTMHelperService {
     this.closeSession(instrumentId);
   }
 
+  /** Acknowledged records can still be waiting for the end of a message after a TCP break. */
+  hasUnsavedRecords(): boolean {
+    return this.astmBuffers.size > 0 || this.refusedEnds.size > 0;
+  }
+
   /** Forgets the bytes of a frame that has not finished arriving. */
   dropPartialFrame(instrumentId: string): void {
     this.astmFrameBuffers.delete(instrumentId);

@@ -35,6 +35,7 @@ describe('InstrumentInterfaceService HL7 streams', () => {
       logger: vi.fn()
     };
     const astmHelper = {
+      hasUnsavedRecords: () => false,
       clearInstrumentBuffer: vi.fn()
     };
     const service = new InstrumentInterfaceService(

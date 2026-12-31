@@ -135,14 +135,14 @@ export class ResultWebhookSyncService implements OnDestroy {
         consecutiveRefusals = 0;
         continue;
       }
-      if (RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
-        this.refused.add(result.id);
-      } else {
+      const status = response.error?.httpStatus;
+      if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(status)) {
         this.continuation = 'retry';
-        // Once the receiver asked for individual rows, an HTTP refusal
-        // can be specific to this row. A lost connection stops the split.
-        if (!response.error?.httpStatus) return false;
+        if (!status) return false;
       }
+      // After splitting, any individual HTTP refusal can be row-specific.
+      // Give the rest a turn even when the first three rows all fail.
+      this.refused.add(result.id);
       consecutiveRefusals++;
       if (delivered === 0 && consecutiveRefusals >= ResultWebhookSyncService.MAX_REFUSALS_BEFORE_ANY_DELIVERY) {
         return false;
