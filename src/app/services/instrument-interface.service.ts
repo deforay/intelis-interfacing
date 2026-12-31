@@ -1111,6 +1111,14 @@ export class InstrumentInterfaceService {
       }
       outcomes.push(await this.recordResult(record, sampleResults[index], instrumentConnectionData, options));
     }
+
+    for (let index = 0; index < records.length; index++) {
+      const record = records[index];
+      const isFirst = record && records.findIndex(other => other && this.sameSampleAndTest(other, record)) === index;
+      if (isFirst && !await this.keepLatestLast(record, instrumentConnectionData, options)) {
+        outcomes[index] = false;
+      }
+    }
     return outcomes;
   }
 
@@ -1133,14 +1141,43 @@ export class InstrumentInterfaceService {
   }
 
   /**
-   * Whether reprocessing stored another value after this result, which is from
-   * the last transmission of the sample. WHY: after a wrong result rule and its
-   * correction, the LIS has the wrong value as the newest one.
+   * Whether this result is the latest one of the sample, and another value was
+   * stored after it. WHY: after a wrong result rule and its correction, the LIS
+   * has the wrong value as the newest one.
    */
   private async isReplaced(record: any, readNow: any[]): Promise<boolean> {
-    const newest = await this.dbService.valueStoredOver(record);
-    return newest !== undefined && !readNow.some(other => other?.order_id === record.order_id
-      && (other.test_type ?? '') === (record.test_type ?? '') && String(other.results ?? '') === String(newest ?? ''));
+    const known = await this.dbService.latestResult(record);
+    return !!known && !!record.transmission_id && known.latest[0].transmission_id === record.transmission_id
+      && !readNow.some(other => other && this.sameSampleAndTest(other, record)
+        && String(other.results ?? '') === String(known.storedLast.results ?? ''));
+  }
+
+  private sameSampleAndTest(one: any, other: any): boolean {
+    return one.order_id === other.order_id && (one.test_type ?? '') === (other.test_type ?? '');
+  }
+
+  /**
+   * Stores the latest result of the sample again if a result from another
+   * transmission with another value was stored after it. The LIS then gets the
+   * latest result last, also when only an older transmission is reprocessed.
+   */
+  private async keepLatestLast(record: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {
+    try {
+      const known = await this.dbService.latestResult(record);
+      if (!known || known.latest.some(row => row.id === known.storedLast.id
+        || (row.transmission_id && row.transmission_id === known.storedLast.transmission_id)
+        || String(row.results ?? '') === String(known.storedLast.results ?? ''))) {
+        return true;
+      }
+      let allSaved = true;
+      for (const copy of await this.dbService.copiesOf(known.latest)) {
+        allSaved = await this.recordResult(copy, copy, instrumentConnectionData, options) && allSaved;
+      }
+      return allSaved;
+    } catch (error) {
+      console.error('Could not check which result is the latest one:', error);
+      return false;
+    }
   }
 
   private recordResult(data: any, sampleResult: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {

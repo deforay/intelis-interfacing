@@ -217,7 +217,7 @@ export function createWireHarness(options: WireHarnessOptions): WireHarness {
     hasEarlierResult: vi.fn((record: any) => Promise.resolve(savedResults.some(saved =>
       saved.order_id === record.order_id && (saved.test_type ?? '') === (record.test_type ?? '')
     ))),
-    valueStoredOver: vi.fn(() => Promise.resolve(undefined))
+    latestResult: vi.fn(() => Promise.resolve(undefined))
   };
   const tcpService = {
     connectionStack: new Map<string, any>(),

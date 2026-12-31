@@ -1915,23 +1915,58 @@ export class DatabaseService {
   }
 
   /**
-   * The newest value of this sample and test, if reprocessing stored it and
-   * the transmission of `record` is the last one that arrived for them.
-   * Undefined in all other cases. Results of every instrument count, because
-   * the LIS sees one sample and one test. When it is not known when one of
-   * them arrived, as for some results from before 4.8.0, nothing is certain.
+   * The row of this sample and test that was stored last, and the rows of the
+   * latest result, one for each unit. The latest result has the newest test
+   * time. When two times are the same, or one is missing, the transmission
+   * that arrived later counts. Only the last reading of a transmission counts,
+   * because an older version can have read it in a wrong way. Results of every
+   * instrument count, because the LIS sees one sample and one test. Undefined
+   * when it is not certain which result is the latest one.
    */
-  public async valueStoredOver(record: any): Promise<string | null | undefined> {
+  public async latestResult(record: any): Promise<{ storedLast: any; latest: any[] } | undefined> {
     const rows = await this.execSqlite(
-      `SELECT orders.results, orders.repeated, orders.transmission_id, raw_data.id AS arrival
-       FROM orders LEFT JOIN raw_data ON raw_data.transmission_id = orders.transmission_id
-       WHERE orders.order_id = ? AND COALESCE(orders.test_type, '') = COALESCE(?, '')
-       ORDER BY orders.id`,
+      `SELECT id, results, test_unit, transmission_id, result_accepted_date_time AS tested,
+         (SELECT MIN(raw_data.id) FROM raw_data WHERE raw_data.transmission_id = orders.transmission_id) AS arrival
+       FROM orders WHERE order_id = ? AND COALESCE(test_type, '') = COALESCE(?, '')
+       ORDER BY arrival, id`,
       [record.order_id, record.test_type ?? null]);
-    const newest = rows.at(-1);
-    if (!newest?.repeated || rows.some((row: any) => row.arrival === null)) return undefined;
-    const last = rows.reduce((latest: any, row: any) => row.arrival > latest.arrival ? row : latest);
-    return last.transmission_id === record.transmission_id ? newest.results : undefined;
+    if (rows.length === 0) return undefined;
+
+    const readings = [...new Map<any, any>(rows.map((row: any) => [row.transmission_id ?? row.id, row])).values()];
+    let last = readings[0];
+    for (const reading of readings.slice(1)) {
+      const later = this.isLaterResult(reading, last);
+      if (later === undefined) return undefined;
+      if (later) last = reading;
+    }
+    const ofLast = rows.filter((row: any) => row.id === last.id
+      || (last.transmission_id && row.transmission_id === last.transmission_id && row.tested === last.tested));
+    return {
+      storedLast: rows.reduce((newest: any, row: any) => row.id > newest.id ? row : newest),
+      latest: [...new Map<any, any>(ofLast.map((row: any) => [row.test_unit, row])).values()]
+    };
+  }
+
+  private isLaterResult(one: any, other: any): boolean | undefined {
+    if (one.tested && other.tested && one.tested !== other.tested) return one.tested > other.tested;
+    if (one.arrival !== null && other.arrival !== null) return one.arrival > other.arrival;
+    // Results from before 4.8.0 can have no transmission
+    if (!one.transmission_id && !other.transmission_id) return one.id > other.id;
+    if (one.tested && other.tested && !(one.transmission_id && other.transmission_id)) return !!one.transmission_id;
+    return undefined;
+  }
+
+  /** Copies of these results, to store and send as new ones. */
+  public async copiesOf(results: any[]): Promise<any[]> {
+    const rows = await this.execSqlite(
+      'SELECT * FROM orders WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id', [JSON.stringify(results.map(row => row.id))]);
+    return rows.map(({ id, ingestion_id, added_on, lims_sync_status, lims_sync_date_time, mysql_inserted,
+      mysql_status_synced, result_webhook_status, is_printed, printed_at, ...result }: any) => ({
+      ...result,
+      // SQLite keeps the name 001 as the number 1 here, and as text in machine_used
+      instrument_id: result.machine_used ?? result.instrument_id,
+      repeated: 1
+    }));
   }
 
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {

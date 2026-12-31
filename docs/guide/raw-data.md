@@ -34,7 +34,9 @@ Reprocessing means that the tool reads saved raw data again.
       with the same sample ID.
     - If you reprocessed with a wrong result rule and then corrected the rule, reprocess
       again. The tool saves the correct result as a new result and sends it to the LIS.
-      If the instrument sent a newer result for the sample, the newer result stays.
+    - If a sample has results from several tests, the LIS gets the latest result last. The
+      latest result is the one with the newest test time. If necessary, the tool sends the
+      latest result again.
 
     The LIS can already have the old result. Before you reprocess, agree with your
     LIS administrator what to do with the new results.

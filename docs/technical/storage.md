@@ -65,11 +65,22 @@ an identical one. `DatabaseService.findIdenticalResult` compares the sample,
 instrument, test, value, value as sent, unit, notes, operator, times,
 status and status letter as sent. The sample ID must match exactly, case included.
 The instrument is compared by its name in Settings and by the name in `raw_data`.
-An identical result is stored again in one case: its transmission is the last one
-that arrived for the sample and test, and the newest row is a reprocessed one
-(`repeated = 1`) with a value that the transmission does not give now. The newest
-value in the LIS then comes from the last transmission. If a row of the sample and
-test has no stored transmission, nothing is stored again. Reprocessing checks every result of a
+
+The LIS must get the latest result of a sample and test last.
+`DatabaseService.latestResult` finds it. The latest result has the newest test time
+(`result_accepted_date_time`). When two times are the same, or one is missing, the
+transmission that arrived later counts. Reprocessing stores a result again in two
+cases:
+
+- The result is identical and the latest one, but the row stored last has a value that
+  the transmission does not give now.
+- The row stored last comes from another transmission and has another value. The latest
+  result is then copied to a new row with `repeated = 1`.
+
+If it is not certain which result is the latest one, nothing is stored again. Results
+received live are stored and sent in the order in which they arrive.
+
+Reprocessing checks every result of a
 transmission before it stores any of them, then stores them one at a time. A
 stored result links to its transmission. Bulk runs walk `raw_data` by id in
 batches, up to the newest matching id when the run starts.
