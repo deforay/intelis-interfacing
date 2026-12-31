@@ -65,7 +65,7 @@ describe('HL7 over the wire', () => {
     // Only results are answered with their own event: the queries of the cobas
     // analyzers have always been answered with R22.
     for (const [type, answer] of [
-      ['ORU^R01', 'ACK^R01^ACK'], ['ORU^R32^ORU_R30', 'ACK^R32^ACK'], ['OUL^R22^OUL_R22', 'ACK^R22^ACK'],
+      ['ORU^R01', 'ACK^R01^ACK'], ['ORU^R32^ORU_R30', 'ACK^R32^ACK'], ['OUL^R22^OUL_R22', 'ACK^R22^ACK'], ['OUL^R21', 'ACK^R21^ACK'],
       ['QBP^Q11^QBP_Q11', 'ACK^R22^ACK'], ['QRY^R02', 'ACK^R22^ACK'], ['ORU', 'ACK^R22^ACK'], ['', 'ACK^R22^ACK']
     ]) {
       it(`answers a message of type "${type}" with ${answer}`, async () => {
