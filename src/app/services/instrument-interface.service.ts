@@ -1133,8 +1133,8 @@ export class InstrumentInterfaceService {
   }
 
   /**
-   * Whether reprocessing stored another value after this result, which is the
-   * last one that the instrument sent. WHY: after a wrong result rule and its
+   * Whether reprocessing stored another value after this result, which is from
+   * the last transmission of the sample. WHY: after a wrong result rule and its
    * correction, the LIS has the wrong value as the newest one.
    */
   private async isReplaced(record: any, readNow: any[]): Promise<boolean> {

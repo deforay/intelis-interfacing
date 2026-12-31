@@ -378,6 +378,21 @@ describe('reprocessing', () => {
       expect(newest(s)).toBe('Target Not Detected');
     });
 
+    it('does not send the older result after a newer one that reprocessing recovered', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      const last = s.rows('SELECT MAX(id) AS id FROM orders')[0].id;
+      await s.receive(mllp(LATER));
+      // As when the version of that day could not read it
+      s.database.exec(`DELETE FROM orders WHERE id > ${last}`);
+
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(newest(s)).toBe('Target Not Detected');
+
+      expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0 });
+      expect(newest(s)).toBe('Target Not Detected');
+    });
+
     // The letter i is in the older value only, the letter d is in both
     for (const [changed, letter] of [['only the older one', 'i'], ['both', 'd']]) {
       it(`sends only the newer result again when ${changed} had the wrong value`, async () => {

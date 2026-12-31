@@ -66,9 +66,10 @@ instrument, test, value, value as sent, unit, notes, operator, times,
 status and status letter as sent. The sample ID must match exactly, case included.
 The instrument is compared by its name in Settings and by the name in `raw_data`.
 An identical result is stored again in one case: its transmission is the last one
-that brought the sample and test, and the newest row is a reprocessed one
+that arrived for the sample and test, and the newest row is a reprocessed one
 (`repeated = 1`) with a value that the transmission does not give now. The newest
-value in the LIS then comes from the last transmission. Reprocessing checks every result of a
+value in the LIS then comes from the last transmission. If a row of the sample and
+test has no stored transmission, nothing is stored again. Reprocessing checks every result of a
 transmission before it stores any of them, then stores them one at a time. A
 stored result links to its transmission. Bulk runs walk `raw_data` by id in
 batches, up to the newest matching id when the run starts.

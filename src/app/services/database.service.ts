@@ -1915,23 +1915,23 @@ export class DatabaseService {
   }
 
   /**
-   * The newest value of this sample and test, if reprocessing stored it after
-   * a result that the instrument sent last in this transmission. Undefined in
-   * all other cases: the newest value came from the instrument, or a later
-   * transmission has the result that counts. Results of other instruments
-   * count too, because the LIS sees one sample and one test. This installation
-   * stored the rows, so they are in SQLite.
+   * The newest value of this sample and test, if reprocessing stored it and
+   * the transmission of `record` is the last one that arrived for them.
+   * Undefined in all other cases. Results of every instrument count, because
+   * the LIS sees one sample and one test. When it is not known when one of
+   * them arrived, as for some results from before 4.8.0, nothing is certain.
    */
   public async valueStoredOver(record: any): Promise<string | null | undefined> {
-    const newest = async (condition: string) => (await this.execSqlite(
-      `SELECT results, transmission_id, repeated FROM orders
-       WHERE order_id = ? AND COALESCE(test_type, '') = COALESCE(?, '')${condition}
-       ORDER BY id DESC LIMIT 1`,
-      [record.order_id, record.test_type ?? null]))[0];
-    const last = await newest('');
-    if (!last?.repeated || !record.transmission_id) return undefined;
-    const received = await newest(' AND COALESCE(repeated, 0) = 0');
-    return received?.transmission_id === record.transmission_id ? last.results : undefined;
+    const rows = await this.execSqlite(
+      `SELECT orders.results, orders.repeated, orders.transmission_id, raw_data.id AS arrival
+       FROM orders LEFT JOIN raw_data ON raw_data.transmission_id = orders.transmission_id
+       WHERE orders.order_id = ? AND COALESCE(orders.test_type, '') = COALESCE(?, '')
+       ORDER BY orders.id`,
+      [record.order_id, record.test_type ?? null]);
+    const newest = rows.at(-1);
+    if (!newest?.repeated || rows.some((row: any) => row.arrival === null)) return undefined;
+    const last = rows.reduce((latest: any, row: any) => row.arrival > latest.arrival ? row : latest);
+    return last.transmission_id === record.transmission_id ? newest.results : undefined;
   }
 
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {
