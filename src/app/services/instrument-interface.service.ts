@@ -1147,9 +1147,13 @@ export class InstrumentInterfaceService {
    */
   private async isReplaced(record: any, readNow: any[]): Promise<boolean> {
     const known = await this.dbService.latestResult(record);
-    return !!known && !!record.transmission_id && known.latest[0].transmission_id === record.transmission_id
-      && !readNow.some(other => other && this.sameSampleAndTest(other, record)
-        && String(other.results ?? '') === String(known.storedLast.results ?? ''));
+    if (!known || !record.transmission_id || known.latest[0].transmission_id !== record.transmission_id) return false;
+    // Correct a changed interpretation here. If another transmission was
+    // stored later, keepLatestLast restores all unchanged units atomically.
+    const unit = record.test_unit ?? '';
+    const previous = known.latest.find(row => (row.test_unit ?? '') === unit);
+    return !!previous && !readNow.some(other => other && this.sameSampleAndTest(other, record)
+      && (other.test_unit ?? '') === unit && String(other.results ?? '') === String(previous.results ?? ''));
   }
 
   private sameSampleAndTest(one: any, other: any): boolean {
@@ -1164,11 +1168,10 @@ export class InstrumentInterfaceService {
   private async keepLatestLast(record: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {
     try {
       const known = await this.dbService.latestResult(record);
-      if (!known || known.latest.some(row => row.id === known.storedLast.id
-        || (row.transmission_id && row.transmission_id === known.storedLast.transmission_id)
-        || String(row.results ?? '') === String(known.storedLast.results ?? ''))) {
-        return true;
-      }
+      if (!known || known.latest.every(row => {
+        const last = known.storedLast.get(row.test_unit ?? '');
+        return String(row.results ?? '') === String(last.results ?? '');
+      })) return true;
       const copies = await this.dbService.copiesOf(known.latest);
       await new Promise((resolve, reject) => this.dbService.recordTestResultsTogether(copies, resolve, reject));
       if (options.stats) {

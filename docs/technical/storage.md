@@ -69,13 +69,14 @@ The instrument is compared by its name in Settings and by the name in `raw_data`
 The LIS must get the latest result of a sample and test last.
 `DatabaseService.latestResult` finds it. The latest result has the newest test time
 (`result_accepted_date_time`). When two times are the same, or one is missing, the
-transmission that arrived later counts. Reprocessing stores a result again in two
-cases:
+transmission that arrived later counts. Each unit is compared separately.
 
-- The result is identical and the latest one, but the row stored last has a value that
-  the transmission does not give now.
-- The row stored last comes from another transmission and has another value. The latest
-  result is then copied to a new row with `repeated = 1`.
+- If a corrected rule restores a previous value for a unit, reprocessing stores
+  that value again when it differs from the latest transmission's last reading
+  for that unit.
+- If an older transmission has left a different value last for any unit, the
+  tool copies all units of the latest result together in one SQLite statement
+  with `repeated = 1`. A matching log value cannot hide a change in copies/mL.
 
 If it is not certain which result is the latest one, nothing is stored again. Results
 that only MySQL has are not compared. Results
@@ -200,3 +201,12 @@ make a failed run read as a result.
 can be re-sent from the Results page. Nothing marks a result synced that was not
 accepted: a result that has not reached the LIS has to stay visibly unsent,
 because the alternative is a result nobody knows is missing.
+
+InteLIS compares pending rows with the same `order_id` and `test_id` together.
+If the group exceeds the server's item limit, every row in it stays pending
+and the tool logs a warning. Other groups can still be delivered. A control
+whose ID is reused across runs can exceed this limit.
+
+New results can bring an idle delivery forward. They cannot postpone a
+scheduled delivery or shorten the retry delay after a failure. Saving the
+webhook settings wakes that sender even during a retry delay.

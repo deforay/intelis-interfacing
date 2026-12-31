@@ -1464,20 +1464,34 @@ export class DatabaseService {
     hasMore: boolean;
     oversizedResultCount: number;
   }> {
-    const records = await this.execSqlite(
-      `SELECT id, order_id, test_id, results, test_unit, machine_used,
-              instrument_id, tested_by, authorised_date_time,
-              result_accepted_date_time, raw_text
-       FROM orders
-       WHERE lims_sync_status = 0 AND id NOT IN (SELECT value FROM json_each(?))
-       ORDER BY id
-       LIMIT ?`,
-      [JSON.stringify(skip), maxItems + 1]
+    // Count the whole comparison group before paging. Controls can reuse
+    // their ID across many runs, with unrelated samples in between. Keep
+    // large raw messages out of the sort and read them only for this page.
+    const page = await this.execSqlite(
+      `WITH pending AS (
+         SELECT id, MIN(id) OVER sample AS first_id, COUNT(*) OVER sample AS group_size
+         FROM orders
+         WHERE lims_sync_status = 0
+         WINDOW sample AS (PARTITION BY order_id, COALESCE(test_id, ''))
+       ), eligible AS (
+         SELECT id, first_id FROM pending
+         WHERE id NOT IN (SELECT value FROM json_each(?)) AND group_size <= ?
+         ORDER BY first_id, id LIMIT ?
+       ), oversized AS (
+         SELECT COUNT(*) AS oversized_count FROM pending WHERE group_size > ?
+       )
+       SELECT oversized_count, orders.id, order_id, test_id, results, test_unit, machine_used,
+              instrument_id, tested_by, authorised_date_time, result_accepted_date_time, raw_text
+       FROM oversized LEFT JOIN eligible ON true LEFT JOIN orders ON orders.id = eligible.id
+       ORDER BY eligible.first_id, eligible.id`,
+      [JSON.stringify(skip), maxItems, maxItems + 1, maxItems]
     );
 
+    // The count is returned even when no group fits.
+    const oversizedResultCount = page[0]?.oversized_count ?? 0;
+    const records = page.filter(row => row.id != null);
     const hasMore = records.length > maxItems;
     let selectedRecords = records;
-    let oversizedResultCount = 0;
     if (hasMore) {
       const boundary = records[maxItems];
       const boundaryKey = JSON.stringify([boundary.order_id ?? '', boundary.test_id ?? '']);
@@ -1489,11 +1503,6 @@ export class DatabaseService {
       selectedRecords = firstPage.filter(record =>
         JSON.stringify([record.order_id ?? '', record.test_id ?? '']) !== boundaryKey
       );
-      if (selectedRecords.length === 0) {
-        oversizedResultCount = records.filter(record =>
-          JSON.stringify([record.order_id ?? '', record.test_id ?? '']) === boundaryKey
-        ).length;
-      }
     }
 
     const rows = selectedRecords.map((record: any) => ({
@@ -1916,7 +1925,7 @@ export class DatabaseService {
   }
 
   /**
-   * The row of this sample and test that was stored last, and the rows of the
+   * The last stored row per unit of this sample and test, and the rows of the
    * latest result, one for each unit. The latest result has the newest test
    * time. When two times are the same, or one is missing, the transmission
    * that arrived later counts. Only the last reading of a transmission counts,
@@ -1924,7 +1933,7 @@ export class DatabaseService {
    * instrument count, because the LIS sees one sample and one test. Undefined
    * when it is not certain which result is the latest one.
    */
-  public async latestResult(record: any): Promise<{ storedLast: any; latest: any[] } | undefined> {
+  public async latestResult(record: any): Promise<{ storedLast: Map<string, any>; latest: any[] } | undefined> {
     const rows = await this.execSqlite(
       `SELECT id, results, test_unit, transmission_id, result_accepted_date_time AS tested,
          (SELECT MIN(raw_data.id) FROM raw_data WHERE raw_data.transmission_id = orders.transmission_id) AS arrival
@@ -1939,9 +1948,16 @@ export class DatabaseService {
     if (!readings.every(reading => reading === last || this.isLaterResult(last, reading))) return undefined;
     const ofLast = rows.filter((row: any) => row.id === last.id
       || (last.transmission_id && row.transmission_id === last.transmission_id && row.tested === last.tested));
+    // Arrival order decides the latest reading, but insertion order decides
+    // what the LIS saw last for each unit after reprocessing.
+    const storedLast = new Map<string, any>();
+    for (const row of rows) {
+      const unit = row.test_unit ?? '';
+      if (!storedLast.has(unit) || storedLast.get(unit).id < row.id) storedLast.set(unit, row);
+    }
     return {
-      storedLast: rows.reduce((newest: any, row: any) => row.id > newest.id ? row : newest, rows[0]),
-      latest: [...new Map<any, any>(ofLast.map((row: any) => [row.test_unit, row])).values()]
+      storedLast,
+      latest: [...new Map<any, any>(ofLast.map((row: any) => [row.test_unit ?? '', row])).values()]
     };
   }
 

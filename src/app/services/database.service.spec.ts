@@ -495,7 +495,7 @@ describe('DatabaseService result durability', () => {
     const rows = page.rows;
 
     expect(service.execSqlite.mock.calls[0][0]).toContain('WHERE lims_sync_status = 0');
-    expect(service.execSqlite.mock.calls[0][1]).toEqual(['[]', 501]);
+    expect(service.execSqlite.mock.calls[0][1]).toEqual(['[]', 500, 501, 500]);
     expect(page.hasMore).toBe(false);
     expect(rows).toEqual([{
       id: 19,

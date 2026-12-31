@@ -1,12 +1,11 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { Subscription } from 'rxjs';
 import {
   planResultWebhookBatches,
   RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES,
   RESULT_WEBHOOK_MAX_ITEMS,
   ResultWebhookResult
 } from '../../../shared/result-webhook';
-import { BACKGROUND_INTERVAL_MS } from '../constants/domain.constants';
+import { DeliveryStep, ResultDeliveryTimer } from './result-delivery-timer';
 import { DatabaseService } from './database.service';
 import { LoggingService } from './logging.service';
 import { ResultWebhookService } from './result-webhook.service';
@@ -19,14 +18,10 @@ import { ResultWebhookService } from './result-webhook.service';
 @Injectable({ providedIn: 'root' })
 export class ResultWebhookSyncService implements OnDestroy {
   private static readonly MAX_REFUSALS_BEFORE_ANY_DELIVERY = 3;
-  private started = false;
   /** Results that the receiver refused. The next retry starts after them, so they do not block later ones. */
   private readonly refused = new Set<number>();
-  private inFlight = false;
+  private readonly timer = new ResultDeliveryTimer(() => this.deliver());
   private rerunRequested = false;
-  private retryDelayMs: number = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
-  private timer: ReturnType<typeof setTimeout> | null = null;
-  private resultRecordedSubscription: Subscription | null = null;
   private lastFailureCode: string | null = null;
 
   constructor(
@@ -36,70 +31,29 @@ export class ResultWebhookSyncService implements OnDestroy {
   ) {}
 
   start(): void {
-    if (this.started) return;
-    this.started = true;
-    this.resultRecordedSubscription = this.database.resultRecorded$.subscribe(() => this.schedule(1_000));
-    this.schedule(1_000);
+    this.timer.start(this.database.resultRecorded$);
   }
 
-  /** Called after Settings saves, so a change takes effect without waiting for the idle interval. */
   wake(): void {
-    this.retryDelayMs = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
-    this.schedule(1_000);
+    this.timer.wake();
   }
 
   ngOnDestroy(): void {
-    if (this.timer) clearTimeout(this.timer);
-    this.resultRecordedSubscription?.unsubscribe();
+    this.timer.stop();
   }
 
-  private schedule(delayMs: number): void {
-    if (!this.started) return;
-    if (this.inFlight) {
-      this.rerunRequested = true;
-      return;
-    }
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.run(), delayMs);
-  }
-
-  private async run(): Promise<void> {
-    if (this.inFlight) {
-      this.rerunRequested = true;
-      return;
-    }
-
-    this.timer = null;
-    this.inFlight = true;
-    let retryRequired = false;
-
+  private async deliver(): Promise<DeliveryStep> {
+    this.rerunRequested = false;
     try {
-      retryRequired = !(await this.synchronize());
+      const complete = await this.synchronize();
+      if (this.rerunRequested) return 'next';
+      return complete ? 'idle' : 'retry';
     } catch (error) {
-      retryRequired = true;
       this.logFailure('local_sync_error', `Result forwarding could not read or update its local queue: ${error?.message ?? error}`);
-    } finally {
-      this.inFlight = false;
+      return 'retry';
     }
-
-    if (this.rerunRequested) {
-      this.rerunRequested = false;
-      this.schedule(1_000);
-      return;
-    }
-
-    if (retryRequired) {
-      const delay = this.retryDelayMs;
-      this.retryDelayMs = Math.min(this.retryDelayMs * 2, BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_MAX);
-      this.schedule(delay);
-      return;
-    }
-
-    this.retryDelayMs = BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_INITIAL;
-    this.schedule(BACKGROUND_INTERVAL_MS.RESULT_API_IDLE);
   }
 
-  /** Resolves false when anything is left for a retry. */
   private async synchronize(): Promise<boolean> {
     const state = await this.webhook.load();
     if (!state.ok || !state.data?.enabled) return true;

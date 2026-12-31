@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { BehaviorSubject } from 'rxjs';
+import { IntelisResultSyncService } from './intelis-result-sync.service';
 import { DatabaseService } from './database.service';
 import { InstrumentInterfaceService } from './instrument-interface.service';
 import { RawDataProcessorService } from './raw-data-processor.service';
@@ -461,6 +462,35 @@ describe('reprocessing', () => {
       await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
 
       expect(newest(s)).toBe('Target Not Detected');
+    });
+
+    it.each([
+      ['3.0', false],
+      ['1004', true]
+    ] as const)('restores both units after an older %s cp/mL is stored', async (older, includeLog) => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      const sample = { order_id: 'S1', test_type: 'VL' };
+      const latest = [
+        { ...sample, transmission_id: 'new', test_unit: 'cp/mL', results: '1000' },
+        { ...sample, transmission_id: 'new', test_unit: 'log', results: '3.0' }
+      ];
+      const add = s.database.prepare(
+        "INSERT INTO orders (order_id, test_type, results, test_unit, transmission_id, result_accepted_date_time) VALUES ('S1', 'VL', ?, ?, ?, ?)"
+      );
+      for (const row of latest) add.run(row.results, row.test_unit, 'new', '2026-01-02 10:00:00');
+      add.run(older, 'cp/mL', 'old', '2026-01-01 10:00:00');
+      if (includeLog) add.run('3.0', 'log', 'old', '2026-01-01 10:00:00');
+
+      const service = s.service as any;
+      // A corrected rule must restore the affected unit even when the log value matches.
+      const corrected = [{ ...latest[0], results: '999' }, latest[1]];
+      expect.soft(await service.isReplaced(corrected[0], corrected)).toBe(true);
+      const restore = () => service.keepLatestLast(sample, s.connection, {});
+      expect(await restore()).toBe(true);
+      expect(await service.isReplaced(latest[0], latest)).toBe(false);
+      expect(await restore()).toBe(true);
+      expect(s.rows("SELECT results FROM orders WHERE transmission_id = 'new' ORDER BY id").map(row => row.results))
+        .toEqual(['1000', '3.0', '1000', '3.0']);
     });
 
     it('stores the copies of a result with two units together or not at all', async () => {
@@ -979,5 +1009,34 @@ describe('listing raw data', () => {
     await s.receive(mllp(cobas4800Run('MSG-4800!RUN', COBAS_4800_RUN)));
 
     expect((await s.dbService.listRawData({ search: 'MSG-4800!RUN' }, 50, 0)).total).toBe(1);
+  });
+});
+
+describe('InteLIS delivery of controls', () => {
+  it('leaves the entire oversized control pending and delivers other groups without repeated warnings', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    const insert = s.database.prepare(
+      "INSERT INTO orders (order_id, test_id, test_type, results, lims_sync_status) VALUES (?, ?, 'VL', '100', 0)"
+    );
+    for (const id of ['QC', 'QC', 'QC', 'A', 'QC', 'QC', 'B']) insert.run(id, 'VL');
+    insert.run('QC', 'other');
+    const load = async () => ({ ok: true, data: { configured: true, connection: {
+      capabilities: { operations: { resultsWrite: true } },
+      limits: { results: { maxItems: 2, maxBodyBytes: 100000 } }
+    } } });
+    const submitted: number[] = [];
+    const submitResults = async (rows: { id: number }[]) => {
+      submitted.push(...rows.map(row => row.id));
+      return { ok: true, data: { results: rows.map(row => ({ id: row.id, limsSyncStatus: 1 })) } };
+    };
+    const logSystemError = vi.fn();
+    s.dbService.resyncTestResultsToMySQL = vi.fn();
+    s.dbService.resyncIntelisStatusesToMySQL = vi.fn();
+    const service = new IntelisResultSyncService(s.dbService, { load, refresh: load, submitResults } as any, { logSystemError } as any);
+    for (let pass = 0; pass < 4; pass++) await (service as any).synchronize();
+    expect(submitted).toEqual([4, 7, 8]);
+    expect(logSystemError).toHaveBeenCalledOnce();
+    expect(await (service as any).synchronize()).toBe(false);
+    expect(s.rows('SELECT id FROM orders WHERE lims_sync_status = 0 ORDER BY id').map(row => row.id)).toEqual([1, 2, 3, 5, 6]);
   });
 });
