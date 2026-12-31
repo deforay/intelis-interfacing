@@ -138,9 +138,10 @@ export class ResultWebhookSyncService implements OnDestroy {
       if (RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
         this.refused.add(result.id);
       } else {
-        // A server error can be specific to this row. Try its neighbours
-        // before deciding that the receiver is down.
         this.continuation = 'retry';
+        // A 500 can be specific to this row. On a lost connection or an
+        // unavailable receiver, stop here even if earlier rows went through.
+        if (response.error?.httpStatus !== 500) return false;
       }
       consecutiveRefusals++;
       if (delivered === 0 && consecutiveRefusals >= ResultWebhookSyncService.MAX_REFUSALS_BEFORE_ANY_DELIVERY) {

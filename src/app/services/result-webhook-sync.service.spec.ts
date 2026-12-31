@@ -50,7 +50,36 @@ describe('ResultWebhookSyncService', () => {
       await vi.advanceTimersByTimeAsync(500);
       arrivals.next();
       await vi.advanceTimersByTimeAsync(500);
-      expect(database.markResultWebhookDelivered).toHaveBeenCalledWith([8]);
+      expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[8]]]);
+      waiting.pop();
+      webhook.submit.mockResolvedValue({ ok: true });
+      await vi.advanceTimersByTimeAsync(30000);
+      expect(webhook.submit).toHaveBeenLastCalledWith([pending[0]]);
+      expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[8]], [[7]]]);
+    } finally {
+      service.ngOnDestroy();
+      vi.useRealTimers();
+    }
+  });
+
+  it('backs off on a lost connection even after one split result was accepted', async () => {
+    const { service, database, webhook } = createService();
+    const arrivals = new Subject<void>();
+    Object.assign(database, { resultRecorded$: arrivals });
+    database.fetchPendingResultWebhookResults.mockResolvedValue({
+      results: [...pending, { ...pending[1], id: 9 }], hasMore: false
+    });
+    webhook.submit.mockResolvedValueOnce({ ok: false, error: { code: 'http_413', httpStatus: 413 } })
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValue({ ok: false, error: { code: 'connection_failed' } });
+    vi.useFakeTimers();
+    try {
+      service.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(29999);
+      expect(webhook.submit).toHaveBeenCalledTimes(3);
+      expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[7]]]);
     } finally {
       service.ngOnDestroy();
       vi.useRealTimers();
