@@ -1,3 +1,33 @@
+## <small>5.0.5 (2026-12-31)</small>
+
+* Answer only ORU and OUL messages with their own event ([3b0de8f](https://github.com/deforay/intelis-interfacing/commit/3b0de8f))
+* Report HL7 results without a sample ID and answer with their own event ([97dc4a3](https://github.com/deforay/intelis-interfacing/commit/97dc4a3))
+* Test that an OUL message is answered with its own event ([6390f5d](https://github.com/deforay/intelis-interfacing/commit/6390f5d))
+
+## <small>5.0.4 (2026-12-31)</small>
+
+* Back off when the receiver disconnects during split delivery and verify recovery ([8370d49](https://github.com/deforay/intelis-interfacing/commit/8370d49))
+* Continue past individual HTTP refusals and verify delivery after reconnection ([d13f821](https://github.com/deforay/intelis-interfacing/commit/d13f821))
+* Count buffered ASTM records before restarting and defer individually refused webhook rows ([d583430](https://github.com/deforay/intelis-interfacing/commit/d583430))
+* Discard unfinished HL7 blocks and checksum frames when the instrument socket closes ([230c60d](https://github.com/deforay/intelis-interfacing/commit/230c60d))
+* Give a failed later request a turn before retrying refused results ([86a9b12](https://github.com/deforay/intelis-interfacing/commit/86a9b12))
+* Keep refused rows from delaying new arrivals and omit superseded units on rereading ([d95a588](https://github.com/deforay/intelis-interfacing/commit/d95a588))
+* Keep the webhook retry position across rate limits ([753d1f9](https://github.com/deforay/intelis-interfacing/commit/753d1f9))
+* Restore results across unit changes and distinguish pending work from failed delivery ([bcf8152](https://github.com/deforay/intelis-interfacing/commit/bcf8152))
+* Restore the latest result per unit and keep delivery moving during continuous intake ([a86eb71](https://github.com/deforay/intelis-interfacing/commit/a86eb71))
+* Resume an interrupted split without spending the next request on a rejected batch ([694a739](https://github.com/deforay/intelis-interfacing/commit/694a739))
+* Retry earlier deferred results after a separate HTTP refusal ([a6ddae6](https://github.com/deforay/intelis-interfacing/commit/a6ddae6))
+* Test that a persistent individual 503 gives later rows a turn ([ee3168a](https://github.com/deforay/intelis-interfacing/commit/ee3168a))
+* Try the next webhook row after an individual error and test deferred arrivals and restored copies ([37f2830](https://github.com/deforay/intelis-interfacing/commit/37f2830))
+
+## <small>5.0.3 (2026-12-31)</small>
+
+* Always give the LIS the latest result of a sample last, and release 5.0.3 (#124) ([acd7510](https://github.com/deforay/intelis-interfacing/commit/acd7510)), closes [#124](https://github.com/deforay/intelis-interfacing/issues/124)
+* Answer instruments during reprocessing, and show Raw Data and sign-in in the new design (#123) ([a05d6b9](https://github.com/deforay/intelis-interfacing/commit/a05d6b9)), closes [#123](https://github.com/deforay/intelis-interfacing/issues/123)
+* Do not ask to enter 127.0.0.1 on an instrument (#122) ([51d233b](https://github.com/deforay/intelis-interfacing/commit/51d233b)), closes [#122](https://github.com/deforay/intelis-interfacing/issues/122)
+* Do not guess which result is the latest one, and store its copies together (#125) ([92623af](https://github.com/deforay/intelis-interfacing/commit/92623af)), closes [#125](https://github.com/deforay/intelis-interfacing/issues/125)
+* Record three guide videos again with the new Settings pages (#121) ([901c1da](https://github.com/deforay/intelis-interfacing/commit/901c1da)), closes [#121](https://github.com/deforay/intelis-interfacing/issues/121)
+
 ## <small>5.0.2 (2026-12-30)</small>
 
 * Restart an instrument once after its settings change ([cd6302d](https://github.com/deforay/intelis-interfacing/commit/cd6302d))
