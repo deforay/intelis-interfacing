@@ -448,6 +448,7 @@ describe('reprocessing', () => {
 
       expect(s.rows("SELECT results FROM orders WHERE order_id = 'VL260004' ORDER BY id").map(row => row.results))
         .toEqual(['Invalid', 'Target Not Detected', 'Wrong']);
+      expect(await s.dbService.latestResult(s.rows("SELECT * FROM orders WHERE order_id = 'VL260004' LIMIT 1")[0])).toBeUndefined();
     });
 
     it('does not take an older test as the latest one because a test time between them is missing', async () => {
