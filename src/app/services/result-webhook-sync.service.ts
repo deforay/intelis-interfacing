@@ -85,10 +85,10 @@ export class ResultWebhookSyncService implements OnDestroy {
       // Nothing in a refused batch is marked: every row stays pending.
       this.logFailure(response.error?.code || 'result_forwarding_failed', response.error?.message);
       if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
-        // A separately submitted row can be refused just like one from
-        // a split batch. A wider outage ends the pass for the whole queue.
-        if (batch.length === 1 && response.error?.httpStatus) this.refused.add(batch[0].id);
-        else this.refused.clear();
+        // Back off without losing our place. A rate limit applies to the
+        // receiver, so retry the same request before revisiting refused rows.
+        const status = response.error?.httpStatus;
+        if (batch.length === 1 && status && status !== 429) this.refused.add(batch[0].id);
         this.continuation = 'retry';
         return false;
       }
@@ -141,7 +141,7 @@ export class ResultWebhookSyncService implements OnDestroy {
       const status = response.error?.httpStatus;
       if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(status)) {
         this.continuation = 'retry';
-        if (!status) return false;
+        if (!status || status === 429) return false;
       }
       // After splitting, any individual HTTP refusal can be row-specific.
       // Give the rest a turn even when the first three rows all fail.

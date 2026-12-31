@@ -172,6 +172,33 @@ describe('ResultWebhookSyncService', () => {
     expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
   });
 
+  it('keeps a refused row deferred through a rate limit and waits before retrying the other rows', async () => {
+    const { service, database, webhook } = createService();
+    const arrivals = new Subject<void>();
+    Object.assign(database, { resultRecorded$: arrivals });
+    const rows = [{ id: 1, raw_text: 'x'.repeat(1024 * 1024) }, { id: 2 }, { id: 3 }];
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
+      ({ results: rows.filter(row => !skip.includes(row.id)), hasMore: false }));
+    webhook.submit.mockResolvedValueOnce({ ok: false, error: { httpStatus: 422 } })
+      .mockResolvedValueOnce({ ok: false, error: { httpStatus: 429 } })
+      .mockResolvedValue({ ok: true });
+    vi.useFakeTimers();
+    try {
+      service.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(29999);
+      expect(webhook.submit).toHaveBeenCalledTimes(2);
+      expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(webhook.submit.mock.calls[2][0].map((row: any) => row.id)).toEqual([2, 3]);
+      expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[2, 3]]]);
+    } finally {
+      service.ngOnDestroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('returns to deferred results when the last row is refused on its own', async () => {
     const { service, database, webhook } = createService();
     let waiting = [1, 2, 3, 4].map(id => ({ id }));
