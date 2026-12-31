@@ -359,13 +359,45 @@ describe('reprocessing', () => {
     expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0, unchanged: COBAS_4800_RUN.length });
   });
 
-  it('does not store a result again because another transmission has a newer one for the sample', async () => {
-    const s = setup('hl7', 'roche-cobas-4800');
-    await s.receive(mllp(COBAS_4800_MESSAGE));
-    await s.receive(mllp(COBAS_4800_MESSAGE.replace('MSG-4800-RUN', 'MSG-4800-LATER').replaceAll('Invalid', 'Target Not Detected')));
-    s.database.exec("UPDATE orders SET repeated = 1 WHERE id > (SELECT MAX(id) / 2 FROM orders)");
+  describe('when the sample was tested again', () => {
+    const LATER = COBAS_4800_MESSAGE.replace('MSG-4800-RUN', 'MSG-4800-LATER').replaceAll('Invalid', 'Target Not Detected');
+    const wrongRule = (value: string) => ({ resultRules: [{ match: 'contains', value, replaceWith: 'Wrong' }] });
+    const newest = (s: Setup) => s.rows("SELECT results FROM orders WHERE order_id = 'VL260004' ORDER BY id DESC LIMIT 1")[0].results;
 
-    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ failed: 0, saved: 0 });
+    it('does not send the older result after the newer one', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      s.setInstrument(wrongRule('d'));
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(newest(s)).toBe('Wrong');
+      s.setInstrument({ resultRules: [] });
+      await s.receive(mllp(LATER));
+
+      await s.processor.reprocessMatching('sqlite', {});
+
+      expect(newest(s)).toBe('Target Not Detected');
+    });
+
+    // The letter i is in the older value only, the letter d is in both
+    for (const [changed, letter] of [['only the older one', 'i'], ['both', 'd']]) {
+      it(`sends only the newer result again when ${changed} had the wrong value`, async () => {
+        const s = setup('hl7', 'roche-cobas-4800');
+        await s.receive(mllp(COBAS_4800_MESSAGE));
+        await s.receive(mllp(LATER));
+        s.setInstrument(wrongRule(letter));
+        await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, letter === 'i' ? 1 : 2));
+        const count = () => s.rows("SELECT id FROM orders WHERE order_id = 'VL260004'").length;
+        const before = count();
+        expect(newest(s)).toBe('Wrong');
+        s.setInstrument({ resultRules: [] });
+
+        await s.processor.reprocessMatching('sqlite', {});
+
+        expect(newest(s)).toBe('Target Not Detected');
+        expect(count()).toBe(before + 1);
+        expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0 });
+      });
+    }
   });
 
   it('counts an analyzer\'s order query as holding no results, not as a failure', async () => {

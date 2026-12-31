@@ -1915,18 +1915,23 @@ export class DatabaseService {
   }
 
   /**
-   * The value that reprocessing stored last for this sample and test, from the
-   * same transmission, or undefined. This installation stored it, so it is in
-   * SQLite.
+   * The newest value of this sample and test, if reprocessing stored it after
+   * a result that the instrument sent last in this transmission. Undefined in
+   * all other cases: the newest value came from the instrument, or a later
+   * transmission has the result that counts. Results of other instruments
+   * count too, because the LIS sees one sample and one test. This installation
+   * stored the rows, so they are in SQLite.
    */
-  public async newestReprocessedValue(record: any): Promise<string | null | undefined> {
-    if (!record.transmission_id) return undefined;
-    const [newest] = await this.execSqlite(
-      `SELECT results FROM orders
-       WHERE transmission_id = ? AND order_id = ? AND repeated = 1 AND COALESCE(test_type, '') = COALESCE(?, '')
+  public async valueStoredOver(record: any): Promise<string | null | undefined> {
+    const newest = async (condition: string) => (await this.execSqlite(
+      `SELECT results, transmission_id, repeated FROM orders
+       WHERE order_id = ? AND COALESCE(test_type, '') = COALESCE(?, '')${condition}
        ORDER BY id DESC LIMIT 1`,
-      [record.transmission_id, record.order_id, record.test_type ?? null]);
-    return newest?.results;
+      [record.order_id, record.test_type ?? null]))[0];
+    const last = await newest('');
+    if (!last?.repeated || !record.transmission_id) return undefined;
+    const received = await newest(' AND COALESCE(repeated, 0) = 0');
+    return received?.transmission_id === record.transmission_id ? last.results : undefined;
   }
 
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {

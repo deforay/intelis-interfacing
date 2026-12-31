@@ -1133,12 +1133,12 @@ export class InstrumentInterfaceService {
   }
 
   /**
-   * Whether an earlier run stored another value over this one, which the
-   * transmission does not give any more. WHY: after a wrong result rule and its
+   * Whether reprocessing stored another value after this result, which is the
+   * last one that the instrument sent. WHY: after a wrong result rule and its
    * correction, the LIS has the wrong value as the newest one.
    */
   private async isReplaced(record: any, readNow: any[]): Promise<boolean> {
-    const newest = await this.dbService.newestReprocessedValue(record);
+    const newest = await this.dbService.valueStoredOver(record);
     return newest !== undefined && !readNow.some(other => other?.order_id === record.order_id
       && (other.test_type ?? '') === (record.test_type ?? '') && String(other.results ?? '') === String(newest ?? ''));
   }
