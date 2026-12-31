@@ -338,6 +338,36 @@ describe('reprocessing', () => {
     expect(repeat[0]).toMatchObject({ order_id: 'VL260004', results: 'Invalid run', transmission_id: transmission.transmission_id });
   });
 
+  // The LIS has the wrong value as its newest one until the correct one is sent again
+  it('stores the correct result again after a wrong rule was used and then corrected', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    await s.receive(mllp(COBAS_4800_MESSAGE));
+    const values = () => s.rows("SELECT results, repeated, lims_sync_status FROM orders WHERE order_id = 'VL260004' ORDER BY id");
+
+    s.setInstrument({ resultRules: [{ match: 'exact', value: 'Invalid', replaceWith: 'Not Detected' }] });
+    await s.processor.reprocessMatching('sqlite', {});
+    s.database.exec('UPDATE orders SET lims_sync_status = 1');
+    s.setInstrument({ resultRules: [] });
+
+    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 1, unchanged: COBAS_4800_RUN.length - 1 });
+    expect(values()).toEqual([
+      { results: 'Invalid', repeated: 0, lims_sync_status: 1 },
+      { results: 'Not Detected', repeated: 1, lims_sync_status: 1 },
+      { results: 'Invalid', repeated: 1, lims_sync_status: 0 }
+    ]);
+    // Only one time
+    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0, unchanged: COBAS_4800_RUN.length });
+  });
+
+  it('does not store a result again because another transmission has a newer one for the sample', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    await s.receive(mllp(COBAS_4800_MESSAGE));
+    await s.receive(mllp(COBAS_4800_MESSAGE.replace('MSG-4800-RUN', 'MSG-4800-LATER').replaceAll('Invalid', 'Target Not Detected')));
+    s.database.exec("UPDATE orders SET repeated = 1 WHERE id > (SELECT MAX(id) / 2 FROM orders)");
+
+    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ failed: 0, saved: 0 });
+  });
+
   it('counts an analyzer\'s order query as holding no results, not as a failure', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
     const query = [

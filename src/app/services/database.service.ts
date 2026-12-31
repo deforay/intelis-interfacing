@@ -1914,6 +1914,21 @@ export class DatabaseService {
     return this.foundInEitherStore(sql, [record.order_id, ...names, ...names, record.test_type ?? null], record.order_id);
   }
 
+  /**
+   * The value that reprocessing stored last for this sample and test, from the
+   * same transmission, or undefined. This installation stored it, so it is in
+   * SQLite.
+   */
+  public async newestReprocessedValue(record: any): Promise<string | null | undefined> {
+    if (!record.transmission_id) return undefined;
+    const [newest] = await this.execSqlite(
+      `SELECT results FROM orders
+       WHERE transmission_id = ? AND order_id = ? AND repeated = 1 AND COALESCE(test_type, '') = COALESCE(?, '')
+       ORDER BY id DESC LIMIT 1`,
+      [record.transmission_id, record.order_id, record.test_type ?? null]);
+    return newest?.results;
+  }
+
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {
     const sameSample = (rows: any[]) => rows.some(row => String(row.order_id) === String(orderId));
     if (sameSample(await this.execSqlite(sql, params))) {

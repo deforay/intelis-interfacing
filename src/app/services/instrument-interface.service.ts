@@ -1090,7 +1090,7 @@ export class InstrumentInterfaceService {
     const records = sampleResults.map(sampleResult =>
       sampleResult ? this.resultRecord(sampleResult, instrumentConnectionData, options) : null
     );
-    const stored = await Promise.all(records.map(record => record ? this.storedState(record, options.storedUnder) : null));
+    const stored = await Promise.all(records.map(record => record ? this.storedState(record, records, options.storedUnder) : null));
 
     const outcomes: boolean[] = [];
     for (let index = 0; index < records.length; index++) {
@@ -1118,17 +1118,29 @@ export class InstrumentInterfaceService {
    * Whether a result exactly like this one is stored, and whether any result
    * is stored for the same sample and test. Not knowing is no reason to lose
    * a result: when the check fails, the result is stored.
+   * @param readNow every result that the transmission gives now
    */
-  private async storedState(record: any, storedUnder?: string): Promise<{ identical: boolean; earlier: boolean }> {
+  private async storedState(record: any, readNow: any[], storedUnder?: string): Promise<{ identical: boolean; earlier: boolean }> {
     try {
       if (await this.dbService.findIdenticalResult(record, storedUnder)) {
-        return { identical: true, earlier: true };
+        return { identical: !await this.isReplaced(record, readNow), earlier: true };
       }
       return { identical: false, earlier: await this.dbService.hasEarlierResult(record, storedUnder) };
     } catch (error) {
       console.error('Could not check for an identical stored result:', error);
       return { identical: false, earlier: false };
     }
+  }
+
+  /**
+   * Whether an earlier run stored another value over this one, which the
+   * transmission does not give any more. WHY: after a wrong result rule and its
+   * correction, the LIS has the wrong value as the newest one.
+   */
+  private async isReplaced(record: any, readNow: any[]): Promise<boolean> {
+    const newest = await this.dbService.newestReprocessedValue(record);
+    return newest !== undefined && !readNow.some(other => other?.order_id === record.order_id
+      && (other.test_type ?? '') === (record.test_type ?? '') && String(other.results ?? '') === String(newest ?? ''));
   }
 
   private recordResult(data: any, sampleResult: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {
