@@ -62,6 +62,21 @@ describe('HL7 over the wire', () => {
       expect(segments.MSA).toEqual(['MSA', 'AA', 'MSG-ACK-1']);
     });
 
+    // Only results are answered with their own event: the queries of the cobas
+    // analyzers have always been answered with R22.
+    for (const [type, answer] of [
+      ['ORU^R01', 'ACK^R01^ACK'], ['ORU^R32^ORU_R30', 'ACK^R32^ACK'], ['OUL^R22^OUL_R22', 'ACK^R22^ACK'],
+      ['QBP^Q11^QBP_Q11', 'ACK^R22^ACK'], ['ORU', 'ACK^R22^ACK'], ['', 'ACK^R22^ACK']
+    ]) {
+      it(`answers a message of type "${type}" with ${answer}`, async () => {
+        const wire = harness();
+
+        await wire.receive(mllp(msh('Other', 'MSG-EVENT', { type, version: '2.3.1' }) + CR + 'SPM|1|S' + CR + 'OBX|1|ST|T|1|5|u|||||F'));
+
+        expect(wire.sent().map(sent => parseHL7Response(sent).MSH[8])).toEqual([answer]);
+      });
+    }
+
     it('stores the block verbatim as raw data', async () => {
       const wire = harness();
 
@@ -318,6 +333,17 @@ describe('HL7 over the wire', () => {
         expect(wire.raw()).toHaveLength(1);
       });
 
+      it(`says in the log that a result without a specimen is not stored (${machineType})`, async () => {
+        const wire = harness(machineType);
+        const log = vi.spyOn(wire.utilities, 'logger');
+
+        await wire.receive(mllp(MISSING_SPM));
+
+        const errors = log.mock.calls.filter(([level]) => level === 'error').map(([, text]) => text);
+        expect(errors).toEqual(['HL7 message MSG-GX-NOSPM has a result, but no SPM segment with the sample ID. No result is stored from this message.']);
+        expect(wire.failures()).toEqual(['result_parsing_failed']);
+      });
+
       it(`ACKs but does not store a message without an observation (${machineType})`, async () => {
         const wire = harness(machineType);
 
@@ -328,6 +354,16 @@ describe('HL7 over the wire', () => {
         expect(wire.raw()).toHaveLength(1);
       });
     }
+
+    it('reports nothing for a message that has no result', async () => {
+      const wire = harness();
+
+      await wire.receive(mllp(msh('Other', 'MSG-QUERY', { type: 'QBP^Q11^QBP_Q11' }) + CR + 'QPD|WOS^Work Order Step^IHE_LABTF||S-001'));
+      await wire.receive(mllp(msh('Other', 'MSG-RUN') + CR + 'OBX|1|DR|RunTimeRange||20260714113000^20260714123000'));
+
+      expect(wire.sent()).toHaveLength(2);
+      expect(wire.failures()).toEqual([]);
+    });
 
     it('survives a block that is not HL7 and still processes the next one', async () => {
       const wire = harness();

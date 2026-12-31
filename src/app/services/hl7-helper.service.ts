@@ -52,9 +52,14 @@ export class HL7HelperService {
    * @param messageProfileIdentifier Message profile identifier for MSH-21
    * @param hl7Version HL7 version for MSH-12 (default: 2.5.1)
    * @param code AA when the message is saved, AR when it could not be saved
+   * @param event Event of the received message (its MSH-9.2)
    * @returns The ACK, framed for MLLP
    */
-  generateHL7ACK(messageID: string | number, characterSet: string, messageProfileIdentifier: string, hl7Version = '2.5.1', code: 'AA' | 'AR' = 'AA'): string {
+  generateHL7ACK(messageID: string | number, characterSet: string, messageProfileIdentifier: string, hl7Version = '2.5.1', code: 'AA' | 'AR' = 'AA', event = 'R22'): string {
+    // WHY: some analyzers accept only an answer with the event of their
+    // result, such as ACK^R01. Other messages, such as the QBP^Q11 queries of
+    // the cobas analyzers, keep the R22 that they have always been answered with.
+    const answeredEvent = /^R\d\d$/.test(event) ? event : 'R22';
     // Generate timestamp once
     const moment = require('moment');
     const date = moment().format('YYYYMMDDHHmmss');
@@ -77,7 +82,7 @@ export class HL7HelperService {
     const FS = '\x1C';  // End of message
 
     // Build optimized ACK message with field position comments
-    const ack = String.raw`${VT}MSH|^~\&|InteLIS|InteLIS|InteLIS|InteLIS|${date}||ACK^R22^ACK|${hl7ControlId(date)}|P|${hl7Version}|||NE|AL||${characterSet}||${messageProfileIdentifier}${CR}MSA|${code}|${messageID}${CR}${FS}${CR}`;
+    const ack = String.raw`${VT}MSH|^~\&|InteLIS|InteLIS|InteLIS|InteLIS|${date}||ACK^${answeredEvent}^ACK|${hl7ControlId(date)}|P|${hl7Version}|||NE|AL||${characterSet}||${messageProfileIdentifier}${CR}MSA|${code}|${messageID}${CR}${FS}${CR}`;
 
     /*
     MSH Field Breakdown:
@@ -89,7 +94,7 @@ export class HL7HelperService {
     InteLIS|         - MSH-6: Receiving Facility
     ${date}|      - MSH-7: Date/Time of Message
     |             - MSH-8: Security (empty)
-    ACK^R22^ACK|  - MSH-9: Message Type (ACK^Event^Message Structure)
+    ACK^${answeredEvent}^ACK| - MSH-9: Message Type (ACK^Event^Message Structure)
     ${hl7ControlId(date)}| - MSH-10: Message Control ID (new for this ACK)
     P|            - MSH-11: Processing ID (P=Production)
     ${hl7Version}| - MSH-12: Version ID
@@ -119,13 +124,15 @@ export class HL7HelperService {
  * @param characterSet Character set for the ACK
  * @param messageProfileIdentifier Message profile identifier
  * @param hl7Version HL7 version (default: 2.5.1)
+ * @param code AA when the message is saved, AR when it could not be saved
+ * @param event Event of the received message (its MSH-9.2)
  */
-  sendHL7ACK(instrumentConnectionData: any, msgID: string, characterSet: string = 'UNICODE UTF-8', messageProfileIdentifier: string = '', hl7Version: string = '2.5.1', code: 'AA' | 'AR' = 'AA'): void {
+  sendHL7ACK(instrumentConnectionData: any, msgID: string, characterSet: string = 'UNICODE UTF-8', messageProfileIdentifier: string = '', hl7Version: string = '2.5.1', code: 'AA' | 'AR' = 'AA', event = 'R22'): void {
     try {
       if (instrumentConnectionData?.connectionSocket?.writable) {
 
         // Generate and send ACK immediately
-        const ackMessage = this.generateHL7ACK(msgID, characterSet, messageProfileIdentifier, hl7Version, code);
+        const ackMessage = this.generateHL7ACK(msgID, characterSet, messageProfileIdentifier, hl7Version, code, event);
         instrumentConnectionData.connectionSocket.write(ackMessage);
         this.utilitiesService.logger('info', 'Sent HL7 ACK for message: ' + msgID, instrumentConnectionData.instrumentId);
       }
@@ -645,6 +652,11 @@ export class HL7HelperService {
   isValidHL7Message(message: Message | null | undefined): boolean {
     // Missing paths return an EmptyNode rather than null in this parser.
     return !!message && message.exists('SPM') && message.exists('OBX');
+  }
+
+  /** True when the message holds a result, whether or not it names the specimen. */
+  hasResult(message: Message): boolean {
+    return message.exists('OBX') && message.get('OBX').toArray().some((obx: any) => !HL7HelperService.isRunTimeRange(obx));
   }
 
   /**

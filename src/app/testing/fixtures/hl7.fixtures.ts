@@ -13,6 +13,7 @@ export function msh(sendingApplication: string, messageId: string, options: {
   version?: string;
   characterSet?: string;
   profile?: string;
+  type?: string;
 } = {}): string {
   return hl7Segment('MSH', {
     1: String.raw`^~\&`,
@@ -21,7 +22,7 @@ export function msh(sendingApplication: string, messageId: string, options: {
     4: 'LIS',
     5: 'LAB001',
     6: RUN_DATE,
-    8: 'OUL^R22^OUL_R22',
+    8: options.type ?? 'OUL^R22^OUL_R22',
     9: messageId,
     10: 'P',
     11: options.version ?? '2.5.1',
