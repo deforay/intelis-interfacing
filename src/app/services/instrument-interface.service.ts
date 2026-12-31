@@ -1178,7 +1178,8 @@ export class InstrumentInterfaceService {
       this.resultSavedSubject.next({ sampleResult: copies[0], instrumentId: instrumentConnectionData.instrumentId });
       return true;
     } catch (error) {
-      console.error('Could not save the latest result of a sample again:', error);
+      this.utilitiesService.logger('error', 'Failed to save the latest result of a sample again : ' + (error?.message ?? error), instrumentConnectionData.instrumentId);
+      this.recordProcessingFailure('result_persistence_failed', instrumentConnectionData, record.test_type);
       return false;
     }
   }

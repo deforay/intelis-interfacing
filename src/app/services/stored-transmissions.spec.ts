@@ -478,6 +478,7 @@ describe('reprocessing', () => {
       s.database.exec("CREATE TRIGGER full BEFORE INSERT ON orders WHEN NEW.results = '3.0' BEGIN SELECT RAISE(ABORT, 'disk full'); END");
       expect(await keep()).toBe(false);
       expect(values()).toEqual(['1000', '3.0', '20']);
+      expect(log).toHaveBeenCalledWith('error', expect.stringContaining('disk full'), 'ANALYZER-1');
 
       s.database.exec('DROP TRIGGER full');
       expect(await keep()).toBe(true);
