@@ -20,6 +20,7 @@ export class ResultWebhookSyncService implements OnDestroy {
   private static readonly MAX_REFUSALS_BEFORE_ANY_DELIVERY = 3;
   /** Results that the receiver refused. The next retry starts after them, so they do not block later ones. */
   private readonly refused = new Set<number>();
+  private splitThroughId = 0;
   private readonly timer = new ResultDeliveryTimer(() => this.deliver());
   private continuation: DeliveryStep = 'retry';
   private lastFailureCode: string | null = null;
@@ -69,12 +70,20 @@ export class ResultWebhookSyncService implements OnDestroy {
   }
 
   private async deliverPage(page: { results: ResultWebhookResult[]; hasMore: boolean }): Promise<boolean> {
-    if (page.results.length === 0) return true;
+    if (page.results.length === 0) {
+      this.splitThroughId = 0;
+      return true;
+    }
+
+    // Repeating a batch the receiver already rejected can spend the only
+    // request allowed in each retry window. Resume those rows individually.
+    const batches = page.results.filter(row => row.id <= this.splitThroughId).map(row => [row]);
+    batches.push(...planResultWebhookBatches(page.results.filter(row => row.id > this.splitThroughId)));
 
     let everythingDelivered = true;
     let progressed = false;
     let refusedAlone = 0;
-    for (const batch of planResultWebhookBatches(page.results)) {
+    for (const batch of batches) {
       const response = await this.webhook.submit(batch);
       if (response.ok) {
         await this.database.markResultWebhookDelivered(batch.map(result => result.id));
@@ -88,7 +97,10 @@ export class ResultWebhookSyncService implements OnDestroy {
         // Back off without losing our place. A rate limit applies to the
         // receiver, so retry the same request before revisiting refused rows.
         const status = response.error?.httpStatus;
-        if (batch.length === 1 && status && status !== 429) this.refused.add(batch[0].id);
+        if (status !== 429) {
+          if (batch.length === 1 && status) this.refused.add(batch[0].id);
+          else this.refused.clear();
+        }
         this.continuation = 'retry';
         return false;
       }
@@ -105,6 +117,7 @@ export class ResultWebhookSyncService implements OnDestroy {
       progressed = true;
     }
 
+    this.splitThroughId = 0;
     if (everythingDelivered) {
       if (this.lastFailureCode) console.log('Result forwarding recovered');
       this.lastFailureCode = null;
@@ -141,6 +154,7 @@ export class ResultWebhookSyncService implements OnDestroy {
       const status = response.error?.httpStatus;
       if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(status)) {
         this.continuation = 'retry';
+        if (status === 429) this.splitThroughId = batch.at(-1).id;
         if (!status || status === 429) return false;
       }
       // After splitting, any individual HTTP refusal can be row-specific.

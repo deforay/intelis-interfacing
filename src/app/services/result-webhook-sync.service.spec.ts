@@ -172,6 +172,40 @@ describe('ResultWebhookSyncService', () => {
     expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
   });
 
+  it('resumes a split batch when the receiver allows only one request per retry window', async () => {
+    const { service, database, webhook } = createService();
+    let waiting = [...pending];
+    let available = true;
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
+      ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
+    database.markResultWebhookDelivered.mockImplementation(async (ids: number[]) => {
+      waiting = waiting.filter(row => !ids.includes(row.id));
+    });
+    webhook.submit.mockImplementation(async (batch: any[]) => {
+      if (!available) return { ok: false, error: { httpStatus: 429 } };
+      available = false;
+      return batch.length > 1 ? { ok: false, error: { httpStatus: 413 } } : { ok: true };
+    });
+    for (let attempt = 0; attempt < 3; attempt++) {
+      available = true;
+      await (service as any).synchronize();
+    }
+    expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[7]], [[8]]]);
+    expect(waiting).toEqual([]);
+  });
+
+  it('revisits a recovered row after a later batch keeps failing', async () => {
+    const { service, database, webhook } = createService();
+    const rows = [{ id: 1, raw_text: 'x'.repeat(1024 * 1024) }, { id: 2 }, { id: 3 }];
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
+      ({ results: rows.filter(row => !skip.includes(row.id)), hasMore: false }));
+    webhook.submit.mockResolvedValueOnce({ ok: false, error: { httpStatus: 422 } })
+      .mockImplementation(async (batch: any[]) => batch[0].id === 1 ? { ok: true } : { ok: false, error: { httpStatus: 500 } });
+    await (service as any).synchronize();
+    await (service as any).synchronize();
+    expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[1]]]);
+  });
+
   it('keeps a refused row deferred through a rate limit and waits before retrying the other rows', async () => {
     const { service, database, webhook } = createService();
     const arrivals = new Subject<void>();
