@@ -1934,13 +1934,13 @@ export class DatabaseService {
     if (rows.length === 0) return undefined;
 
     const readings = [...new Map<any, any>(rows.map((row: any) => [row.transmission_id ?? row.id, row])).values()];
-    const last = readings.reduce((latest, reading) => this.isLaterResult(reading, latest) ? reading : latest);
+    const last = readings.reduce((latest, reading) => this.isLaterResult(reading, latest) ? reading : latest, readings[0]);
     // With a missing time, a result can be later than the one before it and still not the latest
     if (!readings.every(reading => reading === last || this.isLaterResult(last, reading))) return undefined;
     const ofLast = rows.filter((row: any) => row.id === last.id
       || (last.transmission_id && row.transmission_id === last.transmission_id && row.tested === last.tested));
     return {
-      storedLast: rows.reduce((newest: any, row: any) => row.id > newest.id ? row : newest),
+      storedLast: rows.reduce((newest: any, row: any) => row.id > newest.id ? row : newest, rows[0]),
       latest: [...new Map<any, any>(ofLast.map((row: any) => [row.test_unit, row])).values()]
     };
   }
