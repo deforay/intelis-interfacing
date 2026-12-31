@@ -1,13 +1,13 @@
 import { Component, OnInit, OnDestroy, ChangeDetectorRef, ViewChild, ChangeDetectionStrategy, ElementRef } from '@angular/core';
 import { UtilitiesService } from '../../services/utilities.service';
-import { ConnectionManagerService } from '../../services/connection-manager.service';
+import { ElectronService } from '../../core/services';
 import { RawDataProcessorService, ReprocessingStatus } from '../../services/raw-data-processor.service';
 import { DatabaseService } from '../../services/database.service';
 import { RawDataFilter, RawDataStore } from '../../interfaces/raw-machine-data.interface';
-import { MatPaginator, PageEvent } from '@angular/material/paginator';
+import { PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource } from '@angular/material/table';
 import { SelectionModel } from '@angular/cdk/collections';
-import { Subscription } from 'rxjs';
+import { Subscription, throttleTime } from 'rxjs';
 import { NgModel } from '@angular/forms';
 import { DateAdapter, MAT_DATE_FORMATS } from '@angular/material/core';
 import { DISPLAY_DATE_FORMATS, DisplayDateAdapter } from '../../services/display-date-adapter';
@@ -29,17 +29,17 @@ import { ElectronStoreService } from '../../services/electron-store.service';
 export class RawDataComponent implements OnInit, OnDestroy {
   public displayedColumns: string[] = [
     'select',
-    'machine',
+    'instrument',
     'added_on',
     'data',
     'actions'
   ];
 
-  public availableInstruments = [];
-  private instrumentsSubscription: Subscription;
   private reprocessingSubscription: Subscription;
 
   public isReprocessing = false;
+  /** Stop was pressed, and the current transmission is not finished yet. */
+  public stopping = false;
   public reprocessingStatus: ReprocessingStatus = {
     inProgress: false,
     processedCount: 0,
@@ -67,18 +67,22 @@ export class RawDataComponent implements OnInit, OnDestroy {
   public pageSize = 50;
   public pageIndex = 0;
   public loading = false;
-  public loadError = '';
+  public loaded = false;
+  /** What went wrong, shown above the list. */
+  public problem = '';
+  private loads = 0;
+  private closed = false;
 
   private processingStartTime: number;
 
-  selection = new SelectionModel<any>(true, []);
+  // Compared by ID: each load brings new objects for the same transmissions
+  readonly selection = new SelectionModel<any>(true, [], true, (a, b) => a.id === b.id);
 
   dataSource = new MatTableDataSource<any>();
-  @ViewChild(MatPaginator, { static: true }) paginator: MatPaginator;
 
   constructor(
     private readonly utilitiesService: UtilitiesService,
-    private readonly connectionManagerService: ConnectionManagerService,
+    private readonly electronService: ElectronService,
     private readonly rawDataProcessor: RawDataProcessorService,
     private readonly databaseService: DatabaseService,
     private readonly cdRef: ChangeDetectorRef,
@@ -117,18 +121,25 @@ export class RawDataComponent implements OnInit, OnDestroy {
   ngOnInit() {
     void this.loadPage();
 
-    this.instrumentsSubscription = this.connectionManagerService.getActiveInstruments()
-      .subscribe(instruments => {
-        this.availableInstruments = instruments;
-        this.cdRef.detectChanges();
-      });
-
+    // A run reports twice for each transmission, which is far more than anyone can read
     this.reprocessingSubscription = this.rawDataProcessor.getReprocessingStatus()
+      .pipe(throttleTime(250, undefined, { leading: true, trailing: true }))
       .subscribe(status => {
         this.reprocessingStatus = status;
         this.isReprocessing = status.inProgress;
+        this.stopping = this.stopping && status.inProgress;
         this.cdRef.detectChanges();
       });
+  }
+
+  /** True when no instrument has sent anything yet. */
+  get nothingStored(): boolean {
+    return this.loaded && this.total === 0 && !this.isFiltered && !this.problem;
+  }
+
+  get runTitle(): string {
+    if (this.isReprocessing) return 'Reprocessing';
+    return this.reprocessingStatus.cancelled || this.reprocessingStatus.stoppedBy ? 'Reprocessing Stopped' : 'Reprocessing Complete';
   }
 
   /** True when the filter picks out a subset rather than everything. */
@@ -193,24 +204,34 @@ export class RawDataComponent implements OnInit, OnDestroy {
   }
 
   async loadPage(): Promise<void> {
+    const load = ++this.loads;
     this.loading = true;
-    this.loadError = '';
+    this.problem = '';
     this.cdRef.detectChanges();
     try {
       const page = await this.databaseService.listRawData(this.applied, this.pageSize, this.pageIndex * this.pageSize);
+      const names = await this.databaseService.listRawDataInstruments(page.store);
+      // The operator went on to another page while this one was read
+      if (load !== this.loads) return;
+      // The same ID is another transmission in the other database
+      if (page.store !== this.store) this.selection.clear();
       this.store = page.store;
       this.total = page.total;
       this.dataSource.data = page.rows.map(row => ({ ...row, expanded: false }));
-      this.instrumentNames = await this.databaseService.listRawDataInstruments(page.store);
+      this.instrumentNames = names;
     } catch (error) {
+      if (load !== this.loads) return;
       console.error('Error fetching raw data:', error);
-      this.loadError = 'Raw data could not be read.';
+      this.problem = 'Raw data could not be read.';
       this.utilitiesService.logger('error', 'Failed to fetch raw data ' + (error?.message ?? error), null);
       this.dataSource.data = [];
       this.total = 0;
     } finally {
-      this.loading = false;
-      this.cdRef.detectChanges();
+      if (load === this.loads && !this.closed) {
+        this.loading = false;
+        this.loaded = true;
+        this.cdRef.detectChanges();
+      }
     }
   }
 
@@ -230,91 +251,75 @@ export class RawDataComponent implements OnInit, OnDestroy {
     }
   }
 
-  checkboxLabel(row?: any): string {
-    if (!row) {
-      return `${this.isAllSelected() ? 'select' : 'deselect'} all`;
-    }
-    return `${this.selection.isSelected(row) ? 'deselect' : 'select'} row ${row.id}`;
-  }
-
-  toggleRow(row: any, event?: MouseEvent) {
-    if (event) {
-      event.stopPropagation();
-    }
-    row.expanded = !row.expanded;
-  }
-
-  selectRow(row: any, event: MouseEvent) {
-    const target = event.target as HTMLElement;
-    const isActionButton = target.closest('.btn-expand-toggle') ||
-      target.closest('.action-btn') ||
-      target.closest('mat-checkbox');
-
-    if (!isActionButton) {
-      this.selection.toggle(row);
-    }
-  }
-
-  reprocessSingleRow(row: any, event?: Event) {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    if (this.isReprocessing) {
-      this.showMessage('Already processing data. Please wait until it completes.');
-      return;
-    }
+  reprocessSingleRow(row: any): void {
     this.selection.clear();
     this.selection.select(row);
     void this.reprocessSelected();
   }
 
-  async reprocessSelected() {
-    if (this.isReprocessing) {
-      this.showMessage('Already processing data. Please wait until it completes.');
-      return;
-    }
-
+  async reprocessSelected(): Promise<void> {
     const selected = [...this.selection.selected].sort((a, b) => Number(a.id) - Number(b.id));
-    if (selected.length === 0) {
-      this.showMessage('Please select rows to reprocess');
+    if (this.isReprocessing || selected.length === 0) {
       return;
     }
-    if (selected.length > 5 && !confirm(`Reprocess ${selected.length} transmissions?\n\n${RawDataComponent.REPROCESS_EXPLANATION}`)) {
+    if (selected.length > 5 && !await this.confirmed(selected.length, 'the transmissions that you selected')) {
       return;
     }
-
     await this.run(`${selected.length} selected raw data entries`, () => this.rawDataProcessor.reprocessRawData(selected));
     this.selection.clear();
   }
 
-  /** Reprocesses every transmission the current filter matches, not only the page shown. */
-  async reprocessAllMatching() {
+  /**
+   * Reprocesses every transmission the current filter matches, not only the
+   * page shown. Those that arrived since the list was read are included: their
+   * results are saved already, so nothing is saved twice.
+   */
+  async reprocessAllMatching(): Promise<void> {
     if (this.isReprocessing || this.total === 0) {
       return;
     }
     const scope = this.describeFilter(this.applied);
-    if (!confirm(`Reprocess ${this.total.toLocaleString()} transmissions (${scope})?\n\n${RawDataComponent.REPROCESS_EXPLANATION}\n\nYou can stop it at any time.`)) {
-      return;
-    }
     const filter = { ...this.applied };
     const store = this.store;
+    if (!await this.confirmed(this.total, scope)) {
+      return;
+    }
     await this.run(`${this.total} raw data entries (${scope})`, () => this.rawDataProcessor.reprocessMatching(store, filter));
   }
 
+  /**
+   * Asks in a window of the main process. WHY: the instrument connections run
+   * in this page, and confirm() or alert() stops all of them until somebody
+   * answers it.
+   */
+  private async confirmed(count: number, scope: string): Promise<boolean> {
+    const answer = await this.electronService.ipcRenderer.invoke('show-confirm-dialog', {
+      type: 'question',
+      buttons: ['Cancel', 'Reprocess'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Reprocess Raw Data',
+      message: count === 1 ? 'Reprocess 1 transmission?' : `Reprocess ${count.toLocaleString()} transmissions?`,
+      detail: `This reads again: ${scope}.\n\n` +
+        'If a result is the same as the saved one, nothing happens. ' +
+        'If it is different, the tool saves it as a new result and sends it to the LIS. The old result stays.\n\n' +
+        'You can stop at any time.'
+    });
+    return answer?.response === 1 && !this.isReprocessing;
+  }
+
+  closeOutcome(): void {
+    this.rawDataProcessor.clearOutcome();
+  }
+
   cancelReprocessing(): void {
+    this.stopping = true;
     this.rawDataProcessor.cancel();
   }
 
-  private static readonly REPROCESS_EXPLANATION =
-    'Reprocessing reads each transmission again with the current settings. ' +
-    'It does not store or send again a result that is already stored exactly as read. ' +
-    'It stores a changed result as a new result and sends it to the LIS. ' +
-    'If the sample already had a result for the same test, it marks the new result as a repeat.';
-
   private describeFilter(filter: RawDataFilter): string {
     const parts: string[] = [];
-    parts.push(filter.instrumentId ? filter.instrumentId : 'every instrument');
+    parts.push(filter.instrumentId || 'all instruments');
     if (filter.from || filter.to) {
       parts.push(`${filter.from ? this.displayDay(filter.from) : 'the start'} to ${filter.to ? this.displayDay(filter.to) : 'today'}`);
     }
@@ -326,36 +331,27 @@ export class RawDataComponent implements OnInit, OnDestroy {
 
   private async run(description: string, work: () => Promise<ReprocessingStatus>): Promise<void> {
     this.processingStartTime = Date.now();
+    let failure = '';
+    this.isReprocessing = true;
     this.utilitiesService.logger('info', `Starting reprocessing of ${description}`, null);
     try {
       const result = await work();
-      this.reportResult(result, this.formatProcessingTime(Date.now() - this.processingStartTime));
+      this.logOutcome(result, this.formatProcessingTime(Date.now() - this.processingStartTime));
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.utilitiesService.logger('error', `Error during reprocessing: ${errorMessage}`, null);
-      this.showMessage(`Error during reprocessing: ${errorMessage}`);
-    } finally {
-      this.isReprocessing = false;
+      failure = `Reprocessing did not start: ${errorMessage}`;
+    }
+    this.isReprocessing = false;
+    if (this.closed) return;
+    await this.loadPage();
+    if (failure) {
+      this.problem = failure;
       this.cdRef.detectChanges();
-      void this.loadPage();
     }
   }
 
-  private reportResult(status: ReprocessingStatus, processingTime: string): void {
-    let outcome = `Reprocessing complete: ${status.processedCount} transmissions in ${processingTime}.`;
-    if (status.stoppedBy) {
-      outcome = `Reprocessing stopped after ${status.processedCount} of ${status.totalCount} transmissions. ${status.stoppedBy}. The rest were not reprocessed.`;
-    } else if (status.cancelled) {
-      outcome = `Reprocessing stopped after ${status.processedCount} of ${status.totalCount} transmissions.`;
-    }
-    this.showMessage(
-      `${outcome}\n\n` +
-      `New results stored: ${status.saved}\n` +
-      `Already stored, not stored again: ${status.unchanged}\n` +
-      `Transmissions with no results in them: ${status.empty}\n` +
-      `Transmissions that could not be fully read: ${status.failed}`
-    );
-
+  private logOutcome(status: ReprocessingStatus, processingTime: string): void {
     if (status.stoppedBy) {
       this.utilitiesService.logger('error',
         `Reprocessing stopped after ${status.processedCount} of ${status.totalCount} transmissions: ${status.stoppedBy}`, null);
@@ -375,10 +371,6 @@ export class RawDataComponent implements OnInit, OnDestroy {
     }
   }
 
-  showMessage(message: string) {
-    alert(message);
-  }
-
   formatProcessingTime(ms: number): string {
     const seconds = Math.floor(ms / 1000);
     const minutes = Math.floor(seconds / 60);
@@ -392,9 +384,7 @@ export class RawDataComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    [
-      this.instrumentsSubscription,
-      this.reprocessingSubscription
-    ].forEach(subscription => subscription?.unsubscribe());
+    this.closed = true;
+    this.reprocessingSubscription?.unsubscribe();
   }
 }

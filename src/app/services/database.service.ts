@@ -1865,15 +1865,16 @@ export class DatabaseService {
   /**
    * The condition that a stored result is the one in `record`: same sample,
    * test, value, unit, notes, status, operator and times, from the same
-   * instrument or from a row that never recorded its instrument. SQLite keeps
-   * the instrument_id `001` as the number 1, and machine_used as text. A value
-   * stored before results_as_sent existed is compared as stored. The sample
-   * ID is compared again exactly once read, since MySQL's usual collations
-   * ignore case and trailing spaces.
+   * instrument or from a row that never recorded its instrument. The instrument
+   * can have two names: the one in Settings now, and the one its transmission
+   * was stored under. SQLite keeps the instrument_id `001` as the number 1, and
+   * machine_used as text. A value stored before results_as_sent existed is
+   * compared as stored. The sample ID is compared again exactly once read,
+   * since MySQL's usual collations ignore case and trailing spaces.
    */
   private static readonly IDENTICAL_RESULT_SQL = `SELECT order_id FROM orders
     WHERE order_id = ?
-      AND (instrument_id = ? OR machine_used = ? OR COALESCE(instrument_id, machine_used) IS NULL)
+      AND (instrument_id IN (?, ?) OR machine_used IN (?, ?) OR COALESCE(instrument_id, machine_used) IS NULL)
       AND COALESCE(test_id, '') = COALESCE(?, '')
       AND COALESCE(test_type, '') = COALESCE(?, '')
       AND COALESCE(results, '') = COALESCE(?, '')
@@ -1889,10 +1890,11 @@ export class DatabaseService {
       AND (COALESCE(result_status_as_sent, '') = COALESCE(?, '') OR result_status_as_sent IS NULL)`;
 
   /** True when a result exactly like this one is already stored. */
-  public async findIdenticalResult(record: any): Promise<boolean> {
+  public async findIdenticalResult(record: any, storedUnder?: string): Promise<boolean> {
     const instrument = record.instrument_id ?? record.machine_used ?? null;
+    const names = [instrument, storedUnder ?? instrument];
     const params = [
-      record.order_id, instrument, instrument, record.test_id ?? null, record.test_type ?? null,
+      record.order_id, ...names, ...names, record.test_id ?? null, record.test_type ?? null,
       record.results ?? null, record.results_as_sent ?? null, record.test_unit ?? null, record.notes ?? null,
       record.tested_by ?? null, record.analysed_date_time ?? null, record.specimen_date_time ?? null,
       record.authorised_date_time ?? null, record.result_accepted_date_time ?? null, Number(record.result_status ?? 0),
@@ -1902,13 +1904,14 @@ export class DatabaseService {
   }
 
   /** True when any result is already stored for this sample and test. */
-  public async hasEarlierResult(record: any): Promise<boolean> {
+  public async hasEarlierResult(record: any, storedUnder?: string): Promise<boolean> {
     const instrument = record.instrument_id ?? record.machine_used ?? null;
+    const names = [instrument, storedUnder ?? instrument];
     const sql = `SELECT order_id FROM orders
       WHERE order_id = ?
-        AND (instrument_id = ? OR machine_used = ? OR COALESCE(instrument_id, machine_used) IS NULL)
+        AND (instrument_id IN (?, ?) OR machine_used IN (?, ?) OR COALESCE(instrument_id, machine_used) IS NULL)
         AND COALESCE(test_type, '') = COALESCE(?, '')`;
-    return this.foundInEitherStore(sql, [record.order_id, instrument, instrument, record.test_type ?? null], record.order_id);
+    return this.foundInEitherStore(sql, [record.order_id, ...names, ...names, record.test_type ?? null], record.order_id);
   }
 
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {

@@ -35,9 +35,9 @@ test.describe('Window protection', () => {
 
   test('shows every screen without a refused script, style, font or picture', async () => {
     await page.reload();
-    await page.getByPlaceholder('Login ID').fill('admin');
-    await page.getByPlaceholder('Login Password').fill('admin');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByLabel('Login ID').fill('admin');
+    await page.getByLabel('Password').fill('admin');
+    await page.getByRole('button', { name: 'Sign In' }).click();
     await page.getByRole('heading', { name: 'Settings', exact: true }).waitFor();
     for (const screen of ['console', 'results', 'raw-data', 'dashboard', 'settings']) {
       await page.evaluate(name => { window.location.hash = `#/${name}`; }, screen);

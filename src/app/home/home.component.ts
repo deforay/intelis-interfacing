@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { ElectronStoreService } from '../services/electron-store.service';
 
@@ -9,7 +9,10 @@ import { ElectronStoreService } from '../services/electron-store.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./home.component.scss']
 })
-export class HomeComponent {
+export class HomeComponent implements AfterViewInit {
+  @ViewChild('loginField') loginField: ElementRef<HTMLInputElement>;
+  /** The last try to sign in was refused. */
+  public wrong = false;
   public settings: any = {};
   public appVersion: string = null;
   public user: { login: string; password: string } = {
@@ -18,7 +21,6 @@ export class HomeComponent {
   };
   constructor(private readonly router: Router, private readonly store: ElectronStoreService) {
     this.settings = this.store.get('commonConfig');
-    //console.info(this.settings);
     this.appVersion = this.store.get('appVersion');
 
     if (this.settings?.interfaceAutoConnect === 'yes') {
@@ -27,24 +29,16 @@ export class HomeComponent {
     }
   }
 
+  ngAfterViewInit(): void {
+    this.loginField.nativeElement.focus();
+  }
+
   public doLogin() {
-    if ((this.user.login === 'admin' && this.user.password === 'admin')) {
+    this.wrong = this.user.login !== 'admin' || this.user.password !== 'admin';
+    if (this.wrong) return;
 
-      this.store.set('loggedin', true);
-
-      if (undefined === this.settings) {
-        this.router.navigate(['/settings']);
-      } else {
-        this.router.navigate(['/console']);
-      }
-
-    } else {
-      new Notification('Error', {
-        body: 'Oops! Please enter valid login credentials.'
-      });
-      this.router.navigate(['']);
-    }
-
+    this.store.set('loggedin', true);
+    this.router.navigate([this.settings === undefined ? '/settings' : '/console']);
   }
 
 }

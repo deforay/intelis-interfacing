@@ -27,6 +27,7 @@ export interface ReprocessingStatus {
   empty: number;
   /** Transmissions with result records that did not all yield a stored result */
   failed: number;
+  /** Why transmissions could not be read, each reason once */
   errors: string[];
   /** Results stored as new rows */
   saved: number;
@@ -69,6 +70,8 @@ export interface CompactionProgress {
 export class RawDataProcessorService {
   private static readonly PERSISTENCE_TIMEOUT_MS = 60_000;
   private static readonly BATCH_SIZE = 20;
+  /** One wrong setting can fail thousands of transmissions. */
+  private static readonly MOST_ERRORS = 20;
   // Results are stored after the transmission they came from, and the two
   // are stamped by separate writes that can wait on MySQL; a result can
   // even be stamped first. Rows this much older than a transmission are
@@ -314,6 +317,13 @@ export class RawDataProcessorService {
   }
 
   /** Stops a running reprocess or compaction after the transmission in hand. */
+  /** Forgets the outcome of the last run, once the operator has read it. */
+  clearOutcome(): void {
+    if (!this.reprocessingStatus.value.inProgress) {
+      this.reprocessingStatus.next(RawDataProcessorService.idleStatus());
+    }
+  }
+
   cancel(): void {
     this.cancelRequested = true;
     this.backgroundStopRequested = true;
@@ -418,11 +428,18 @@ export class RawDataProcessorService {
         status.empty++;
       } else {
         status.failed++;
-        status.errors.push(`Failed to reprocess raw data ID: ${entry.id}`);
+        this.addError(status, `${entry.instrument_id || entry.machine}, received ${entry.added_on}: ` +
+          'not all results could be read and saved. The log of the instrument shows why.');
       }
     } catch (error) {
       status.failed++;
-      status.errors.push(`Error processing raw data ID ${entry.id}: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      this.addError(status, error instanceof Error ? error.message : 'Unknown error');
+    }
+  }
+
+  private addError(status: ReprocessingStatus, error: string): void {
+    if (status.errors.length < RawDataProcessorService.MOST_ERRORS && !status.errors.includes(error)) {
+      status.errors.push(error);
     }
   }
 
@@ -456,7 +473,7 @@ export class RawDataProcessorService {
     const transmissionId = entry.store
       ? await this.instrumentInterfaceService.dbService.ensureTransmissionIdentity(entry)
       : entry.transmission_id ?? undefined;
-    return this.reprocessUsingInstrumentInterface(entry, instrumentSettings, { transmissionId, skipIdentical: true, stats });
+    return this.reprocessUsingInstrumentInterface(entry, instrumentSettings, { transmissionId, skipIdentical: true, storedUnder: instrumentId, stats });
   }
 
   /**

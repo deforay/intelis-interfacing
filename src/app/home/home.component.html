@@ -1,22 +1,20 @@
-<main class="form-signin">
-  <form (submit)="doLogin()">
+<form (ngSubmit)="doLogin()">
+  <h1>InteLIS Interfacing</h1>
+  @if (settings?.labName) {
+    <p class="lab-name">{{ settings.labName }}</p>
+  }
 
-    <h1 class="h3 mb-3 fw-normal">
-      Instrument Interfacing Tool
-    </h1>
+  <label for="login">Login ID</label>
+  <input id="login" name="login" type="text" class="ui-field" autocomplete="off" [(ngModel)]="user.login" #loginField>
 
-    <div class="form-floating">
-      <input id="login" type="text" [(ngModel)]="user.login" class="form-control" name="login" placeholder="Login ID">
-      <label for="login">Login ID</label>
-    </div>
-    <div class="form-floating">
-      <input id="password" type="password" [(ngModel)]="user.password" class="form-control" name="password"
-        placeholder="Login Password">
-      <label for="password">Password</label>
-    </div>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" class="ui-field" autocomplete="off" [(ngModel)]="user.password">
 
-    <button class="w-100 btn btn-lg btn-primary" type="submit">Sign in</button>
-    <p class="mt-5 mb-3 text-muted">&copy; InteLIS <small class="float-end" *ngIf="appVersion">v{{appVersion}}</small>
-    </p>
-  </form>
-</main>
+  @if (wrong) {
+    <p class="wrong" role="alert">The Login ID or the Password is not correct.</p>
+  }
+  <button type="submit" class="ui-btn ui-btn-primary">Sign In</button>
+</form>
+@if (appVersion) {
+  <p class="version">v{{ appVersion }}</p>
+}

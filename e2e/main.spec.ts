@@ -61,14 +61,22 @@ test.describe('Check Home Page', async () => {
   test('shows the application login screen', async () => {
     const elem = await firstWindow.$('app-home h1');
     const text = await elem.innerText();
-    expect(text.trim()).toBe('Instrument Interfacing Tool');
-    await expect(firstWindow.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    expect(text.trim()).toBe('InteLIS Interfacing');
+    await expect(firstWindow.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  });
+
+  test('says on the page that the sign-in is wrong', async () => {
+    await expect(firstWindow.getByLabel('Login ID')).toBeFocused();
+    await firstWindow.getByLabel('Login ID').fill('admin');
+    await firstWindow.getByLabel('Password').fill('wrong');
+    await firstWindow.getByLabel('Password').press('Enter');
+    await expect(firstWindow.getByRole('alert')).toHaveText('The Login ID or the Password is not correct.');
   });
 
   test('guides operators to the correct LIS connection setup', async () => {
-    await firstWindow.getByPlaceholder('Login ID').fill('admin');
-    await firstWindow.getByPlaceholder('Login Password').fill('admin');
-    await firstWindow.getByRole('button', { name: 'Sign in' }).click();
+    await firstWindow.getByLabel('Login ID').fill('admin');
+    await firstWindow.getByLabel('Password').fill('admin');
+    await firstWindow.getByRole('button', { name: 'Sign In' }).click();
 
     await expect(firstWindow.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
     await firstWindow.getByText('LIS Connection', { exact: true }).click();

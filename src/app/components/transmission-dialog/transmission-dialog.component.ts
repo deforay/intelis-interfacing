@@ -66,17 +66,6 @@ export class TransmissionDialogComponent implements OnInit {
     }
   }
 
-  /** Framing and control bytes written as names, so they can be seen. */
-  visible(text: string | null | undefined): string {
-    const names: Record<string, string> = {
-      '\x02': '<STX>', '\x03': '<ETX>', '\x04': '<EOT>', '\x05': '<ENQ>', '\x06': '<ACK>',
-      '\x0b': '<VT>', '\x15': '<NAK>', '\x17': '<ETB>', '\x1c': '<FS>'
-    };
-    return String(text ?? '')
-      .replace(/[\x02-\x06\x0b\x15\x17\x1c]/g, character => names[character])
-      .replace(/\r\n|\r|\n|<CR>/g, '\n');
-  }
-
   close(): void {
     this.dialogRef.close();
   }
