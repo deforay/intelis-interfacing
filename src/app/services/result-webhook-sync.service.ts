@@ -139,9 +139,9 @@ export class ResultWebhookSyncService implements OnDestroy {
         this.refused.add(result.id);
       } else {
         this.continuation = 'retry';
-        // A 500 can be specific to this row. On a lost connection or an
-        // unavailable receiver, stop here even if earlier rows went through.
-        if (response.error?.httpStatus !== 500) return false;
+        // Once the receiver asked for individual rows, an HTTP refusal
+        // can be specific to this row. A lost connection stops the split.
+        if (!response.error?.httpStatus) return false;
       }
       consecutiveRefusals++;
       if (delivered === 0 && consecutiveRefusals >= ResultWebhookSyncService.MAX_REFUSALS_BEFORE_ANY_DELIVERY) {
