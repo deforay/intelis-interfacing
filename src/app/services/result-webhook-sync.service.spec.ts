@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Subject } from 'rxjs';
 import { ResultWebhookSyncService } from './result-webhook-sync.service';
 
 describe('ResultWebhookSyncService', () => {
@@ -23,6 +24,33 @@ describe('ResultWebhookSyncService', () => {
     const service = new ResultWebhookSyncService(database as any, webhook as any, logging as any);
     return { service, database, webhook, logging };
   }
+
+  it('delivers new rows promptly after repeated content refusals during continuous intake', async () => {
+    const { service, database, webhook } = createService();
+    const arrivals = new Subject<void>();
+    Object.assign(database, { resultRecorded$: arrivals });
+    const waiting = [pending[0]];
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
+      ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
+    webhook.submit.mockImplementation(async (batch: any[]) => batch.some(row => row.id === 7)
+      ? { ok: false, error: { code: 'http_422', httpStatus: 422 } }
+      : { ok: true });
+    vi.useFakeTimers();
+    try {
+      service.start();
+      await vi.advanceTimersByTimeAsync(31000);
+      expect(webhook.submit).toHaveBeenCalledTimes(2);
+      waiting.push(pending[1]);
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(500);
+      arrivals.next();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(database.markResultWebhookDelivered).toHaveBeenCalledWith([8]);
+    } finally {
+      service.ngOnDestroy();
+      vi.useRealTimers();
+    }
+  });
 
   it('marks results delivered only after the receiver accepts them', async () => {
     const { service, database, webhook } = createService();

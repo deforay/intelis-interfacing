@@ -15,6 +15,7 @@ export class IntelisResultSyncService implements OnDestroy {
   private readonly timer = new ResultDeliveryTimer(() => this.deliver());
   private continuation: DeliveryStep = 'retry';
   private lastFailureCode: string | null = null;
+  private oversizedReported = false;
   private profileRefreshedThisSession = false;
 
   constructor(
@@ -25,6 +26,10 @@ export class IntelisResultSyncService implements OnDestroy {
 
   start(): void {
     this.timer.start(this.database.resultRecorded$);
+  }
+
+  wake(): void {
+    this.timer.wake();
   }
 
   ngOnDestroy(): void {
@@ -76,7 +81,10 @@ export class IntelisResultSyncService implements OnDestroy {
     }
     if (pendingRows.length === 0) {
       if (pendingPage.oversizedResultCount) this.continuation = 'pending';
-      else this.lastFailureCode = null;
+      else {
+        this.lastFailureCode = null;
+        this.oversizedReported = false;
+      }
       return !pendingPage.oversizedResultCount;
     }
 
@@ -110,14 +118,15 @@ export class IntelisResultSyncService implements OnDestroy {
       });
     }
 
-    if (!pendingPage.oversizedResultCount && !plan.oversizedResultIds.length) this.lastFailureCode = null;
+    this.lastFailureCode = null;
+    if (!pendingPage.hasMore && !pendingPage.oversizedResultCount && !this.sendLater.size) this.oversizedReported = false;
     this.database.resyncTestResultsToMySQL(() => {}, () => {});
     this.database.resyncIntelisStatusesToMySQL(() => {}, () => {});
     if (pendingPage.hasMore) {
       this.continuation = 'next';
       return false;
     }
-    if (progressed || !plan.batches.length) this.continuation = 'pending';
+    this.continuation = progressed || !plan.batches.length ? 'pending' : 'deferred';
     const allSent = this.sendLater.size === 0 && !pendingPage.oversizedResultCount;
     // At the end of the queue the next run starts from the beginning again
     this.sendLater.clear();
@@ -125,8 +134,14 @@ export class IntelisResultSyncService implements OnDestroy {
   }
 
   private logFailure(code: string, message?: string): void {
-    if (this.lastFailureCode === code) return;
-    this.lastFailureCode = code;
+    // A control can remain oversized throughout a separate outage.
+    if (code === 'local_result_group_too_large') {
+      if (this.oversizedReported) return;
+      this.oversizedReported = true;
+    } else {
+      if (this.lastFailureCode === code) return;
+      this.lastFailureCode = code;
+    }
     this.logging.logSystemError(
       `Result delivery needs attention (${code}): ${message || 'The request will be retried automatically.'}`,
       undefined,

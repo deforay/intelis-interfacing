@@ -79,6 +79,8 @@ transmission that arrived later counts. Each unit is compared separately.
   with `repeated = 1`. A matching log value cannot hide a change in copies/mL.
   The final row must also have a unit the latest run reports. This matters
   when a quantified value is followed by a negative result without a unit.
+  When reprocessing the latest transmission, only units the parser still
+  reads from it are eligible for copying.
 
 If it is not certain which result is the latest one, nothing is stored again. Results
 that only MySQL has are not compared. Results
@@ -212,5 +214,7 @@ groups remain, the sender checks again after 30 seconds. A new result can
 bring that check forward.
 
 New results can bring an idle delivery forward. They cannot postpone a
-scheduled delivery or shorten the retry delay after a failure. Saving the
-webhook settings wakes that sender even during a retry delay.
+scheduled delivery or shorten the retry delay after a connection failure.
+A refusal of a particular result leaves the sender available for new
+arrivals. Saving the webhook settings or successfully reconnecting or
+refreshing InteLIS wakes the corresponding sender even during a retry delay.

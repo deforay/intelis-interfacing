@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { DatabaseService, StoreUsage } from '../../services/database.service';
 import { LisApiService } from '../../services/lis-api.service';
 import { LisApiConfig } from '../../interfaces/lis-api-config.interface';
+import { IntelisResultSyncService } from '../../services/intelis-result-sync.service';
 import { IntelisConnectionService } from '../../services/intelis-connection.service';
 import { ResultWebhookService } from '../../services/result-webhook.service';
 import { normalizeResultRules, ResultRule } from '../../../../shared/result-rules';
@@ -166,6 +167,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     private readonly databaseService: DatabaseService,
     private readonly lisApiService: LisApiService,
     private readonly intelisConnectionService: IntelisConnectionService,
+    private readonly intelisResultSync: IntelisResultSyncService,
     private readonly resultWebhookService: ResultWebhookService,
     private readonly resultWebhookSync: ResultWebhookSyncService,
     private readonly rawDataProcessor: RawDataProcessorService,
@@ -328,6 +330,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
       }
       if (result.data?.lastError) {
         this.intelisError = result.data.lastError.message;
+      } else {
+        this.intelisResultSync.wake();
       }
     } finally {
       this.intelisBusy = false;
@@ -344,6 +348,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
       }
       if (!result.ok) {
         this.intelisError = result.error?.message || 'Unable to refresh the InteLIS connection.';
+      } else {
+        this.intelisResultSync.wake();
       }
     } finally {
       this.intelisBusy = false;

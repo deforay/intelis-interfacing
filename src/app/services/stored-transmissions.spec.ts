@@ -481,6 +481,12 @@ describe('reprocessing', () => {
       await s.processor.reprocessRawData(older);
       expect(last()).toEqual({ results: negative, test_unit: '' });
       expect(await s.processor.reprocessRawData(older)).toMatchObject({ saved: 0 });
+
+      // An earlier parser produced an extra unit for the newest transmission.
+      // Re-reading it must not resurrect that value beside the negative.
+      const newest = s.rows('SELECT * FROM raw_data ORDER BY id DESC LIMIT 1');
+      s.database.exec("UPDATE orders SET test_unit = '1/mL', results = 'obsolete' WHERE id = 2");
+      expect(await s.processor.reprocessRawData(newest)).toMatchObject({ saved: 0 });
     });
 
     it.each([
@@ -1071,10 +1077,14 @@ describe('InteLIS delivery of controls', () => {
       await vi.advanceTimersByTimeAsync(500);
       expect(submitted).toEqual([4, 7, 8, 9]);
       expect(logSystemError).toHaveBeenCalledOnce();
+      insert.run('D', 'VL');
+      vi.spyOn((service as any).connection, 'submitResults').mockResolvedValue({ ok: false, error: { code: 'offline' } });
+      for (let pass = 0; pass < 3; pass++) await (service as any).synchronize();
+      expect(logSystemError).toHaveBeenCalledTimes(2);
     } finally {
       service.ngOnDestroy();
       vi.useRealTimers();
     }
-    expect(s.rows('SELECT id FROM orders WHERE lims_sync_status = 0 ORDER BY id').map(row => row.id)).toEqual([1, 2, 3, 5, 6]);
+    expect(s.rows('SELECT id FROM orders WHERE lims_sync_status = 0 ORDER BY id').map(row => row.id)).toEqual([1, 2, 3, 5, 6, 10]);
   });
 });

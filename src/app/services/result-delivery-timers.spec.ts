@@ -49,15 +49,13 @@ describe.each([
     }
   });
 
-  if (Service === ResultWebhookSyncService) {
-    it('wakes after a settings change even under continuous intake during backoff', async () => {
-      synchronize.mockResolvedValue(false);
-      await vi.advanceTimersByTimeAsync(1000);
-      (service as ResultWebhookSyncService).wake();
-      await vi.advanceTimersByTimeAsync(500);
-      results.next();
-      await vi.advanceTimersByTimeAsync(500);
-      expect(synchronize).toHaveBeenCalledTimes(2);
-    });
-  }
+  it('wakes after a settings change even under continuous intake during backoff', async () => {
+    synchronize.mockResolvedValue(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    service.wake();
+    await vi.advanceTimersByTimeAsync(500);
+    results.next();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(synchronize).toHaveBeenCalledTimes(2);
+  });
 });

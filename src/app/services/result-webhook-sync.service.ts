@@ -86,8 +86,10 @@ export class ResultWebhookSyncService implements OnDestroy {
       this.logFailure(response.error?.code || 'result_forwarding_failed', response.error?.message);
       if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
         // The receiver is unreachable or refuses everything: stop and back off.
+        this.continuation = 'retry';
         return false;
       }
+      this.continuation = 'deferred';
       if (batch.length === 1) {
         this.refused.add(batch[0].id);
         everythingDelivered = false;
@@ -135,6 +137,9 @@ export class ResultWebhookSyncService implements OnDestroy {
       }
       if (RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
         this.refused.add(result.id);
+      } else {
+        this.continuation = 'retry';
+        return false;
       }
       consecutiveRefusals++;
       if (delivered === 0 && consecutiveRefusals >= ResultWebhookSyncService.MAX_REFUSALS_BEFORE_ANY_DELIVERY) {

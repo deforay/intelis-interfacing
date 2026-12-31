@@ -1,7 +1,7 @@
 import { Observable, Subscription } from 'rxjs';
 import { BACKGROUND_INTERVAL_MS } from '../constants/domain.constants';
 
-export type DeliveryStep = 'idle' | 'next' | 'pending' | 'retry';
+export type DeliveryStep = 'idle' | 'next' | 'pending' | 'deferred' | 'retry';
 
 /** One outstanding request per destination, even when instruments keep writing. */
 export class ResultDeliveryTimer {
@@ -57,7 +57,9 @@ export class ResultDeliveryTimer {
     const step = await this.deliver();
     this.running = false;
     this.backingOff = step === 'retry' && !this.settingsChanged;
-    if (this.backingOff) {
+    // A row-level refusal slows retries of that row, but the next arrival
+    // can still wake a responsive receiver. Outages block both.
+    if (this.backingOff || (step === 'deferred' && !this.settingsChanged && !this.arrived)) {
       this.schedule(this.retryDelay);
       this.retryDelay = Math.min(this.retryDelay * 2, BACKGROUND_INTERVAL_MS.RESULT_API_RETRY_MAX);
       return;

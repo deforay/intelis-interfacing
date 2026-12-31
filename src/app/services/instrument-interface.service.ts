@@ -1115,7 +1115,7 @@ export class InstrumentInterfaceService {
     for (let index = 0; index < records.length; index++) {
       const record = records[index];
       const isFirst = record && records.findIndex(other => other && this.sameSampleAndTest(other, record)) === index;
-      if (isFirst && !await this.keepLatestLast(record, instrumentConnectionData, options)) {
+      if (isFirst && !await this.keepLatestLast(record, instrumentConnectionData, options, records)) {
         outcomes[index] = false;
       }
     }
@@ -1165,20 +1165,27 @@ export class InstrumentInterfaceService {
    * transmission with another value was stored after it. The LIS then gets the
    * latest result last, also when only an older transmission is reprocessed.
    */
-  private async keepLatestLast(record: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {
+  private async keepLatestLast(record: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions, readNow: any[] = []): Promise<boolean> {
     try {
       const known = await this.dbService.latestResult(record);
       if (!known) return true;
+      // An earlier parser may have stored an extra unit. When re-reading
+      // this transmission we know exactly which units still belong to it.
+      const latest = record.transmission_id && known.latest[0].transmission_id === record.transmission_id
+        ? known.latest.filter(row => readNow.some(other => other && this.sameSampleAndTest(other, record)
+          && (other.test_unit ?? '') === (row.test_unit ?? '')))
+        : known.latest;
+      if (!latest.length) return true;
       // A quantified result can have a unit while a later negative has none.
       // Check the final row as well as every unit still reported by the latest run.
       const lastUnit = known.storedLast.test_unit ?? '';
-      const latestIncludesLastUnit = known.latest.some(row => (row.test_unit ?? '') === lastUnit);
-      const allUnitsMatch = known.latest.every(row => {
+      const latestIncludesLastUnit = latest.some(row => (row.test_unit ?? '') === lastUnit);
+      const allUnitsMatch = latest.every(row => {
         const last = known.lastByUnit.get(row.test_unit ?? '');
         return String(row.results ?? '') === String(last.results ?? '');
       });
       if (latestIncludesLastUnit && allUnitsMatch) return true;
-      const copies = await this.dbService.copiesOf(known.latest);
+      const copies = await this.dbService.copiesOf(latest);
       await new Promise((resolve, reject) => this.dbService.recordTestResultsTogether(copies, resolve, reject));
       if (options.stats) {
         options.stats.saved += copies.length;

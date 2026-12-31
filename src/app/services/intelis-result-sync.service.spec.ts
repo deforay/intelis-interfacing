@@ -135,9 +135,10 @@ describe('IntelisResultSyncService', () => {
     }));
     try {
       service.start();
-      await vi.advanceTimersByTimeAsync(2000);
-      expect(connection.submitResults).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(500);
       arrivals.next();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(connection.submitResults).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(31000);
       expect(connection.submitResults).toHaveBeenCalledTimes(4);
       await vi.advanceTimersByTimeAsync(59999);
