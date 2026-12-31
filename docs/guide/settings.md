@@ -3,6 +3,8 @@
 The sections are on the left side of the Settings page. To keep your changes, press
 **Save Settings**. The instruments disconnect for a few seconds when you save.
 
+If you see the sign ⓘ beside a name, press it to read an explanation.
+
 Three things do not need **Save Settings**:
 
 - Result forwarding has its own button.
@@ -66,7 +68,8 @@ correct, the instrument opens automatically.
 
 To add an instrument:
 
-1. Press **Add Instrument**.
+1. Press **Add Instrument**. Before the first instrument is added, this button is
+   also on the console.
 2. Choose the **Analyzer Type**. The tool then suggests the protocol.
 3. Enter the name of the instrument.
 4. Choose the **Connection Mode**.

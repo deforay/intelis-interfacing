@@ -46,7 +46,7 @@ This works only if the tool uses a MySQL database.
 3. Press **Re-sync Selected**.
 4. Read the message at the bottom. If it says that a result could not be marked,
    select that result and press **Re-sync Selected** again.
-5. Choose **All results** and press **Refresh**. The results now show `Not yet`.
+5. Choose **All results**. The results now show `Not yet`.
 6. Press **Refresh** again after some time. When the LIS has the results, they show
    `Yes`.
 
