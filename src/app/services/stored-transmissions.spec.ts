@@ -338,6 +338,154 @@ describe('reprocessing', () => {
     expect(repeat[0]).toMatchObject({ order_id: 'VL260004', results: 'Invalid run', transmission_id: transmission.transmission_id });
   });
 
+  // The LIS has the wrong value as its newest one until the correct one is sent again
+  it('stores the correct result again after a wrong rule was used and then corrected', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    await s.receive(mllp(COBAS_4800_MESSAGE));
+    const values = () => s.rows("SELECT results, repeated, lims_sync_status FROM orders WHERE order_id = 'VL260004' ORDER BY id");
+
+    s.setInstrument({ resultRules: [{ match: 'exact', value: 'Invalid', replaceWith: 'Not Detected' }] });
+    await s.processor.reprocessMatching('sqlite', {});
+    s.database.exec('UPDATE orders SET lims_sync_status = 1');
+    s.setInstrument({ resultRules: [] });
+
+    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 1, unchanged: COBAS_4800_RUN.length - 1 });
+    expect(values()).toEqual([
+      { results: 'Invalid', repeated: 0, lims_sync_status: 1 },
+      { results: 'Not Detected', repeated: 1, lims_sync_status: 1 },
+      { results: 'Invalid', repeated: 1, lims_sync_status: 0 }
+    ]);
+    // Only one time
+    expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0, unchanged: COBAS_4800_RUN.length });
+  });
+
+  describe('when the sample was tested again', () => {
+    const LATER = COBAS_4800_MESSAGE.replace('MSG-4800-RUN', 'MSG-4800-LATER').replaceAll('Invalid', 'Target Not Detected');
+    const wrongRule = (value: string) => ({ resultRules: [{ match: 'contains', value, replaceWith: 'Wrong' }] });
+    const newest = (s: Setup) => s.rows("SELECT results FROM orders WHERE order_id = 'VL260004' ORDER BY id DESC LIMIT 1")[0].results;
+
+    it('does not send the older result after the newer one', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      s.setInstrument(wrongRule('d'));
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(newest(s)).toBe('Wrong');
+      s.setInstrument({ resultRules: [] });
+      await s.receive(mllp(LATER));
+
+      await s.processor.reprocessMatching('sqlite', {});
+
+      expect(newest(s)).toBe('Target Not Detected');
+    });
+
+    it('does not send the older result after a newer one that reprocessing recovered', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      const last = s.rows('SELECT MAX(id) AS id FROM orders')[0].id;
+      await s.receive(mllp(LATER));
+      // As when the version of that day could not read it
+      s.database.exec(`DELETE FROM orders WHERE id > ${last}`);
+
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(newest(s)).toBe('Target Not Detected');
+
+      expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0 });
+      expect(newest(s)).toBe('Target Not Detected');
+    });
+
+    it('sends the newer result last when only the older transmission is reprocessed', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      await s.receive(mllp(LATER));
+      s.database.exec('UPDATE orders SET lims_sync_status = 1');
+      s.setInstrument(wrongRule('i'));
+      const counted = () => s.dbService.recordTelemetryEvent.mock.calls.filter(([event]: any) => event.eventType === 'test.processed').length;
+      const before = counted();
+
+      const status = await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
+
+      // The statistics do not count the copies as tests
+      const copies = s.rows("SELECT id FROM orders WHERE repeated = 1 AND results <> 'Wrong'").length;
+      expect(copies).toBeGreaterThan(0);
+      expect(counted() - before).toBe(status.saved - copies);
+      const stored = s.rows("SELECT * FROM orders WHERE order_id = 'VL260004' ORDER BY id");
+      expect(stored.map(row => row.results)).toEqual(['Invalid', 'Target Not Detected', 'Wrong', 'Target Not Detected']);
+      const { id, ingestion_id, repeated, lims_sync_status, added_on, ...copy } = stored[3];
+      expect({ repeated, lims_sync_status }).toEqual({ repeated: 1, lims_sync_status: 0 });
+      expect(ingestion_id).not.toBe(stored[1].ingestion_id);
+      expect(stored[1]).toMatchObject(copy);
+      // Only one time
+      expect(await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1))).toMatchObject({ saved: 0 });
+    });
+
+    it('goes by the test time when the instrument sends an old result late', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      const timed = (message: string, year: string) => message.replace(/^(OBX.*\|)20\d\d(\d{10})/gm, `$1${year}$2`);
+      expect(timed(LATER, '2027')).not.toBe(LATER);
+      await s.receive(mllp(timed(LATER, '2027')));
+      await s.receive(mllp(timed(COBAS_4800_MESSAGE, '2026')));
+      expect(newest(s)).toBe('Invalid');
+
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(newest(s)).toBe('Target Not Detected');
+      expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0 });
+
+      s.setInstrument(wrongRule('i'));
+      await s.processor.reprocessMatching('sqlite', {});
+      expect(newest(s)).toBe('Target Not Detected');
+    });
+
+    it('sends nothing again when it is not certain which result is the latest one', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      await s.receive(mllp(COBAS_4800_MESSAGE));
+      await s.receive(mllp(LATER));
+      // As with raw data that only MySQL has
+      s.database.exec('UPDATE orders SET result_accepted_date_time = NULL');
+      s.database.exec("UPDATE orders SET transmission_id = 'not-here' WHERE results = 'Target Not Detected'");
+      s.setInstrument(wrongRule('i'));
+
+      await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, 1));
+
+      expect(s.rows("SELECT results FROM orders WHERE order_id = 'VL260004' ORDER BY id").map(row => row.results))
+        .toEqual(['Invalid', 'Target Not Detected', 'Wrong']);
+      expect(await s.dbService.latestResult(s.rows("SELECT * FROM orders WHERE order_id = 'VL260004' LIMIT 1")[0])).toBeUndefined();
+    });
+
+    it('does not take an older test as the latest one because a test time between them is missing', async () => {
+      const s = setup('hl7', 'roche-cobas-4800');
+      for (const [index, time] of ['2026-01-01 12:00:00', null, '2026-01-01 10:00:00'].entries()) {
+        s.database.prepare("INSERT INTO raw_data (data, machine, transmission_id) VALUES ('x', 'ANALYZER-1', ?)").run(`t${index}`);
+        s.database.prepare("INSERT INTO orders (order_id, test_type, results, transmission_id, result_accepted_date_time, ingestion_id) VALUES ('S1', 'VL', ?, ?, ?, ?)")
+          .run(`${index}`, `t${index}`, time, `i${index}`);
+      }
+
+      expect(await s.dbService.latestResult({ order_id: 'S1', test_type: 'VL' })).toBeUndefined();
+    });
+
+    // The letter i is in the older value only, the letter d is in both
+    for (const [changed, letter] of [['only the older one', 'i'], ['both', 'd']]) {
+      it(`sends only the newer result again when ${changed} had the wrong value`, async () => {
+        const s = setup('hl7', 'roche-cobas-4800');
+        await s.receive(mllp(COBAS_4800_MESSAGE));
+        await s.receive(mllp(LATER));
+        s.setInstrument(wrongRule(letter));
+        await s.processor.reprocessRawData(s.rows('SELECT * FROM raw_data ORDER BY id').slice(0, letter === 'i' ? 1 : 2));
+        // As versions before 5.0.3 left it, with the older result as the newest row
+        if (letter === 'i') s.database.exec("DELETE FROM orders WHERE repeated = 1 AND results = 'Target Not Detected'");
+        const count = () => s.rows("SELECT id FROM orders WHERE order_id = 'VL260004'").length;
+        const before = count();
+        expect(newest(s)).toBe('Wrong');
+        s.setInstrument({ resultRules: [] });
+
+        await s.processor.reprocessMatching('sqlite', {});
+
+        expect(newest(s)).toBe('Target Not Detected');
+        expect(count()).toBe(before + 1);
+        expect(await s.processor.reprocessMatching('sqlite', {})).toMatchObject({ saved: 0 });
+      });
+    }
+  });
+
   it('counts an analyzer\'s order query as holding no results, not as a failure', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
     const query = [

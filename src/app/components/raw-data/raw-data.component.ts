@@ -284,7 +284,9 @@ export class RawDataComponent implements OnInit, OnDestroy {
     if (!await this.confirmed(this.total, scope)) {
       return;
     }
-    await this.run(`${this.total} raw data entries (${scope})`, () => this.rawDataProcessor.reprocessMatching(store, filter));
+    // The text can be a sample ID, which does not belong in a log
+    const logged = this.describeFilter({ ...filter, search: filter.search && '…' });
+    await this.run(`${this.total} raw data entries (${logged})`, () => this.rawDataProcessor.reprocessMatching(store, filter));
   }
 
   /**

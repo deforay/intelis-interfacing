@@ -1069,6 +1069,7 @@ export class DatabaseService {
   }
 
   private recordProcessedTest(orderData: any): void {
+    if (orderData.is_copy) return;
     const testOccurredAt = orderData.analysed_date_time
       || orderData.authorised_date_time
       || orderData.result_accepted_date_time;
@@ -1912,6 +1913,60 @@ export class DatabaseService {
         AND (instrument_id IN (?, ?) OR machine_used IN (?, ?) OR COALESCE(instrument_id, machine_used) IS NULL)
         AND COALESCE(test_type, '') = COALESCE(?, '')`;
     return this.foundInEitherStore(sql, [record.order_id, ...names, ...names, record.test_type ?? null], record.order_id);
+  }
+
+  /**
+   * The row of this sample and test that was stored last, and the rows of the
+   * latest result, one for each unit. The latest result has the newest test
+   * time. When two times are the same, or one is missing, the transmission
+   * that arrived later counts. Only the last reading of a transmission counts,
+   * because an older version can have read it in a wrong way. Results of every
+   * instrument count, because the LIS sees one sample and one test. Undefined
+   * when it is not certain which result is the latest one.
+   */
+  public async latestResult(record: any): Promise<{ storedLast: any; latest: any[] } | undefined> {
+    const rows = await this.execSqlite(
+      `SELECT id, results, test_unit, transmission_id, result_accepted_date_time AS tested,
+         (SELECT MIN(raw_data.id) FROM raw_data WHERE raw_data.transmission_id = orders.transmission_id) AS arrival
+       FROM orders WHERE order_id = ? AND COALESCE(test_type, '') = COALESCE(?, '')
+       ORDER BY arrival, id`,
+      [record.order_id, record.test_type ?? null]);
+    if (rows.length === 0) return undefined;
+
+    const readings = [...new Map<any, any>(rows.map((row: any) => [row.transmission_id ?? row.id, row])).values()];
+    const last = readings.reduce((latest, reading) => this.isLaterResult(reading, latest) ? reading : latest, readings[0]);
+    // With a missing time, a result can be later than the one before it and still not the latest
+    if (!readings.every(reading => reading === last || this.isLaterResult(last, reading))) return undefined;
+    const ofLast = rows.filter((row: any) => row.id === last.id
+      || (last.transmission_id && row.transmission_id === last.transmission_id && row.tested === last.tested));
+    return {
+      storedLast: rows.reduce((newest: any, row: any) => row.id > newest.id ? row : newest, rows[0]),
+      latest: [...new Map<any, any>(ofLast.map((row: any) => [row.test_unit, row])).values()]
+    };
+  }
+
+  private isLaterResult(one: any, other: any): boolean | undefined {
+    if (one.tested && other.tested && one.tested !== other.tested) return one.tested > other.tested;
+    if (one.arrival !== null && other.arrival !== null) return one.arrival > other.arrival;
+    // Results from before 4.8.0 can have no transmission
+    if (!one.transmission_id && !other.transmission_id) return one.id > other.id;
+    if (one.tested && other.tested && !(one.transmission_id && other.transmission_id)) return !!one.transmission_id;
+    return undefined;
+  }
+
+  /** Copies of these results, to store and send as new ones. */
+  public async copiesOf(results: any[]): Promise<any[]> {
+    const rows = await this.execSqlite(
+      'SELECT * FROM orders WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id', [JSON.stringify(results.map(row => row.id))]);
+    return rows.map(({ id, ingestion_id, added_on, lims_sync_status, lims_sync_date_time, mysql_inserted,
+      mysql_status_synced, result_webhook_status, is_printed, printed_at, ...result }: any) => ({
+      ...result,
+      // SQLite keeps the name 001 as the number 1 here, and as text in machine_used
+      instrument_id: result.machine_used ?? result.instrument_id,
+      repeated: 1,
+      // Not a column. The usage statistics count a test one time.
+      is_copy: true
+    }));
   }
 
   private async foundInEitherStore(sql: string, params: any[], orderId: string): Promise<boolean> {

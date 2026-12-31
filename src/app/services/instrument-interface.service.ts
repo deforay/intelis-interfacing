@@ -1090,7 +1090,7 @@ export class InstrumentInterfaceService {
     const records = sampleResults.map(sampleResult =>
       sampleResult ? this.resultRecord(sampleResult, instrumentConnectionData, options) : null
     );
-    const stored = await Promise.all(records.map(record => record ? this.storedState(record, options.storedUnder) : null));
+    const stored = await Promise.all(records.map(record => record ? this.storedState(record, records, options.storedUnder) : null));
 
     const outcomes: boolean[] = [];
     for (let index = 0; index < records.length; index++) {
@@ -1111,6 +1111,14 @@ export class InstrumentInterfaceService {
       }
       outcomes.push(await this.recordResult(record, sampleResults[index], instrumentConnectionData, options));
     }
+
+    for (let index = 0; index < records.length; index++) {
+      const record = records[index];
+      const isFirst = record && records.findIndex(other => other && this.sameSampleAndTest(other, record)) === index;
+      if (isFirst && !await this.keepLatestLast(record, instrumentConnectionData, options)) {
+        outcomes[index] = false;
+      }
+    }
     return outcomes;
   }
 
@@ -1118,16 +1126,57 @@ export class InstrumentInterfaceService {
    * Whether a result exactly like this one is stored, and whether any result
    * is stored for the same sample and test. Not knowing is no reason to lose
    * a result: when the check fails, the result is stored.
+   * @param readNow every result that the transmission gives now
    */
-  private async storedState(record: any, storedUnder?: string): Promise<{ identical: boolean; earlier: boolean }> {
+  private async storedState(record: any, readNow: any[], storedUnder?: string): Promise<{ identical: boolean; earlier: boolean }> {
     try {
       if (await this.dbService.findIdenticalResult(record, storedUnder)) {
-        return { identical: true, earlier: true };
+        return { identical: !await this.isReplaced(record, readNow), earlier: true };
       }
       return { identical: false, earlier: await this.dbService.hasEarlierResult(record, storedUnder) };
     } catch (error) {
       console.error('Could not check for an identical stored result:', error);
       return { identical: false, earlier: false };
+    }
+  }
+
+  /**
+   * Whether this result is the latest one of the sample, and another value was
+   * stored after it. WHY: after a wrong result rule and its correction, the LIS
+   * has the wrong value as the newest one.
+   */
+  private async isReplaced(record: any, readNow: any[]): Promise<boolean> {
+    const known = await this.dbService.latestResult(record);
+    return !!known && !!record.transmission_id && known.latest[0].transmission_id === record.transmission_id
+      && !readNow.some(other => other && this.sameSampleAndTest(other, record)
+        && String(other.results ?? '') === String(known.storedLast.results ?? ''));
+  }
+
+  private sameSampleAndTest(one: any, other: any): boolean {
+    return one.order_id === other.order_id && (one.test_type ?? '') === (other.test_type ?? '');
+  }
+
+  /**
+   * Stores the latest result of the sample again if a result from another
+   * transmission with another value was stored after it. The LIS then gets the
+   * latest result last, also when only an older transmission is reprocessed.
+   */
+  private async keepLatestLast(record: any, instrumentConnectionData: InstrumentConnectionStack, options: ResultSaveOptions): Promise<boolean> {
+    try {
+      const known = await this.dbService.latestResult(record);
+      if (!known || known.latest.some(row => row.id === known.storedLast.id
+        || (row.transmission_id && row.transmission_id === known.storedLast.transmission_id)
+        || String(row.results ?? '') === String(known.storedLast.results ?? ''))) {
+        return true;
+      }
+      let allSaved = true;
+      for (const copy of await this.dbService.copiesOf(known.latest)) {
+        allSaved = await this.recordResult(copy, copy, instrumentConnectionData, options) && allSaved;
+      }
+      return allSaved;
+    } catch (error) {
+      console.error('Could not check which result is the latest one:', error);
+      return false;
     }
   }
 
