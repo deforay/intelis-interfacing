@@ -66,7 +66,7 @@ describe('HL7 over the wire', () => {
     // analyzers have always been answered with R22.
     for (const [type, answer] of [
       ['ORU^R01', 'ACK^R01^ACK'], ['ORU^R32^ORU_R30', 'ACK^R32^ACK'], ['OUL^R22^OUL_R22', 'ACK^R22^ACK'],
-      ['QBP^Q11^QBP_Q11', 'ACK^R22^ACK'], ['ORU', 'ACK^R22^ACK'], ['', 'ACK^R22^ACK']
+      ['QBP^Q11^QBP_Q11', 'ACK^R22^ACK'], ['QRY^R02', 'ACK^R22^ACK'], ['ORU', 'ACK^R22^ACK'], ['', 'ACK^R22^ACK']
     ]) {
       it(`answers a message of type "${type}" with ${answer}`, async () => {
         const wire = harness();
@@ -354,6 +354,17 @@ describe('HL7 over the wire', () => {
         expect(wire.raw()).toHaveLength(1);
       });
     }
+
+    it('counts a result without a specimen as not read, so that reprocessing does not report success', () => {
+      const wire = harness();
+      const unreadable = { count: 0 };
+
+      const results = wire.service.readHL7Results(wire.connection, MISSING_SPM + CR + GENERIC_HIV_VL, false, unreadable);
+
+      expect(results).toHaveLength(1);
+      expect(unreadable.count).toBe(1);
+      expect(wire.failures()).toEqual([]);
+    });
 
     it('reports nothing for a message that has no result', async () => {
       const wire = harness();

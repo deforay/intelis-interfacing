@@ -278,7 +278,9 @@ export class InstrumentInterfaceService {
     const characterSet = message.get('MSH.18')?.toString() ?? 'UNICODE UTF-8';
     const messageProfileIdentifier = message.get('MSH.21')?.toString() ?? '';
     const hl7Version = message.get('MSH.12')?.toString() ?? '2.5.1';
-    const event = message.get('MSH.9.2')?.toString() ?? '';
+    // Only a result is answered with its own event, a query such as QRY^R02 is not
+    const isResult = ['ORU', 'OUL'].includes(message.get('MSH.9.1')?.toString());
+    const event = isResult ? message.get('MSH.9.2')?.toString() : undefined;
     // The answer goes to the connection that the message came through, also if
     // the instrument has opened another one since.
     const receivedThrough = { instrumentId: instrumentConnectionData.instrumentId, connectionSocket: instrumentConnectionData.connectionSocket };

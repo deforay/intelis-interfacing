@@ -52,7 +52,7 @@ export class HL7HelperService {
    * @param messageProfileIdentifier Message profile identifier for MSH-21
    * @param hl7Version HL7 version for MSH-12 (default: 2.5.1)
    * @param code AA when the message is saved, AR when it could not be saved
-   * @param event Event of the received message (its MSH-9.2)
+   * @param event Event of the received result (its MSH-9.2), R22 for any other message
    * @returns The ACK, framed for MLLP
    */
   generateHL7ACK(messageID: string | number, characterSet: string, messageProfileIdentifier: string, hl7Version = '2.5.1', code: 'AA' | 'AR' = 'AA', event = 'R22'): string {
@@ -125,7 +125,7 @@ export class HL7HelperService {
  * @param messageProfileIdentifier Message profile identifier
  * @param hl7Version HL7 version (default: 2.5.1)
  * @param code AA when the message is saved, AR when it could not be saved
- * @param event Event of the received message (its MSH-9.2)
+ * @param event Event of the received result (its MSH-9.2), R22 for any other message
  */
   sendHL7ACK(instrumentConnectionData: any, msgID: string, characterSet: string = 'UNICODE UTF-8', messageProfileIdentifier: string = '', hl7Version: string = '2.5.1', code: 'AA' | 'AR' = 'AA', event = 'R22'): void {
     try {
