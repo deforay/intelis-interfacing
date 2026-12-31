@@ -1865,15 +1865,16 @@ export class DatabaseService {
   /**
    * The condition that a stored result is the one in `record`: same sample,
    * test, value, unit, notes, status, operator and times, from the same
-   * instrument or from a row that never recorded its instrument. SQLite keeps
-   * the instrument_id `001` as the number 1, and machine_used as text. A value
-   * stored before results_as_sent existed is compared as stored. The sample
-   * ID is compared again exactly once read, since MySQL's usual collations
-   * ignore case and trailing spaces.
+   * instrument or from a row that never recorded its instrument. The instrument
+   * is the same one when only capital letters or spaces of its name changed, as
+   * in `instrumentNamed`. SQLite keeps the instrument_id `001` as the number 1,
+   * and machine_used as text. A value stored before results_as_sent existed is
+   * compared as stored. The sample ID is compared again exactly once read,
+   * since MySQL's usual collations ignore case and trailing spaces.
    */
   private static readonly IDENTICAL_RESULT_SQL = `SELECT order_id FROM orders
     WHERE order_id = ?
-      AND (instrument_id = ? OR machine_used = ? OR COALESCE(instrument_id, machine_used) IS NULL)
+      AND (instrument_id = ? OR LOWER(TRIM(machine_used)) = LOWER(TRIM(?)) OR COALESCE(instrument_id, machine_used) IS NULL)
       AND COALESCE(test_id, '') = COALESCE(?, '')
       AND COALESCE(test_type, '') = COALESCE(?, '')
       AND COALESCE(results, '') = COALESCE(?, '')
@@ -1906,7 +1907,7 @@ export class DatabaseService {
     const instrument = record.instrument_id ?? record.machine_used ?? null;
     const sql = `SELECT order_id FROM orders
       WHERE order_id = ?
-        AND (instrument_id = ? OR machine_used = ? OR COALESCE(instrument_id, machine_used) IS NULL)
+        AND (instrument_id = ? OR LOWER(TRIM(machine_used)) = LOWER(TRIM(?)) OR COALESCE(instrument_id, machine_used) IS NULL)
         AND COALESCE(test_type, '') = COALESCE(?, '')`;
     return this.foundInEitherStore(sql, [record.order_id, instrument, instrument, record.test_type ?? null], record.order_id);
   }

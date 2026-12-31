@@ -86,6 +86,37 @@ describe('RawDataProcessorService', () => {
     expect(instrumentInterface.processHL7Message).not.toHaveBeenCalled();
   });
 
+  it('gives each reason once, also when thousands of transmissions fail', async () => {
+    const { service } = createService();
+    const data = 'MSH|^~\\&|UNKNOWN|LAB001|LIS|LAB001|20260714113000||OUL^R22|MSG-002|P|2.5.1';
+
+    const result = await service.reprocessRawData(
+      Array.from({ length: 500 }, (_, index) => ({ id: index + 1, instrument_id: index % 2 ? 'OLD-1' : 'OLD-2', data })));
+
+    expect(result.failed).toBe(500);
+    expect(result.errors).toHaveLength(2);
+    expect(result.errors.join()).toContain('OLD-1');
+  });
+
+  it('keeps the outcome of a run until it is closed, and does not lose a run that is active', async () => {
+    const { service, instrumentInterface } = createService();
+    let status: any;
+    service.getReprocessingStatus().subscribe(value => { status = value; });
+    let finish: (saved: boolean[]) => void;
+    instrumentInterface.processHL7Message.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    const run = service.reprocessRawData([{ id: 1, instrument_id: 'ANALYZER-1', data: 'MSH|^~\\&|A' }]);
+    await vi.waitFor(() => expect(finish).toBeDefined());
+
+    service.clearOutcome();
+    expect(status).toMatchObject({ inProgress: true, totalCount: 1 });
+
+    finish([true]);
+    await run;
+    expect(status).toMatchObject({ inProgress: false, totalCount: 1, success: 1 });
+    service.clearOutcome();
+    expect(status.totalCount).toBe(0);
+  });
+
   it('does not reprocess the data of a removed instrument as another one with a similar name', async () => {
     const { service, instrumentInterface } = createService();
     const data = 'MSH|^~\\&|ANALYZER|LAB001|LIS|LAB001|20260714113000||OUL^R22|MSG-002|P|2.5.1';
