@@ -85,7 +85,10 @@ export class ResultWebhookSyncService implements OnDestroy {
       // Nothing in a refused batch is marked: every row stays pending.
       this.logFailure(response.error?.code || 'result_forwarding_failed', response.error?.message);
       if (!RESULT_WEBHOOK_CONTENT_REJECTION_STATUSES.includes(response.error?.httpStatus)) {
-        // The receiver is unreachable or refuses everything: stop and back off.
+        // A separately submitted row can be refused just like one from
+        // a split batch. A wider outage ends the pass for the whole queue.
+        if (batch.length === 1 && response.error?.httpStatus) this.refused.add(batch[0].id);
+        else this.refused.clear();
         this.continuation = 'retry';
         return false;
       }

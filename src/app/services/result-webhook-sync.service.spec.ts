@@ -172,6 +172,28 @@ describe('ResultWebhookSyncService', () => {
     expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
   });
 
+  it('returns to deferred results when the last row is refused on its own', async () => {
+    const { service, database, webhook } = createService();
+    let waiting = [1, 2, 3, 4].map(id => ({ id }));
+    database.fetchPendingResultWebhookResults.mockImplementation(async (_most: number, skip: number[]) =>
+      ({ results: waiting.filter(row => !skip.includes(row.id)), hasMore: false }));
+    database.markResultWebhookDelivered.mockImplementation(async (ids: number[]) => {
+      waiting = waiting.filter(row => !ids.includes(row.id));
+    });
+    let recovered = false;
+    webhook.submit.mockImplementation(async (rows: { id: number }[]) => {
+      if (rows.length > 1) return { ok: false, error: { code: 'http_413', httpStatus: 413 } };
+      if (rows[0].id === 4) return { ok: false, error: { code: 'http_409', httpStatus: 409 } };
+      return recovered ? { ok: true } : { ok: false, error: { code: 'http_422', httpStatus: 422 } };
+    });
+    await (service as any).synchronize();
+    recovered = true;
+    await (service as any).synchronize();
+    expect(webhook.submit).toHaveBeenLastCalledWith([{ id: 4 }]);
+    await (service as any).synchronize();
+    expect(waiting).toEqual([{ id: 4 }]);
+  });
+
   it.each([422, 409])('delivers later results although the first ones always get HTTP %i', async status => {
     const { service, database, webhook } = createService();
     let waiting = Array.from({ length: 60 }, (_, index) => ({ id: index + 1 }));
