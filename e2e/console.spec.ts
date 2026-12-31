@@ -319,7 +319,7 @@ test.describe('Console', () => {
     }
   });
 
-  test('asks before it leaves Settings with changes that are not saved', async () => {
+  test('opens the form of the first instrument from the console, with its help closed', async () => {
     await start([]);
     await expect(page.getByRole('heading', { name: 'No Instruments Added' })).toBeVisible();
     await page.getByRole('link', { name: 'Add Instrument' }).click();
@@ -330,7 +330,21 @@ test.describe('Console', () => {
     await expect(help).toHaveCount(0);
     await page.locator('.form-group', { hasText: 'Connection Mode' }).getByRole('button', { name: 'Help' }).click();
     await expect(help).toBeVisible();
-    await page.getByText('System', { exact: true }).click();
+  });
+
+  test('does not ask to enter an address on the instrument that no instrument can reach', async () => {
+    await start([instrument('HL7-1', PORT, 1)]);
+    await open('Settings');
+    await page.locator('app-settings').getByText('Instruments', { exact: true }).first().click();
+    await expect(page.getByText('Only programs on this computer can connect. For a separate instrument')).toBeVisible();
+    await page.locator('.form-group', { hasText: 'IP Address' }).getByRole('button', { name: 'Help' }).click();
+    await expect(page.locator('.help-tip-text')).toHaveText('An instrument on the network cannot connect to this address.');
+  });
+
+  test('asks before it leaves Settings with changes that are not saved', async () => {
+    await start([instrument('HL7-1', PORT, 1)]);
+    await open('Settings');
+    // Only one field changes. Adding an instrument is a change of its own.
     await page.getByLabel('Lab Name').first().fill('Changed Lab');
 
     await open('Results');

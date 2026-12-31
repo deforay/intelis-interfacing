@@ -1102,6 +1102,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     const address: string = instrument.get('analyzerMachineHost').value;
     if (instrument.get('interfaceConnectionMode').value !== 'tcpserver') return 'The IP address of the instrument.';
     if (address === '0.0.0.0') return 'The tool uses every IP address of this computer. Enter one of them on the instrument.';
+    if (address?.startsWith('127.')) return 'An instrument on the network cannot connect to this address.';
     return 'Enter this address and port on the instrument.';
   }
 
