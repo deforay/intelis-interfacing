@@ -87,9 +87,8 @@ describe('ResultWebhookSyncService', () => {
       expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[7]]]);
       webhook.submit.mockResolvedValue({ ok: true });
       await vi.advanceTimersByTimeAsync(1);
-      expect(webhook.submit).toHaveBeenCalledTimes(4);
-      expect(webhook.submit.mock.calls.at(-1)[0].map((row: any) => row.id)).toEqual([8, 9]);
-      expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[7]], [[8, 9]]]);
+      expect(webhook.submit.mock.calls.slice(3).map(([batch]: any[]) => batch.map(row => row.id))).toEqual([[8], [9]]);
+      expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[7]], [[8]], [[9]]]);
       expect(waiting).toEqual([]);
     } finally {
       service.ngOnDestroy();
@@ -172,7 +171,7 @@ describe('ResultWebhookSyncService', () => {
     expect(database.markResultWebhookDelivered).not.toHaveBeenCalled();
   });
 
-  it('resumes a split batch when the receiver allows only one request per retry window', async () => {
+  it.each([429, 503])('resumes a split batch when the receiver limits requests with HTTP %i', async status => {
     const { service, database, webhook } = createService();
     let waiting = [...pending];
     let available = true;
@@ -182,7 +181,7 @@ describe('ResultWebhookSyncService', () => {
       waiting = waiting.filter(row => !ids.includes(row.id));
     });
     webhook.submit.mockImplementation(async (batch: any[]) => {
-      if (!available) return { ok: false, error: { httpStatus: 429 } };
+      if (!available) return { ok: false, error: { httpStatus: status } };
       available = false;
       return batch.length > 1 ? { ok: false, error: { httpStatus: 413 } } : { ok: true };
     });
@@ -203,10 +202,12 @@ describe('ResultWebhookSyncService', () => {
       .mockImplementation(async (batch: any[]) => batch[0].id === 1 ? { ok: true } : { ok: false, error: { httpStatus: 500 } });
     await (service as any).synchronize();
     await (service as any).synchronize();
+    expect(webhook.submit.mock.calls[2][0].map((row: any) => row.id)).toEqual([2, 3]);
+    await (service as any).synchronize();
     expect(database.markResultWebhookDelivered.mock.calls).toEqual([[[1]]]);
   });
 
-  it('keeps a refused row deferred through a rate limit and waits before retrying the other rows', async () => {
+  it.each([429, 503])('preserves deferrals and waits to retry the other rows after HTTP %i', async status => {
     const { service, database, webhook } = createService();
     const arrivals = new Subject<void>();
     Object.assign(database, { resultRecorded$: arrivals });
@@ -214,7 +215,7 @@ describe('ResultWebhookSyncService', () => {
     database.fetchPendingResultWebhookResults.mockImplementation(async (_limit: number, skip: number[]) =>
       ({ results: rows.filter(row => !skip.includes(row.id)), hasMore: false }));
     webhook.submit.mockResolvedValueOnce({ ok: false, error: { httpStatus: 422 } })
-      .mockResolvedValueOnce({ ok: false, error: { httpStatus: 429 } })
+      .mockResolvedValueOnce({ ok: false, error: { httpStatus: status } })
       .mockResolvedValue({ ok: true });
     vi.useFakeTimers();
     try {

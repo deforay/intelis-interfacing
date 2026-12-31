@@ -135,7 +135,10 @@ refused result stays queued and is retried. If the first three single-result
 requests are all refused, the remaining results in that request wait for the
 next retry. The next retry starts with the results after the refused ones, so
 refused results do not hold back later ones. When every other result had its
-turn, the refused ones are sent again.
+turn, the refused ones are sent again. If a connection breaks or the receiver
+returns HTTP 429 or 503 while taking individual results, the sender resumes
+those individual requests after the retry delay. This avoids spending the
+next available request on a batch the receiver has already refused.
 
 A failed request is retried after 30 seconds. Each further failure doubles the
 wait, up to 15 minutes. While results are being delivered, the next page of
