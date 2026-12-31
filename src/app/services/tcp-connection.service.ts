@@ -85,6 +85,14 @@ export class TcpConnectionService implements OnDestroy {
     }
   }
 
+  /** End the old byte stream before another socket can supply its first byte. */
+  private releaseSocket(connection: InstrumentConnectionStack): void {
+    connection.connectionSocket = null;
+    connection.onReceiveEnd?.();
+    connection.onReceiveEnd = undefined;
+    connection.transmissionStatusSubject?.next(false);
+  }
+
   // Method used to connect to the Testing Machine
   connect(connectionParams: ConnectionParams, handleTCPCallback: (connectionIdentifierKey: string, data: any) => void) {
 
@@ -159,7 +167,6 @@ export class TcpConnectionService implements OnDestroy {
         reuseAddress: true
       });
 
-      const sockets = [];
       instrumentConnectionData.connectionServer.on('connection', (socket) => {
         const clientAddress = socket.remoteAddress;
         this.utilitiesService.logger('info', `Client ${clientAddress} has connected to the Interfacing Server ${connectionParams.host}:${connectionParams.port}`, instrumentConnectionData.instrumentId);
@@ -168,9 +175,16 @@ export class TcpConnectionService implements OnDestroy {
         instrumentConnectionData.reconnectAttempts = 0;
         this.recordConnectionSuccess(connectionParams);
 
-        // confirm socket connection from client
-        sockets.push(socket);
+        // An instrument can reconnect before its previous socket closes.
+        const previous = instrumentConnectionData.connectionSocket;
+        if (previous) {
+          this.releaseSocket(instrumentConnectionData);
+          previous.end();
+        }
         instrumentConnectionData.connectionSocket = socket;
+        socket.on('error', error => {
+          this.utilitiesService.logger('error', `Socket error: ${error.message}`, instrumentConnectionData.instrumentId);
+        });
 
         // Enable TCP keep-alive with a 1-minute interval (kept as it's essential)
         socket.setKeepAlive(true, 60000);
@@ -185,6 +199,7 @@ export class TcpConnectionService implements OnDestroy {
         });
 
         socket.on('data', (data: any) => {
+          if (instrumentConnectionData.connectionSocket !== socket) return;
           // Only update status to true if it's currently false (connection recovery)
           if (!instrumentConnectionData.statusSubject.value) {
             instrumentConnectionData.statusSubject.next(true);
@@ -206,26 +221,15 @@ export class TcpConnectionService implements OnDestroy {
 
         // Add a 'close' event handler to this instance of socket
         socket.on('close', (hadError) => {
-          if (instrumentConnectionData.errorOccurred) {
-            instrumentConnectionData.errorOccurred = false;
-            return;
-          }
-          const index = sockets.findIndex(function (o) {
-            return o.remoteAddress === socket.remoteAddress && o.remotePort === socket.remotePort;
-          });
-          if (index !== -1) {
-            sockets.splice(index, 1);
-          }
+          if (instrumentConnectionData.connectionSocket !== socket) return;
+          this.releaseSocket(instrumentConnectionData);
           const msg = hadError
             ? `Client ${socket.remoteAddress}:${socket.remotePort} disconnected with error`
             : `Client ${socket.remoteAddress}:${socket.remotePort} disconnected normally`;
 
           const logType = hadError ? 'error' : 'info';
           this.utilitiesService.logger(logType, msg, instrumentConnectionData.instrumentId);
-          // An older connection can close after the instrument opened a new one
-          if (!this.isActuallyConnected(connectionParams)) {
-            instrumentConnectionData.statusSubject.next(false);
-          }
+          instrumentConnectionData.statusSubject.next(false);
         });
 
       });
@@ -243,7 +247,8 @@ export class TcpConnectionService implements OnDestroy {
       });
 
     } else if (connectionParams.connectionMode === 'tcpclient') {
-      instrumentConnectionData.connectionSocket = this.socketClient = new this.net.Socket();
+      const socket = new this.net.Socket();
+      instrumentConnectionData.connectionSocket = this.socketClient = socket;
       this.clientConnectionOptions = {
         port: connectionParams.port,
         host: connectionParams.host,
@@ -258,28 +263,30 @@ export class TcpConnectionService implements OnDestroy {
       }
 
       // Attempt to connect
-      instrumentConnectionData.connectionSocket.connect(this.clientConnectionOptions);
+      socket.connect(this.clientConnectionOptions);
 
       // Set connection timeout for client - disabled for medical devices
-      instrumentConnectionData.connectionSocket.setTimeout(0); // Infinite timeout
+      socket.setTimeout(0); // Infinite timeout
 
       // Enable TCP keep-alive with a 1-minute interval (kept as it's essential)
-      instrumentConnectionData.connectionSocket.setKeepAlive(true, 60000);
+      socket.setKeepAlive(true, 60000);
 
-      instrumentConnectionData.connectionSocket.on('timeout', () => {
+      socket.on('timeout', () => {
         // This should never fire now with setTimeout(0), but keep for safety
         this.utilitiesService.logger('warn', 'Unexpected client socket timeout event', instrumentConnectionData.instrumentId);
       });
 
       // Successful connection
-      instrumentConnectionData.connectionSocket.on('connect', () => {
+      socket.on('connect', () => {
+        if (instrumentConnectionData.connectionSocket !== socket) return;
         instrumentConnectionData.statusSubject.next(true);
         instrumentConnectionData.reconnectAttempts = 0; // Reset retry attempts
         this.utilitiesService.logger('success', 'Connected as client successfully', instrumentConnectionData.instrumentId);
         this.recordConnectionSuccess(connectionParams);
       });
 
-      instrumentConnectionData.connectionSocket.on('data', (data) => {
+      socket.on('data', (data) => {
+        if (instrumentConnectionData.connectionSocket !== socket) return;
         // Only update status to true if it's currently false (connection recovery)
         if (!instrumentConnectionData.statusSubject.value) {
           instrumentConnectionData.statusSubject.next(true);
@@ -296,7 +303,8 @@ export class TcpConnectionService implements OnDestroy {
       });
 
       // Connection closed
-      instrumentConnectionData.connectionSocket.on('error', (err) => {
+      socket.on('error', (err) => {
+        if (instrumentConnectionData.connectionSocket !== socket) return;
         instrumentConnectionData.errorOccurred = true;
         this._handleClientConnectionIssue(
           instrumentConnectionData,
@@ -307,7 +315,8 @@ export class TcpConnectionService implements OnDestroy {
         );
       });
 
-      instrumentConnectionData.connectionSocket.on('close', (hadError) => {
+      socket.on('close', (hadError) => {
+        if (instrumentConnectionData.connectionSocket !== socket) return;
         if (instrumentConnectionData.errorOccurred) {
           // Since the error has already been handled, reset the flag and exit
           instrumentConnectionData.errorOccurred = false;
@@ -480,25 +489,16 @@ export class TcpConnectionService implements OnDestroy {
         instrumentConnectionData.statusSubject.next(false);
         instrumentConnectionData.connectionAttemptStatusSubject.next(false);
 
-        if (instrumentConnectionData.connectionSocket) {
-          // Remove all event listeners
-          instrumentConnectionData.connectionSocket.removeAllListeners();
-
-          // Register the 'close' event listener before ending the socket
-          instrumentConnectionData.connectionSocket.on('close', () => {
-            // Check if the socket is not null before destroying
-            if (instrumentConnectionData.connectionSocket) {
-              instrumentConnectionData.connectionSocket.destroy();
-            }
-          });
-
-          // Register an 'error' event listener
-          instrumentConnectionData.connectionSocket.on('error', (error) => {
+        const socket = instrumentConnectionData.connectionSocket;
+        if (socket) {
+          this.releaseSocket(instrumentConnectionData);
+          socket.removeAllListeners();
+          // This close may run after the next connect. Never destroy its socket.
+          socket.on('close', () => socket.destroy());
+          socket.on('error', (error) => {
             this.utilitiesService.logger('error', `Socket error: ${error}`, instrumentConnectionData.instrumentId);
           });
-
-          // End the socket connection
-          instrumentConnectionData.connectionSocket.end();
+          socket.end();
         }
 
         if (instrumentConnectionData.connectionServer) {

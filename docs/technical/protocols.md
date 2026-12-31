@@ -2,6 +2,12 @@
 
 Two protocols, and the parts of them that cause trouble in the field.
 
+An unfinished HL7 block or checksum frame belongs to one TCP socket.
+When the instrument closes that socket or replaces it with a new one, the
+tool drops the unfinished bytes. It keeps complete HL7 blocks waiting for
+`<CR>`, acknowledged ASTM records and messages waiting to be saved. A late
+close from the previous socket cannot clear the new socket's data.
+
 ## ASTM: E1381 framing, E1394 records
 
 **E1394** defines the records: `H` header, `P` patient, `O` order, `R` result,

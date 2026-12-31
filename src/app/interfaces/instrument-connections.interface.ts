@@ -18,6 +18,7 @@ export interface InstrumentConnectionStack {
   connectionAttemptStatusSubject: BehaviorSubject<boolean>;
   transmissionStatusSubject: BehaviorSubject<boolean>;
   connectionSocket?: any;
+  onReceiveEnd?: () => void;
   connectionServer?: any;
   errorOccurred: boolean;
   reconnectAttempts: number;

@@ -150,12 +150,16 @@ export class InstrumentInterfaceService {
     }
   }
 
-  private clearInstrumentReceiveState(instrumentId: string): void {
+  private endHL7Stream(instrumentId: string): void {
     // A block waiting only for its <CR> is a result the analyzer finished
     // sending. Connecting, reconnecting or disconnecting must not be what
     // loses it, so it is taken before the state it sits in is cleared.
     this.flushPendingTerminator(instrumentId);
     this.clearHL7Buffer(instrumentId);
+  }
+
+  private clearInstrumentReceiveState(instrumentId: string): void {
+    this.endHL7Stream(instrumentId);
     if (this.astmWork.has(instrumentId)) {
       // Complete messages that wait behind a save are saved first
       this.astmHelper.dropPartialFrame(instrumentId);
@@ -991,6 +995,13 @@ export class InstrumentInterfaceService {
       this.utilitiesService.logger('error', `Received data for unknown connection ${connectionIdentifierKey}`, null);
       return;
     }
+    const instrumentId = instrumentConnectionData.instrumentId;
+    instrumentConnectionData.onReceiveEnd ??= () => {
+      // Acknowledged ASTM records and queued saves survive a TCP break.
+      // Only the unfinished frame belongs to this socket.
+      this.endHL7Stream(instrumentId);
+      this.astmHelper.dropPartialFrame(instrumentId);
+    };
     // First ensure the instrument is marked as connected
     instrumentConnectionData.statusSubject.next(true);
 
