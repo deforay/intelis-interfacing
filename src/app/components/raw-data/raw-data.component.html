@@ -1,253 +1,165 @@
-<!-- raw-data.component.html -->
-<div class="app-container">
-  <!-- Header Section -->
-  <header class="app-header">
-    <div class="header-left">
-      <h1 class="page-title">Raw Data</h1>
-      <p class="subtitle">View and reprocess instrument raw data</p>
-    </div>
-    <div class="header-actions">
-      <button type="button"
-              [disabled]="selection.selected.length === 0 || isReprocessing"
-              (click)="reprocessSelected()"
-              class="btn btn-success">
-        <i class="ph ph-arrows-clockwise" [class.icon-spin]="isReprocessing"></i>
-        <span>Reprocess Selected ({{ selection.selected.length }})</span>
-      </button>
-      <button type="button"
-              [disabled]="total === 0 || isReprocessing || loading"
-              (click)="reprocessAllMatching()"
-              class="btn btn-warning"
-              title="Reprocess every transmission the filter matches, on every page">
-        <i class="ph ph-stack"></i>
-        <span>Reprocess All {{ isFiltered ? 'Matching' : '' }} ({{ total | number }})</span>
-      </button>
-    </div>
-  </header>
+<div class="page-head">
+  <h1>Raw Data</h1>
+  <span class="ui-space"></span>
+  @if (!nothingStored) {
+    <button type="button" class="ui-btn" (click)="reprocessAllMatching()" [disabled]="total === 0 || isReprocessing || loading"
+      title="Reprocess the transmissions of all pages">
+      {{ isFiltered ? 'Reprocess All Matching' : 'Reprocess All' }} ({{ total | number }})
+    </button>
+    <button type="button" class="ui-btn ui-btn-primary" (click)="reprocessSelected()"
+      [disabled]="selection.isEmpty() || isReprocessing">
+      Reprocess Selected ({{ selection.selected.length }})
+    </button>
+  }
+</div>
 
-  <!-- Instrument Status Bar -->
-  <div class="status-overview">
-    <div class="status-card" *ngFor="let instrument of availableInstruments">
-      <div class="status-indicator"
-           [ngClass]="{'connected': instrument.isConnected, 'disconnected': !instrument.isConnected}">
-      </div>
-      <div class="status-info">
-        <span class="instrument-name">{{ instrument.connectionParams.instrumentId }}</span>
-        <span class="status-text"
-              [ngClass]="{'connected-text': instrument.isConnected, 'disconnected-text': !instrument.isConnected}">
-          {{ instrument.statusText }}
-        </span>
-      </div>
+@if (reprocessingStatus.totalCount > 0) {
+  <section class="run" role="status" aria-label="Reprocessing">
+    <div class="run-head">
+      <h2>{{ runTitle }}</h2>
+      <span>{{ reprocessingStatus.processedCount | number }} of {{ reprocessingStatus.totalCount | number }} transmissions</span>
+      <span class="ui-space"></span>
+      @if (isReprocessing) {
+        <button type="button" class="ui-btn" (click)="cancelReprocessing()" [disabled]="stopping">{{ stopping ? 'Stopping…' : 'Stop' }}</button>
+      } @else {
+        <button type="button" class="ui-btn" (click)="closeOutcome()">Close</button>
+      }
     </div>
-  </div>
+    @if (isReprocessing) {
+      <progress [value]="reprocessingStatus.processedCount" [max]="reprocessingStatus.totalCount" aria-label="Progress"></progress>
+    }
+    <dl>
+      <div><dt>New results saved</dt><dd>{{ reprocessingStatus.saved | number }}</dd></div>
+      <div><dt>Results already saved</dt><dd>{{ reprocessingStatus.unchanged | number }}</dd></div>
+      <div><dt>Transmissions without results</dt><dd>{{ reprocessingStatus.empty | number }}</dd></div>
+      <div [class.problem]="reprocessingStatus.failed > 0"><dt>Transmissions not fully read</dt><dd>{{ reprocessingStatus.failed | number }}</dd></div>
+    </dl>
+    @if (!isReprocessing && reprocessingStatus.errors.length > 0) {
+      <ul>
+        @for (error of reprocessingStatus.errors; track error) {
+          <li>{{ error }}</li>
+        }
+      </ul>
+    }
+  </section>
+}
+@if (problem) {
+  <p class="problem-text" role="alert">{{ problem }}</p>
+}
 
-  <!-- Reprocessing Status -->
-  <div *ngIf="isReprocessing" class="reprocessing-card">
-    <div class="reprocessing-header">
-      <i class="ph ph-arrows-clockwise icon-spin"></i>
-      <h3>Reprocessing in Progress</h3>
-    </div>
-    <div class="reprocessing-content">
-      <div class="progress-wrapper">
-        <div class="progress">
-          <div class="progress-bar"
-               [style.width.%]="(reprocessingStatus.processedCount / reprocessingStatus.totalCount) * 100">
-          </div>
-        </div>
-        <div class="progress-text">
-          {{ reprocessingStatus.processedCount }} / {{ reprocessingStatus.totalCount }}
-        </div>
-      </div>
-      <div class="status-details">
-        <div class="current-item">
-          <i class="ph ph-file-text"></i>
-          <span>{{ reprocessingStatus.currentItem }}</span>
-        </div>
-        <div class="result-counts">
-          <div class="success-count">
-            <i class="ph ph-plus-circle"></i>
-            <span>New results: {{ reprocessingStatus.saved }}</span>
-          </div>
-          <div class="unchanged-count">
-            <i class="ph ph-equals"></i>
-            <span>Already stored: {{ reprocessingStatus.unchanged }}</span>
-          </div>
-          <div class="unchanged-count" title="Such as an analyzer asking the LIS for a sample's orders">
-            <i class="ph ph-tray"></i>
-            <span>No results in it: {{ reprocessingStatus.empty }}</span>
-          </div>
-          <div class="failed-count">
-            <i class="ph ph-warning-circle"></i>
-            <span>Not fully read: {{ reprocessingStatus.failed }}</span>
-          </div>
-        </div>
-      </div>
-      <button type="button" class="btn btn-sm btn-outline-danger" (click)="cancelReprocessing()">
-        <i class="ph ph-stop"></i>
-        <span>Stop</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- Filter Section -->
-  <form class="filter-section" (ngSubmit)="applyFilter()">
-    <div class="filter-field">
+@if (nothingStored) {
+  <section class="ui-panel nothing">
+    <i class="ph ph-tray" aria-hidden="true"></i>
+    <h2>No Raw Data Yet</h2>
+    <p>The tool saves everything that an instrument sends. It appears here, exactly as it arrived.</p>
+    <a class="ui-btn ui-btn-primary" routerLink="/console">Open Console</a>
+  </section>
+} @else {
+  <form class="filters" (ngSubmit)="applyFilter()">
+    <div>
       <label for="rawDataInstrument">Instrument</label>
-      <select id="rawDataInstrument" name="instrumentId" class="form-control" [(ngModel)]="filter.instrumentId">
+      <select id="rawDataInstrument" name="instrumentId" class="ui-field" [(ngModel)]="filter.instrumentId">
         <option value="">All instruments</option>
-        <option *ngFor="let name of instrumentNames" [value]="name">{{ name }}</option>
+        @for (name of instrumentNames; track name) {
+          <option [value]="name">{{ name }}</option>
+        }
       </select>
     </div>
-    <div class="filter-field">
+    <div>
       <label for="rawDataFrom">Received from</label>
       <div class="date-input">
-        <input id="rawDataFrom" name="from" class="form-control" autocomplete="off" [placeholder]="dateFormat"
-               [matDatepicker]="fromPicker" [ngModel]="fromDate" (ngModelChange)="setFrom($event)" #fromModel="ngModel" #fromInput>
+        <input id="rawDataFrom" name="from" class="ui-field" autocomplete="off" [placeholder]="dateFormat"
+          [matDatepicker]="fromPicker" [ngModel]="fromDate" (ngModelChange)="setFrom($event)" #fromModel="ngModel" #fromInput>
         <mat-datepicker-toggle [for]="fromPicker"></mat-datepicker-toggle>
         <mat-datepicker #fromPicker></mat-datepicker>
       </div>
     </div>
-    <div class="filter-field">
+    <div>
       <label for="rawDataTo">Received to</label>
       <div class="date-input">
-        <input id="rawDataTo" name="to" class="form-control" autocomplete="off" [placeholder]="dateFormat"
-               [matDatepicker]="toPicker" [ngModel]="toDate" (ngModelChange)="setTo($event)" #toModel="ngModel" #toInput>
+        <input id="rawDataTo" name="to" class="ui-field" autocomplete="off" [placeholder]="dateFormat"
+          [matDatepicker]="toPicker" [ngModel]="toDate" (ngModelChange)="setTo($event)" #toModel="ngModel" #toInput>
         <mat-datepicker-toggle [for]="toPicker"></mat-datepicker-toggle>
         <mat-datepicker #toPicker></mat-datepicker>
       </div>
     </div>
-    <div class="filter-field filter-search">
+    <div class="contains">
       <label for="rawDataSearch">Contains</label>
-      <input id="rawDataSearch" name="search" type="text" class="form-control"
-             [(ngModel)]="filter.search"
-             placeholder="Sample ID or any text in the data">
+      <input id="rawDataSearch" name="search" type="text" class="ui-field" [(ngModel)]="filter.search"
+        placeholder="Sample ID or other text">
     </div>
-    <div class="filter-actions">
-      <button type="submit" class="btn btn-primary" [disabled]="invalidRange || invalidDay || loading">
-        <i class="ph ph-funnel"></i>
-        <span>Apply</span>
-      </button>
-      <button type="button" class="btn btn-outline-secondary" (click)="clearFilter()" [disabled]="loading">
-        <span>Clear</span>
-      </button>
-    </div>
-    <p class="filter-note" *ngIf="invalidDay">Enter each day as {{ dateFormat }}, or pick it from the calendar.</p>
-    <p class="filter-note" *ngIf="invalidRange && !invalidDay">The first day is after the last day.</p>
-    <p class="filter-note" *ngIf="!invalidRange && !invalidDay">
-      {{ total | number }} transmission{{ total === 1 ? '' : 's' }}{{ isFiltered ? ' match' : '' }},
-      read from {{ store === 'mysql' ? 'the MySQL database' : 'this computer\'s database' }}.
-      Days are compared with the received time as shown below.
-    </p>
+    <button type="submit" class="ui-btn ui-btn-primary" [disabled]="invalidRange || invalidDay || loading">Apply</button>
+    <button type="button" class="ui-btn" (click)="clearFilter()" [disabled]="loading">Clear</button>
+    @if (invalidDay) {
+      <p class="problem-text">Enter each day as {{ dateFormat }}, or pick it from the calendar.</p>
+    } @else if (invalidRange) {
+      <p class="problem-text">The first day is after the last day.</p>
+    }
   </form>
-  <div *ngIf="loadError" class="load-error">{{ loadError }}</div>
 
-  <!-- Data Table Section -->
-  <div class="table-section">
-    <mat-table [dataSource]="dataSource" class="data-table">
-      <!-- Checkbox Column -->
-      <ng-container matColumnDef="select">
-        <mat-header-cell *matHeaderCellDef class="checkbox-cell">
-          <mat-checkbox (change)="$event ? masterToggle() : null"
-                        [checked]="selection.hasValue() && isAllSelected()"
-                        [indeterminate]="selection.hasValue() && !isAllSelected()">
-          </mat-checkbox>
-        </mat-header-cell>
-        <mat-cell *matCellDef="let row" class="checkbox-cell">
-          <mat-checkbox (click)="$event.stopPropagation()"
-                        (change)="$event ? selection.toggle(row) : null"
-                        [checked]="selection.isSelected(row)">
-          </mat-checkbox>
-        </mat-cell>
-      </ng-container>
-
-      <!-- Machine Column -->
-      <ng-container matColumnDef="machine">
-        <mat-header-cell *matHeaderCellDef>
-          <i class="ph ph-microscope"></i>&nbsp;Machine
-        </mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="machine-badge">{{ row.machine }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <!-- Added On Column -->
-      <ng-container matColumnDef="added_on">
-        <mat-header-cell *matHeaderCellDef>
-          <i class="ph ph-clock"></i>&nbsp;Added On
-        </mat-header-cell>
-        <mat-cell *matCellDef="let row">
-          <span class="date-time" [title]="row.added_on">{{ row.added_on | displayDateTime }}</span>
-        </mat-cell>
-      </ng-container>
-
-      <!-- Data Column -->
-      <ng-container matColumnDef="data">
-        <mat-header-cell *matHeaderCellDef>
-          <i class="ph ph-code"></i>&nbsp;Data
-        </mat-header-cell>
-        <mat-cell *matCellDef="let row" class="data-cell">
-          <div class="data-container" [class.expanded]="row.expanded">
-            <div class="data-preview" *ngIf="!row.expanded">
-              <code class="data-snippet">{{ row.data | slice:0:60 }}{{ row.data.length > 60 ? '...' : '' }}</code>
-              <button class="btn-expand"
-                      (click)="toggleRow(row, $event)"
-                      *ngIf="row.data.length > 60">
-                <span>Show more</span>
-                <i class="ph ph-caret-down"></i>
-              </button>
-            </div>
-            <div class="data-full" *ngIf="row.expanded">
-              <pre class="data-content">{{ row.data }}</pre>
-              <button class="btn-expand"
-                      (click)="toggleRow(row, $event)">
-                <span>Show less</span>
-                <i class="ph ph-caret-up"></i>
-              </button>
-            </div>
-          </div>
-        </mat-cell>
-      </ng-container>
-
-      <!-- Actions Column -->
-      <ng-container matColumnDef="actions">
-        <mat-header-cell *matHeaderCellDef class="actions-cell">Actions</mat-header-cell>
-        <mat-cell *matCellDef="let row" class="actions-cell">
-          <button type="button"
-                  [disabled]="isReprocessing"
-                  (click)="reprocessSingleRow(row, $event)"
-                  class="btn btn-sm btn-outline-primary"
-                  title="Reprocess this entry">
-            <i class="ph ph-arrows-clockwise"></i>
-            <span>Reprocess</span>
-          </button>
-        </mat-cell>
-      </ng-container>
-
-      <!-- Header and Row Definitions -->
-      <mat-header-row *matHeaderRowDef="displayedColumns; sticky: true" class="table-header"></mat-header-row>
-      <mat-row *matRowDef="let row; columns: displayedColumns;"
-               class="table-row"
-               [class.expanded-row]="row.expanded"
-               [class.selected-row]="selection.isSelected(row)"
-               (click)="selectRow(row, $event)">
-      </mat-row>
-    </mat-table>
-
-    <!-- Empty State -->
-    <div *ngIf="dataSource.data.length === 0" class="empty-state">
-      <i class="ph ph-database"></i>
-      <h3>No Raw Data Found</h3>
-      <p>{{ isFiltered ? 'Nothing matches this filter' : 'Raw data will appear here as it\'s received' }}</p>
+  <section class="ui-panel">
+    <div class="ui-panel-head count">
+      {{ total | number }} transmission{{ total === 1 ? '' : 's' }}{{ isFiltered ? ' found' : '' }}
+      in {{ store === 'mysql' ? 'the MySQL database' : 'the database of this computer' }}
     </div>
+    <div class="table-area" tabindex="0" role="region" aria-label="Raw data">
+      <mat-table [dataSource]="dataSource" class="data-table">
+        <ng-container matColumnDef="select">
+          <mat-header-cell *matHeaderCellDef>
+            <mat-checkbox (change)="masterToggle()" [checked]="isAllSelected()"
+              [indeterminate]="selection.hasValue() && !isAllSelected()" aria-label="Select all transmissions of this page">
+            </mat-checkbox>
+          </mat-header-cell>
+          <mat-cell *matCellDef="let row">
+            <mat-checkbox (change)="selection.toggle(row)" [checked]="selection.isSelected(row)"
+              [aria-label]="'Select the transmission received ' + (row.added_on | displayDateTime)">
+            </mat-checkbox>
+          </mat-cell>
+        </ng-container>
 
-    <!-- Pagination -->
-    <mat-paginator [pageSizeOptions]="[25, 50, 100]"
-                   [pageSize]="pageSize"
-                   [pageIndex]="pageIndex"
-                   [length]="total"
-                   (page)="onPage($event)"
-                   showFirstLastButtons
-                   class="table-pagination">
-    </mat-paginator>
-  </div>
-</div>
+        <ng-container matColumnDef="instrument">
+          <mat-header-cell *matHeaderCellDef>Instrument</mat-header-cell>
+          <mat-cell *matCellDef="let row">
+            <span class="instrument-badge" [title]="row.instrument_id || row.machine">{{ row.instrument_id || row.machine }}</span>
+          </mat-cell>
+        </ng-container>
+
+        <ng-container matColumnDef="added_on">
+          <mat-header-cell *matHeaderCellDef>Received On</mat-header-cell>
+          <mat-cell *matCellDef="let row">
+            <span class="date-time" [title]="row.added_on">{{ row.added_on | displayDateTime }}</span>
+          </mat-cell>
+        </ng-container>
+
+        <ng-container matColumnDef="data">
+          <mat-header-cell *matHeaderCellDef>Data</mat-header-cell>
+          <mat-cell *matCellDef="let row">
+            @if (row.expanded) {
+              <pre>{{ row.data | transmissionText }}</pre>
+            } @else {
+              <code>{{ row.data.slice(0, 300) | transmissionText }}</code>
+            }
+          </mat-cell>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <mat-header-cell *matHeaderCellDef><span class="visually-hidden">Actions</span></mat-header-cell>
+          <mat-cell *matCellDef="let row">
+            <button type="button" class="ui-btn" (click)="row.expanded = !row.expanded" [attr.aria-expanded]="row.expanded">
+              {{ row.expanded ? 'Show Less' : 'Show All' }}
+            </button>
+            <button type="button" class="ui-btn" (click)="reprocessSingleRow(row)" [disabled]="isReprocessing">Reprocess</button>
+          </mat-cell>
+        </ng-container>
+
+        <mat-header-row *matHeaderRowDef="displayedColumns; sticky: true"></mat-header-row>
+        <mat-row *matRowDef="let row; columns: displayedColumns;"></mat-row>
+      </mat-table>
+      @if (loaded && total === 0 && !problem) {
+        <p class="none">No transmission matches the choices above.</p>
+      }
+    </div>
+    <mat-paginator [pageSizeOptions]="[25, 50, 100]" [pageSize]="pageSize" [pageIndex]="pageIndex" [length]="total"
+      (page)="onPage($event)" showFirstLastButtons></mat-paginator>
+  </section>
+}

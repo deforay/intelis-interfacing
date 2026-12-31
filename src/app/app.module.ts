@@ -1,4 +1,5 @@
 import { LogTextPipe } from './pipes/log-text.pipe';
+import { TransmissionTextPipe } from './pipes/transmission-text.pipe';
 import { DisplayDateTimePipe } from './pipes/display-date-time.pipe';
 import { BrowserModule } from '@angular/platform-browser';
 import { ErrorHandler, NgModule } from '@angular/core';
@@ -62,6 +63,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
     TopBarComponent,
     LogPanelComponent,
     LogTextPipe,
+    TransmissionTextPipe,
     RawDataComponent,
     DashboardComponent,
     TransmissionDialogComponent,

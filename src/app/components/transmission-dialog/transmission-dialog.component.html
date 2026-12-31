@@ -16,7 +16,7 @@
     } @else if (rawText === undefined) {
       <p class="notice">Reading the records of this result…</p>
     } @else {
-      <pre class="records">{{ visible(rawText) || 'No records were kept with this result.' }}</pre>
+      <pre class="records">{{ (rawText | transmissionText) || 'No records were kept with this result.' }}</pre>
     }
   </section>
 
@@ -43,7 +43,7 @@
           {{ transmission.store === 'mysql' ? 'MySQL' : 'this computer' }}
         </span>
       </p>
-      <pre class="transmission">{{ visible(transmission.data) }}</pre>
+      <pre class="transmission">{{ transmission.data | transmissionText }}</pre>
     </ng-container>
   </section>
 </div>

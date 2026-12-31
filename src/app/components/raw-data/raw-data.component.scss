@@ -1,729 +1,191 @@
-@use 'sass:color';
-
-/* raw-data.component.scss */
-
-// Color variables
-$primary-color: #1976d2;
-$secondary-color: #6c757d;
-$success-color: #4caf50;
-$danger-color: #f44336;
-$warning-color: #ff9800;
-$info-color: #2196f3;
-$dark-color: #263238;
-$light-color: #f8f9fa;
-$border-color: #e0e0e0;
-$hover-color: #f5f5f5;
-$text-color: #455a64;
-$text-light: #78909c;
-$status-connected: #43a047;
-$status-disconnected: #e53935;
-$background-color: #f9fafb;
-$code-bg: #f6f8fa;
-
-// Base container
-.app-container {
-  font-family: "Roboto", "Segoe UI", Arial, sans-serif;
-  color: $text-color;
-  background-color: $background-color;
-  min-height: 100%;
+:host {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 0.9rem 1.25rem;
 }
 
-// Header
-.app-header {
-  background: white;
-  border-bottom: 1px solid $border-color;
-  padding: 1.5rem;
+.page-head {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-
-  .header-left {
-    .page-title {
-      margin: 0;
-      font-size: 1.75rem;
-      font-weight: 600;
-      color: $dark-color;
-    }
-
-    .subtitle {
-      margin: 0.25rem 0 0;
-      color: $text-light;
-      font-size: 0.875rem;
-    }
-  }
-
-  .header-actions {
-    display: flex;
-    gap: 0.75rem;
-  }
-}
-
-// Button styles
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 0.375rem;
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  gap: 0.5rem;
-  white-space: nowrap;
-
-  &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  }
-
-  &:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba($primary-color, 0.25);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    transform: none;
-  }
-
-  i {
-    font-size: 0.875rem;
-  }
-
-  &.btn-primary {
-    background-color: $primary-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($primary-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-success {
-    background-color: $success-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($success-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-warning {
-    background-color: $warning-color;
-    color: white;
-
-    &:hover:not(:disabled) {
-      background-color: color.adjust($warning-color, $lightness: -8%);
-    }
-  }
-
-  &.btn-outline-secondary {
-    background-color: transparent;
-    color: $text-light;
-    border: 1px solid $border-color;
-  }
-
-  &.btn-outline-danger {
-    background-color: transparent;
-    color: $danger-color;
-    border: 1px solid $danger-color;
-  }
-
-  &.btn-outline-primary {
-    background-color: transparent;
-    color: $primary-color;
-    border: 1px solid $primary-color;
-
-    &:hover:not(:disabled) {
-      background-color: rgba($primary-color, 0.05);
-    }
-  }
-
-  &.btn-sm {
-    padding: 0.375rem 0.75rem;
-    font-size: 0.8125rem;
-  }
-}
-
-// Status overview
-.status-overview {
-  display: flex;
-  gap: 1rem;
-  padding: 0 1.5rem;
-  margin-block: 1.5rem;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+
+  h1 {
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: 600;
+  }
 }
 
-.status-card {
+.problem-text {
+  margin: 0;
+  color: var(--bad);
+}
+
+// The progress of a run, and what it did.
+.run {
+  flex: none;
+  max-height: 45%;
+  padding: 0.6rem 0.75rem 0.75rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+
+  h2 {
+    margin: 0;
+    font-size: var(--text);
+    font-weight: 600;
+  }
+
+  progress {
+    display: block;
+    width: 100%;
+    height: 0.5rem;
+    margin-top: 0.5rem;
+    accent-color: var(--action);
+  }
+
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 2rem;
+    margin: 0.5rem 0 0;
+
+    div { display: flex; gap: 0.4rem; }
+    dt { color: var(--ink-soft); font-weight: 400; }
+    dd { margin: 0; font-weight: 600; }
+    .problem dt, .problem dd { color: var(--bad); }
+  }
+
+  ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+  }
+}
+
+.run-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem 1.5rem;
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  flex: 1;
-  min-width: 200px;
-
-  .status-indicator {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    flex-shrink: 0;
-
-    &.connected {
-      background-color: $status-connected;
-      box-shadow: 0 0 0 3px rgba($status-connected, 0.2);
-    }
-
-    &.disconnected {
-      background-color: $status-disconnected;
-      box-shadow: 0 0 0 3px rgba($status-disconnected, 0.2);
-    }
-  }
-
-  .status-info {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-
-    .instrument-name {
-      font-weight: 600;
-      font-size: 0.875rem;
-      color: $dark-color;
-    }
-
-    .status-text {
-      font-size: 0.75rem;
-
-      &.connected-text {
-        color: $status-connected;
-      }
-
-      &.disconnected-text {
-        color: $status-disconnected;
-      }
-    }
-  }
 }
 
-// Reprocessing card
-.reprocessing-card {
-  margin: 0 1.5rem 1.5rem;
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  border: 1px solid $info-color;
-  overflow: hidden;
-
-  .reprocessing-header {
-    background: linear-gradient(135deg, color.adjust($info-color, $lightness: 35%), color.adjust($info-color, $lightness: 33%));
-    padding: 1rem 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    border-bottom: 1px solid $border-color;
-
-    i {
-      color: $info-color;
-      font-size: 1.25rem;
-    }
-
-    h3 {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 600;
-      color: $dark-color;
-    }
-  }
-
-  .reprocessing-content {
-    padding: 1.5rem;
-
-    .progress-wrapper {
-      margin-bottom: 1rem;
-
-      .progress {
-        height: 0.5rem;
-        background-color: $light-color;
-        border-radius: 0.25rem;
-        overflow: hidden;
-        margin-bottom: 0.5rem;
-
-        .progress-bar {
-          height: 100%;
-          background-color: $info-color;
-          transition: width 0.3s ease;
-        }
-      }
-
-      .progress-text {
-        text-align: center;
-        font-size: 0.875rem;
-        color: $text-color;
-        font-weight: 500;
-      }
-    }
-
-    .status-details {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-
-      .current-item {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: $text-light;
-        font-size: 0.875rem;
-        max-width: 50%;
-
-        i {
-          color: $text-light;
-          flex-shrink: 0;
-        }
-
-        span {
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-      }
-
-      .result-counts {
-        display: flex;
-        gap: 1.5rem;
-
-        .success-count,
-        .unchanged-count,
-        .failed-count {
-          display: flex;
-          align-items: center;
-          gap: 0.375rem;
-          font-size: 0.875rem;
-          font-weight: 500;
-
-          i {
-            font-size: 1rem;
-          }
-        }
-
-        .success-count {
-          color: $success-color;
-        }
-
-        .unchanged-count {
-          color: $text-light;
-        }
-
-        .failed-count {
-          color: $danger-color;
-        }
-      }
-    }
-  }
-}
-
-// Filter section
-.filter-section {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
-  margin: 0 1.5rem 1.5rem;
-  padding: 1rem 1.25rem;
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-
-  .filter-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 10rem;
-
-    label {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: $text-light;
-    }
-
-    &.filter-search {
-      flex: 1;
-      min-width: 14rem;
-    }
-  }
-
-  .form-control {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid $border-color;
-    border-radius: 0.375rem;
-    font-size: 0.875rem;
-
-    &:focus {
-      outline: none;
-      border-color: $primary-color;
-      box-shadow: 0 0 0 3px rgba($primary-color, 0.1);
-    }
-  }
-
-  // A date field with the calendar button inside its right edge.
-  .date-input {
-    position: relative;
-    display: flex;
-    align-items: center;
-
-    .form-control {
-      width: 100%;
-      padding-right: 2.5rem;
-    }
-
-    mat-datepicker-toggle {
-      position: absolute;
-      right: 0;
-      --mat-datepicker-toggle-icon-color: #{$text-light};
-      --mdc-icon-button-state-layer-size: 2.25rem;
-    }
-  }
-
-  .filter-actions {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .filter-note {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: 0.8125rem;
-    color: $text-light;
-  }
-}
-
-.load-error {
-  margin: 0 1.5rem 1rem;
-  color: $danger-color;
-  font-size: 0.875rem;
-}
-
-// Table section
-.table-section {
-  flex: 1;
-  margin: 0 1.5rem 1.5rem;
-  background: white;
-  border-radius: 0.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-
-  .data-table {
-    width: 100%;
-    flex: 1;
-
-    .mat-header-row {
-      background-color: $light-color;
-    }
-
-    .mat-header-cell {
-      color: $text-color;
-      font-size: 0.8125rem;
-      font-weight: 600;
-      padding: 1rem;
-      border-bottom: 2px solid $border-color;
-
-      i {
-        margin-right: 0.5rem;
-        color: $text-light;
-      }
-    }
-
-    .mat-cell {
-      font-size: 0.875rem;
-      padding: 1rem;
-      color: $text-color;
-    }
-
-    .mat-row {
-      transition: all 0.2s ease;
-      border-bottom: 1px solid color.adjust($border-color, $lightness: 5%);
-      cursor: pointer;
-
-      &:hover {
-        background-color: $hover-color;
-      }
-
-      &.selected-row {
-        background-color: rgba($primary-color, 0.05);
-
-        &:hover {
-          background-color: rgba($primary-color, 0.08);
-        }
-      }
-
-      &.expanded-row {
-        .data-cell {
-          padding-bottom: 0;
-        }
-      }
-    }
-
-    // Column specific styles
-    .checkbox-cell {
-      width: 48px;
-      max-width: 48px;
-      padding-left: 1rem !important;
-      padding-right: 0.5rem !important;
-    }
-
-    .mat-column-machine {
-      flex: 0 0 150px;
-      max-width: 150px;
-    }
-
-    .mat-column-added_on {
-      flex: 0 0 180px;
-      max-width: 180px;
-    }
-
-    .mat-column-data {
-      flex: 1 1 auto;
-      min-width: 300px;
-      padding-right: 1rem !important;
-    }
-
-    .mat-column-actions {
-      flex: 0 0 140px;
-      max-width: 140px;
-      text-align: center;
-      padding-right: 1rem !important;
-      padding-left: 0.5rem !important;
-    }
-
-    .machine-badge {
-      display: inline-block;
-      padding: 0.25rem 0.625rem;
-      background: rgba($primary-color, 0.1);
-      color: $primary-color;
-      border-radius: 0.25rem;
-      font-size: 0.8125rem;
-      font-weight: 500;
-    }
-
-    .date-time {
-      color: $text-light;
-      font-size: 0.8125rem;
-    }
-
-    .data-cell {
-      max-width: none;
-      width: auto;
-    }
-
-    .data-container {
-      width: 100%;
-
-      &.expanded {
-        margin: 0.5rem 0;
-      }
-
-      .data-preview {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        width: 100%;
-
-        .data-snippet {
-          font-family: "Consolas", "Monaco", monospace;
-          font-size: 0.8125rem;
-          color: $text-color;
-          background: $code-bg;
-          padding: 0.25rem 0.5rem;
-          border-radius: 0.25rem;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          flex: 1;
-          max-width: calc(100% - 100px);
-        }
-      }
-
-      .data-full {
-        margin-top: 0.5rem;
-        width: 100%;
-
-        .data-content {
-          font-family: "Consolas", "Monaco", monospace;
-          font-size: 0.8125rem;
-          line-height: 1.5;
-          background-color: $code-bg;
-          padding: 1rem;
-          border-radius: 0.375rem;
-          border: 1px solid $border-color;
-          margin: 0 0 0.5rem 0;
-          max-height: 300px;
-          overflow: auto;
-          white-space: pre-wrap;
-          word-break: break-all;
-          color: $text-color;
-          width: 100%;
-        }
-      }
-
-      .btn-expand {
-        background: transparent;
-        border: none;
-        color: $primary-color;
-        font-size: 0.8125rem;
-        font-weight: 500;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.25rem;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        white-space: nowrap;
-        transition: all 0.2s ease;
-        flex-shrink: 0;
-
-        &:hover {
-          background-color: rgba($primary-color, 0.05);
-        }
-
-        i {
-          font-size: 0.75rem;
-          transition: transform 0.2s ease;
-        }
-      }
-    }
-
-    .actions-cell {
-      width: 140px;
-      max-width: 140px;
-      text-align: center;
-
-      .btn {
-        padding: 0.25rem 0.625rem;
-        font-size: 0.8125rem;
-        min-width: auto;
-
-        i {
-          margin-right: 0.25rem;
-        }
-      }
-    }
-  }
-}
-
-// Empty state
-.empty-state {
-  padding: 4rem 2rem;
+.nothing {
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem 1rem;
   text-align: center;
 
-  i {
-    font-size: 4rem;
-    color: color.adjust($text-light, $lightness: 20%);
-    margin-bottom: 1.5rem;
+  i { color: var(--action); font-size: 8rem; line-height: 1; }
+  h2 { margin: 0; font-size: var(--text-title); font-weight: 600; }
+  p { margin: 0 0 0.5rem; color: var(--ink-soft); }
+}
+
+.filters {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+
+  label {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--ink-soft);
+    font-size: var(--text-small);
   }
 
-  h3 {
-    margin: 0 0 0.5rem;
-    font-size: 1.25rem;
+  .ui-field { width: 11rem; }
+  .contains { flex: 1; min-width: 12rem; }
+  .contains .ui-field { width: 100%; }
+  .problem-text { flex-basis: 100%; }
+}
+
+// The calendar button sits inside the right edge of the field.
+.date-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  .ui-field { padding-right: 2.25rem; }
+
+  mat-datepicker-toggle {
+    position: absolute;
+    right: 0;
+    --mat-datepicker-toggle-icon-color: var(--ink-soft);
+    --mat-icon-button-state-layer-size: 2.1rem;
+  }
+}
+
+.count { color: var(--ink-soft); }
+
+.table-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.none {
+  padding: 1rem;
+  color: var(--ink-soft);
+}
+
+.data-table {
+  min-width: 900px;
+  background: var(--surface);
+
+  .mat-mdc-header-row { min-height: 2.5rem; background: #fafbfc; }
+  .mat-mdc-row { min-height: 2.75rem; }
+  .mat-mdc-row:hover { background: var(--surface-soft); }
+  .mat-mdc-header-cell { color: var(--ink-soft); font-size: var(--text-small); font-weight: 600; }
+  .mat-mdc-cell { padding-block: 0.3rem; font-size: var(--text); letter-spacing: 0; }
+
+  .mat-column-select { flex: 0 0 50px; padding-inline: 0.75rem 0.375rem; }
+  .mat-column-instrument { flex: 0 0 170px; }
+  .mat-column-added_on { flex: 0 0 160px; }
+  .mat-column-data { flex: 1; min-width: 0; }
+  .mat-column-actions { flex: 0 0 205px; justify-content: flex-end; gap: 0.4rem; padding-right: 0.75rem; }
+
+  .ui-btn { height: 1.9rem; padding: 0 0.6rem; font-size: var(--text-small); }
+
+  .instrument-badge {
+    padding: 0.25rem 0.5rem;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background: var(--action-soft);
+    color: var(--action);
+    font-size: var(--text-small);
     font-weight: 600;
-    color: $text-color;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  p {
-    margin: 0;
-    color: $text-light;
-  }
-}
+  .date-time { color: var(--ink-soft); font-size: var(--text-small); white-space: nowrap; }
 
-// Pagination
-.table-pagination {
-  background: $light-color;
-  border-top: 1px solid $border-color;
-}
-
-// Animations
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.icon-spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-// Responsive design
-@media (max-width: 768px) {
-  .app-header {
-    flex-direction: column;
-    gap: 1rem;
-
-    .header-left {
-      width: 100%;
-    }
-
-    .header-actions {
-      width: 100%;
-
-      .btn {
-        flex: 1;
-      }
-    }
+  code {
+    overflow: hidden;
+    color: var(--ink);
+    font-size: var(--text-small);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .status-overview {
-    .status-card {
-      min-width: 100%;
-    }
-  }
-
-  .reprocessing-card .reprocessing-content {
-    .status-details {
-      flex-direction: column;
-      gap: 1rem;
-      align-items: flex-start;
-
-      .current-item {
-        max-width: 100%;
-      }
-    }
-  }
-
-  .table-section .data-table {
-    .data-container {
-      .data-preview {
-        flex-direction: column;
-        align-items: flex-start;
-
-        .data-snippet {
-          width: 100%;
-        }
-      }
-    }
+  pre {
+    width: 100%;
+    max-height: 20rem;
+    margin: 0.2rem 0;
+    padding: 0.6rem 0.75rem;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-soft);
+    color: var(--ink);
+    font-size: var(--text-small);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 }

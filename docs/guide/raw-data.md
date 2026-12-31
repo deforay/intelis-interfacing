@@ -5,6 +5,8 @@ the raw data. If the tool reads a result in the wrong way, the instrument does n
 have to send it again. You can update the tool and read the raw data again.
 
 The **Raw Data** page shows each transmission: the instrument, the time and the data.
+Press **Show All** to see the whole transmission. The characters that frame it are
+shown as names, for example `<STX>`.
 
 To see where one result comes from, open the [Results](results.md) page. Press the
 file icon at the end of the row, **Show original data**. The window shows the data of
@@ -41,7 +43,8 @@ Reprocessing means that the tool reads saved raw data again.
     - **Received from** and **Received to**: the first and the last day. Both days are
       included.
     - **Contains**: text in the data, for example a sample ID.
-4. Press **Apply**. The number below shows how many transmissions fit, on all pages.
+4. Press **Apply**. The line above the list shows how many transmissions fit, on all
+   pages.
 5. Start with one transmission. Press **Reprocess** in its row. Compare the new result
    with the printout of the instrument.
 6. If the result is correct, reprocess the others:
@@ -49,13 +52,16 @@ Reprocessing means that the tool reads saved raw data again.
     - To reprocess all transmissions that fit, press **Reprocess All Matching**. The
       tool starts with the oldest.
 
+If you reprocess all transmissions, or more than five, the tool asks you first.
+
 A box shows the progress. It counts new results, results that are already saved,
 transmissions without results, and transmissions that the tool could not read
-completely.
+completely. The box stays after the end, until you press **Close**. Instruments can
+send results during this time.
 
 - A transmission without results is normal. For example, some instruments ask the LIS
   which tests to do.
-- If the tool could not read a transmission completely, look at its data.
+- If the tool could not read a transmission completely, the box shows the reason.
 
 To end early, press **Stop**. The tool finishes the current transmission first. It
 keeps the results that it already saved.
