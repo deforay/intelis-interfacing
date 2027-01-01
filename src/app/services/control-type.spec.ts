@@ -35,5 +35,7 @@ describe('controlTypeOf', () => {
     // An empty item between two commas is not the name of a sample without an ID
     expect(typeOf('', 'QC 1,,')).toBeNull();
     expect(typeOf('QC 1', undefined)).toBeNull();
+    expect(typeOf('344', 344 as any)).toBe('other');
+    expect(typeOf('HIG POS', 'HIG POS')).toBe('high_positive');
   });
 });

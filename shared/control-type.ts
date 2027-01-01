@@ -27,7 +27,7 @@ function typeFromName(name: string): ControlType {
   const text = name.toLowerCase().replace(/[^a-z]/g, '');
   if (text.includes('neg')) return 'negative';
   if (text.startsWith('lpos') || /low?pos/.test(text)) return 'low_positive';
-  if (text.startsWith('hpos') || /hi(?:gh)?pos/.test(text)) return 'high_positive';
+  if (text.startsWith('hpos') || /hi(?:gh?)?pos/.test(text)) return 'high_positive';
   if (text.includes('pos')) return 'positive';
   return 'other';
 }
@@ -55,6 +55,7 @@ export function controlTypeOf(
   }
   if (machineType === 'abbott-m2000' && Object.hasOwn(M2000_CONTROLS, name)) return M2000_CONTROLS[name];
 
-  const isNamed = name !== '' && (controlNames ?? '').split(',').some(item => plain(item) === plain(name));
+  // A settings file that was changed by hand can have a number here
+  const isNamed = name !== '' && `${controlNames ?? ''}`.split(',').some(item => plain(item) === plain(name));
   return isNamed ? typeFromName(name) : null;
 }
