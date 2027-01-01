@@ -14,6 +14,7 @@ describe('IntelisResultSyncService', () => {
     id: 7,
     order_id: 'SAMPLE-007',
     test_id: 'SAMPLE-007',
+    test_type: 'HIV',
     results: '1250',
     test_unit: 'cp/mL',
     machine_used: 'ANALYZER-1'

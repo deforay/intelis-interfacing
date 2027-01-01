@@ -193,6 +193,32 @@ export class DatabaseService {
   /** Raw data may wait for MySQL. True at start, because an earlier run can have left some. */
   private rawDataMissed = true;
 
+  /** InteLIS did not know the sample. Its next answer can still change that. */
+  private static readonly HAS_NO_SAMPLE_YET = "(lims_sync_status = 2 AND lims_sync_reason = 'no_matching_sample')";
+  /**
+   * InteLIS has not taken a later result of the same sample and test. The later result is the one with the newer test time, as in latestResult().
+   */
+  private static readonly IS_NOT_REPLACED = `NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
+             AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
+             AND later.lims_sync_status = 1
+             AND CASE WHEN later.result_accepted_date_time <> orders.result_accepted_date_time
+               THEN later.result_accepted_date_time > orders.result_accepted_date_time
+               ELSE later.id > orders.id END)`;
+  /**
+   * A result can arrive before its sample is registered. For about two weeks it is
+   * sent again every hour. Controls never get a sample, so it must end.
+   */
+  private static readonly WAITS_FOR_INTELIS = `(lims_sync_status = 0 OR (${DatabaseService.HAS_NO_SAMPLE_YET}
+           AND ${DatabaseService.IS_NOT_REPLACED}
+           AND lims_sync_date_time <= datetime('now', '-1 hour') AND added_on >= datetime('now', '-14 days')))`;
+  /**
+   * Only a result that the instrument called preliminary or incomplete is held back.
+   * result_status is also 0 for corrected results, failed runs, and instruments that
+   * send no status. Most results that HL7 calls preliminary never come again as
+   * final, so they are stored with result_status 1 and are sent.
+   */
+  private static readonly IS_FINAL = `(result_status = 1 OR COALESCE(result_status_as_sent, '') NOT IN ('P', 'I'))`;
+
   private static readonly MYSQL_ORDER_COLUMNS = [
     'instrument_id',
     'order_id',
@@ -1471,7 +1497,7 @@ export class DatabaseService {
       `WITH pending AS (
          SELECT id, MIN(id) OVER sample AS first_id, COUNT(*) OVER sample AS group_size
          FROM orders
-         WHERE lims_sync_status = 0
+         WHERE ${DatabaseService.WAITS_FOR_INTELIS} AND ${DatabaseService.IS_FINAL}
          WINDOW sample AS (PARTITION BY order_id, COALESCE(test_id, ''))
        ), eligible AS (
          SELECT id, first_id FROM pending
@@ -1480,8 +1506,8 @@ export class DatabaseService {
        ), oversized AS (
          SELECT COUNT(*) AS oversized_count FROM pending WHERE group_size > ?
        )
-       SELECT oversized_count, orders.id, order_id, test_id, results, test_unit, machine_used,
-              instrument_id, tested_by, authorised_date_time, result_accepted_date_time, raw_text
+       SELECT oversized_count, orders.id, order_id, test_id, test_type, results, notes, test_unit, machine_used,
+              instrument_id, tested_by, analysed_date_time, authorised_date_time, result_accepted_date_time, raw_text
        FROM oversized LEFT JOIN eligible ON true LEFT JOIN orders ON orders.id = eligible.id
        ORDER BY eligible.first_id, eligible.id`,
       [JSON.stringify(skip), maxItems, maxItems + 1, maxItems]
@@ -1509,13 +1535,18 @@ export class DatabaseService {
       id: Number(record.id),
       order_id: String(record.order_id ?? ''),
       test_id: String(record.test_id ?? ''),
+      // InteLIS finds the right kind of sample with the test, and the
+      // rifampicin reading of a TB result is in the notes
+      test_type: String(record.test_type ?? ''),
       results: record.results === null || record.results === undefined ? null : String(record.results),
+      notes: record.notes ?? null,
       test_unit: record.test_unit === null || record.test_unit === undefined ? null : String(record.test_unit),
       machine_used: String(record.machine_used ?? record.instrument_id ?? ''),
       instrument_id: record.instrument_id === null || record.instrument_id === undefined
         ? null
         : String(record.instrument_id),
       tested_by: record.tested_by === null || record.tested_by === undefined ? null : String(record.tested_by),
+      analysed_date_time: record.analysed_date_time ?? null,
       authorised_date_time: record.authorised_date_time ?? null,
       result_accepted_date_time: record.result_accepted_date_time ?? null,
       raw_text: record.raw_text ?? null
@@ -1530,6 +1561,7 @@ export class DatabaseService {
       const statusCases = batch.map(() => 'WHEN ? THEN ?').join(' ');
       const ids = batch.map(item => item.id);
       const statusValues = batch.flatMap(item => [item.id, item.limsSyncStatus]);
+      const reasonValues = batch.flatMap(item => [item.id, item.reason]);
       const placeholders = ids.map(() => '?').join(',');
 
       // The status comes directly from the server. Mark the MySQL projection
@@ -1537,10 +1569,11 @@ export class DatabaseService {
       await this.execSqlite(
         `UPDATE orders
          SET lims_sync_status = CASE id ${statusCases} ELSE lims_sync_status END,
+             lims_sync_reason = CASE id ${statusCases} ELSE lims_sync_reason END,
              lims_sync_date_time = CURRENT_TIMESTAMP,
              mysql_status_synced = 0
-         WHERE lims_sync_status = 0 AND id IN (${placeholders})`,
-        [...statusValues, ...ids]
+         WHERE (lims_sync_status = 0 OR ${DatabaseService.HAS_NO_SAMPLE_YET}) AND id IN (${placeholders})`,
+        [...statusValues, ...reasonValues, ...ids]
       );
     }
   }

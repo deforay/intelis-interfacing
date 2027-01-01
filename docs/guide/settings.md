@@ -175,7 +175,11 @@ See [Reprocessing](raw-data.md#reprocessing).
 
 ## Connecting to InteLIS
 
-If your laboratory uses InteLIS, a **Connection Code** sets up the laboratory, the
+Use this if your laboratory works directly in the central InteLIS server (STS). If your
+laboratory has its own InteLIS server, use [MySQL](#mysql) and not a Connection Code.
+Do not use both. If one of them takes a result, the other one may not get it.
+
+A **Connection Code** sets up the laboratory, the
 instruments and the login in one step.
 
 1. In InteLIS, open the page of your facility and get a **Connection Code**.
@@ -185,6 +189,15 @@ instruments and the login in one step.
 5. Press **Connect to InteLIS**.
 
 You can use a code only one time. A code stops working after some time.
+
+The address must start with `https://`.
+
+The tool does not send a result that an ASTM instrument marks as preliminary or
+incomplete. It sends all other results, also corrected results and failed runs.
+
+If the sample is not in InteLIS yet, the result shows **Could not sync**. The tool sends
+it again every hour for two weeks. Register the sample in InteLIS, and the result
+arrives without more work.
 
 ## LIS API
 

@@ -68,11 +68,14 @@ export interface IntelisResultRow {
   id: number;
   order_id: string;
   test_id: string;
+  test_type: string;
   results: string | null;
+  notes?: string | null;
   test_unit: string | null;
   machine_used: string;
   instrument_id?: string | null;
   tested_by?: string | null;
+  analysed_date_time?: string | null;
   authorised_date_time?: string | null;
   result_accepted_date_time?: string | null;
   raw_text?: string | null;
@@ -197,7 +200,7 @@ export function normalizeIntelisBaseUrl(value: string): string {
   }
 
   if (parsed.protocol !== 'https:') {
-    throw new Error('InteLIS connections require HTTPS.');
+    throw new Error('Use an address that starts with https://.');
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('The InteLIS URL cannot contain credentials, query parameters, or a fragment.');

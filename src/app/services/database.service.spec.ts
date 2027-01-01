@@ -480,6 +480,8 @@ describe('DatabaseService result durability', () => {
       id: 19,
       order_id: 'SAMPLE-019',
       test_id: 'SAMPLE-019',
+      test_type: 'UV2',
+      notes: 'Rif Resistance NOT DETECTED',
       results: 1250,
       test_unit: 'cp/mL',
       machine_used: null,
@@ -494,18 +496,20 @@ describe('DatabaseService result durability', () => {
     const page = await service.fetchPendingIntelisResults(500);
     const rows = page.rows;
 
-    expect(service.execSqlite.mock.calls[0][0]).toContain('WHERE lims_sync_status = 0');
     expect(service.execSqlite.mock.calls[0][1]).toEqual(['[]', 500, 501, 500]);
     expect(page.hasMore).toBe(false);
     expect(rows).toEqual([{
       id: 19,
       order_id: 'SAMPLE-019',
       test_id: 'SAMPLE-019',
+      test_type: 'UV2',
       results: '1250',
+      notes: 'Rif Resistance NOT DETECTED',
       test_unit: 'cp/mL',
       machine_used: 'ANALYZER-1',
       instrument_id: 'ANALYZER-1',
       tested_by: null,
+      analysed_date_time: null,
       authorised_date_time: null,
       result_accepted_date_time: null,
       raw_text: null
@@ -548,8 +552,7 @@ describe('DatabaseService result durability', () => {
     const [query, values] = service.execSqlite.mock.calls[0];
     expect(query).toContain('lims_sync_status = CASE id');
     expect(query).toContain('mysql_status_synced = 0');
-    expect(query).toContain('WHERE lims_sync_status = 0');
-    expect(values).toEqual([7, 1, 8, 2, 7, 8]);
+    expect(values).toEqual([7, 1, 8, 2, 7, 'updated', 8, 'no_matching_sample', 7, 8]);
   });
 
   it('projects acknowledged statuses to MySQL by stable ingestion identity', async () => {
@@ -577,6 +580,121 @@ describe('DatabaseService result durability', () => {
       expect.stringContaining('SET mysql_status_synced = 1'),
       [7, 1, '2026-07-20 16:30:00']
     );
+  });
+});
+
+describe('DatabaseService results for the InteLIS API', () => {
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString().slice(0, 19).replace('T', ' ');
+
+  /** A real database, so the queries themselves are tested. */
+  const createQueue = () => {
+    const { DatabaseSync } = nodeRequire('node:sqlite');
+    const database = new DatabaseSync(':memory:');
+    database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, order_id TEXT, test_id TEXT, test_type TEXT, results TEXT,
+      notes TEXT, test_unit TEXT, machine_used TEXT, instrument_id TEXT, tested_by TEXT, analysed_date_time, authorised_date_time,
+      result_accepted_date_time, raw_text TEXT, result_status INTEGER DEFAULT 1,
+      result_status_as_sent TEXT, lims_sync_status INTEGER DEFAULT 0,
+      lims_sync_reason TEXT, lims_sync_date_time, added_on, mysql_status_synced INTEGER)`);
+    const service = Object.create(DatabaseService.prototype) as any;
+    service.execSqlite = vi.fn(async (query: string, values: any[]) => /^\s*(SELECT|WITH)/.test(query)
+      ? database.prepare(query).all(...values)
+      : database.prepare(query).run(...values));
+    const add = (order_id: string, columns: Record<string, any> = {}) => {
+      const row: Record<string, any> = { order_id, test_id: order_id, results: '1250', added_on: ago(0), ...columns };
+      database.prepare(`INSERT INTO orders (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`)
+        .run(...Object.values(row));
+    };
+    const waiting = async () => (await service.fetchPendingIntelisResults(500)).rows.map((row: any) => row.order_id);
+    return { service, database, add, waiting };
+  };
+
+  it('holds back only what the instrument calls preliminary or incomplete', async () => {
+    const { add, waiting } = createQueue();
+    add('FINAL', { result_status_as_sent: 'F' });
+    add('PRELIMINARY', { result_status: 0, result_status_as_sent: 'P' });
+    add('INCOMPLETE', { result_status: 0, result_status_as_sent: 'I' });
+    add('CORRECTED', { result_status: 0, result_status_as_sent: 'C' });
+    add('FAILED', { result_status: 0, result_status_as_sent: 'X', results: 'ERREUR' });
+    add('NO-STATUS', { result_status: 0, result_status_as_sent: null });
+    add('HL7-PRELIMINARY', { result_status: 1, result_status_as_sent: 'P' });
+
+    expect(await waiting()).toEqual(['FINAL', 'CORRECTED', 'FAILED', 'NO-STATUS', 'HL7-PRELIMINARY']);
+  });
+
+  it('sends a refused result again only if InteLIS has not taken a later one of the same test', async () => {
+    const refused = { test_type: 'HIV', lims_sync_status: 2, lims_sync_reason: 'no_matching_sample', lims_sync_date_time: ago(2) };
+    const taken = { test_type: 'HIV', lims_sync_status: 1, results: '900' };
+    const isSentAgain = async (own: Record<string, any>, other: Record<string, any>, otherArrives: 'before' | 'after', sample = 'SAMPLE') => {
+      const { add, waiting } = createQueue();
+      if (otherArrives === 'before') add(sample, { ...taken, ...other });
+      add('SAMPLE', { ...refused, ...own });
+      if (otherArrives === 'after') add(sample, { ...taken, ...other });
+      return (await waiting()).length === 1;
+    };
+    const older = { result_accepted_date_time: '2026-07-14 10:00:00' };
+    const newer = { result_accepted_date_time: '2026-07-15 10:00:00' };
+
+    // The test time decides, also when the older run arrives last
+    expect(await isSentAgain(older, newer, 'after')).toBe(false);
+    expect(await isSentAgain(older, newer, 'before')).toBe(false);
+    expect(await isSentAgain(newer, older, 'after')).toBe(true);
+    // Without two different times, the one that arrived last is the later one
+    expect(await isSentAgain({}, {}, 'after')).toBe(false);
+    expect(await isSentAgain(newer, newer, 'before')).toBe(true);
+    expect(await isSentAgain(newer, {}, 'after')).toBe(false);
+    expect(await isSentAgain(newer, {}, 'before')).toBe(true);
+    expect(await isSentAgain({}, older, 'after')).toBe(false);
+    expect(await isSentAgain({}, newer, 'before')).toBe(true);
+    // Another test or another sample does not count
+    expect(await isSentAgain(older, { ...newer, test_type: 'HBV' }, 'after')).toBe(true);
+    expect(await isSentAgain(older, newer, 'after', 'OTHER')).toBe(true);
+  });
+
+  it('sends a result again every hour for two weeks while InteLIS does not know its sample', async () => {
+    const { add, waiting } = createQueue();
+    const refused = { lims_sync_status: 2, lims_sync_reason: 'no_matching_sample', added_on: ago(50) };
+    add('DUE', { ...refused, lims_sync_date_time: ago(1.1) });
+    add('JUST-SENT', { ...refused, lims_sync_date_time: ago(0.5) });
+    add('TOO-OLD', { ...refused, lims_sync_date_time: ago(1.1), added_on: ago(24 * 15) });
+    add('LOCKED', { ...refused, lims_sync_date_time: ago(1.1), lims_sync_reason: 'sample_locked' });
+    add('LOG-COPY', { ...refused, lims_sync_date_time: ago(1.1), lims_sync_reason: 'duplicate_unit_discarded' });
+    add('BY-MYSQL', { ...refused, lims_sync_date_time: ago(1.1), lims_sync_reason: null });
+
+    expect(await waiting()).toEqual(['DUE']);
+  });
+
+  it('stores the answer for an older result when InteLIS already took the later one', async () => {
+    const { service, database, add } = createQueue();
+    add('SAMPLE', { lims_sync_status: 2, lims_sync_reason: 'no_matching_sample' });
+    add('SAMPLE', { lims_sync_status: 1, lims_sync_reason: 'updated' });
+
+    await service.applyIntelisResultAcknowledgements([
+      { id: 1, outcome: '', limsSyncStatus: 2, reason: 'duplicate_unit_discarded' }
+    ]);
+
+    expect(database.prepare('SELECT lims_sync_reason FROM orders WHERE id = 1').get().lims_sync_reason)
+      .toBe('duplicate_unit_discarded');
+  });
+
+  it('marks a result as synced when its sample was registered later', async () => {
+    const { service, database, add, waiting } = createQueue();
+    add('LATE');
+    const answer = (limsSyncStatus: number, reason: string) =>
+      service.applyIntelisResultAcknowledgements([{ id: 1, outcome: '', limsSyncStatus, reason }]);
+    const stored = () => ({ ...database.prepare('SELECT lims_sync_status, lims_sync_reason FROM orders').get() });
+
+    await answer(2, 'no_matching_sample');
+    expect(stored()).toEqual({ lims_sync_status: 2, lims_sync_reason: 'no_matching_sample' });
+    expect(await waiting()).toEqual([]);
+
+    database.prepare('UPDATE orders SET lims_sync_date_time = ?').run(ago(2));
+    expect(await waiting()).toEqual(['LATE']);
+    await answer(1, 'updated');
+    expect(stored()).toEqual({ lims_sync_status: 1, lims_sync_reason: 'updated' });
+
+    // A late answer does not change a result that is settled
+    await answer(2, 'no_matching_sample');
+    expect(stored()).toEqual({ lims_sync_status: 1, lims_sync_reason: 'updated' });
   });
 });
 

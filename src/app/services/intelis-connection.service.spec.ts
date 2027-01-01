@@ -22,7 +22,9 @@ describe('InteLIS URL contract', () => {
   });
 
   it('rejects insecure or credential-bearing URLs', () => {
-    expect(() => normalizeIntelisBaseUrl('http://vlsm.test')).toThrow(/HTTPS/);
+    for (const url of ['http://vlsm.test', 'http://192.168.1.20', 'ftp://vlsm.test']) {
+      expect(() => normalizeIntelisBaseUrl(url)).toThrow(/https:\/\//);
+    }
     expect(() => normalizeIntelisBaseUrl('https://user:secret@vlsm.test')).toThrow(/cannot contain credentials/);
     expect(() => normalizeIntelisBaseUrl('https://vlsm.test?facility=1')).toThrow(/query parameters/);
   });
@@ -33,6 +35,7 @@ describe('InteLIS result delivery contract', () => {
     id,
     order_id: orderId,
     test_id: testId,
+    test_type: 'HIV',
     results: '1250',
     test_unit: 'cp/mL',
     machine_used: 'ANALYZER-1'
@@ -183,6 +186,7 @@ describe('IntelisConnectionService', () => {
       id: 7,
       order_id: 'SAMPLE-7',
       test_id: 'SAMPLE-7',
+      test_type: 'HIV',
       results: '1250',
       test_unit: 'cp/mL',
       machine_used: 'ANALYZER-1'

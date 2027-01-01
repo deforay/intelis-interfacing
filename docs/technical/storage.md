@@ -34,6 +34,7 @@ The same shape in SQLite and, when configured, MySQL.
 | `result_status` | `1` final, `0` not. Every HL7 result is stored as `1`. |
 | `result_status_as_sent` | The status letter the analyzer sent: ASTM O.26 or HL7 OBX.11, such as `F`, `C`, `P`, `X` or `I`. Results stored before 4.8.4 are filled in after start from their `raw_text`, in SQLite only, when the letter is certain. Otherwise `NULL`. |
 | `lims_sync_status` | `0` pending, `1` synced, `2` the LIS did not take it. The Results page shows `2` as `Could not sync`. |
+| `lims_sync_reason` | The reason that the InteLIS API gave with the status, such as `no_matching_sample`. Local to SQLite. |
 | `result_webhook_status` | Result forwarding only: `0` pending, `1` delivered, `2` not queued. Local to SQLite. See [result webhook](result-webhook.md). |
 | `raw_text` | The result's own records. For ASTM: the message header, the patient record the order follows, and the order with the records after it. For HL7: the message header and the specimen's segments, or the whole message when it cannot be split by specimen. Before 4.8.0: the whole message or read buffer. |
 | `transmission_id` | The `raw_data.transmission_id` of the transmission the row was read from. `NULL` on rows stored before 4.8.0 until **Compact Storage** links them. |

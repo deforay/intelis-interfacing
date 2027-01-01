@@ -103,6 +103,7 @@ test.describe('Check Home Page', async () => {
           id: 1,
           order_id: 'SAMPLE-1',
           test_id: 'SAMPLE-1',
+          test_type: 'HIV',
           results: '1250',
           test_unit: 'cp/mL',
           machine_used: 'ANALYZER-1'
@@ -138,7 +139,7 @@ test.describe('Check Home Page', async () => {
     );
 
     expect(result.ok).toBe(false);
-    expect(result.error.message).toBe('InteLIS connections require HTTPS.');
+    expect(result.error.message).toContain('Use an address that starts with https://.');
   });
 
   test.afterAll( async () => {
