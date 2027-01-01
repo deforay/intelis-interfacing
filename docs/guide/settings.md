@@ -87,12 +87,32 @@ Settings**. It keeps the results of the instrument.
 | **Analyzer Type** | The model of the instrument. If your model is not in the list, choose one of the "Other" types. |
 | **Instrument Name/Code** | The name of this instrument in your LIS. Enter it exactly as in the LIS. Each instrument needs its own name. |
 | **Display Order** | The place of the instrument in the list on the console. Number 1 is first. |
+| **Control Names** | Optional. The sample IDs that this instrument uses for its controls, with a comma between them, such as `QC 1, QC 2`. |
 
 !!! tip "Choose the correct analyzer type"
 
     Two instruments can use the same protocol and still send the sample ID in
     different places. The analyzer type tells the tool where to look. If you choose
     "Other" for a model that is in the list, some fields of a result can be empty.
+
+### Controls
+
+A control is a sample with a known value. It shows if the instrument works correctly.
+The tool marks controls, and does not count them as patient tests.
+
+| Instrument | How the tool knows a control |
+|------------|------------------------------|
+| Roche cobas 4800 | The message of the instrument says that it is a control. |
+| Abbott m2000 | The sample ID is `HIV_NEG`, `HIV_LOPOS` or `HIV_HIPOS`. |
+| All instruments | The sample ID is in **Control Names**. |
+
+!!! warning "Enter only IDs that no patient sample can have"
+
+    The tool compares the full ID. Capital letters and extra spaces make no difference.
+    A patient result with one of these IDs is marked as a control, and does not reach
+    the patient in the LIS.
+
+If you change **Control Names**, the new names apply to new results only.
 
 ### Connection
 

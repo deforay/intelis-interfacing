@@ -13,8 +13,8 @@ import { RawDataProcessorService } from './raw-data-processor.service';
 import { UtilitiesService } from './utilities.service';
 import { ASTMHelperService } from './astm-helper.service';
 import { HL7HelperService } from './hl7-helper.service';
-import { mllp } from '../testing/wire-harness';
-import { M2000_RUN_SAMPLES, m2000Session } from '../testing/fixtures/captured/abbott-m2000';
+import { ENQ, EOT, mllp } from '../testing/wire-harness';
+import { M2000_RUN_SAMPLES, m2000Frames, m2000Message, m2000Session } from '../testing/fixtures/captured/abbott-m2000';
 import { COBAS_4800_RUN, cobas4800Run } from '../testing/fixtures/captured/roche-cobas-4800';
 
 // Loaded when the tests run: the test bundler cannot bundle node:sqlite.
@@ -225,7 +225,7 @@ describe('an ASTM save that takes too long', () => {
     expect(s.dbService.recordTelemetryEvent).not.toHaveBeenCalledWith(
       expect.objectContaining({ failureCode: 'result_persistence_failed' })
     );
-    const counted = s.dbService.recordTelemetryEvent.mock.calls.filter(([event]: any[]) => event.eventType === 'test.processed');
+    const counted = s.dbService.recordTelemetryEvent.mock.calls.filter(([event]: any[]) => ['test.processed', 'control.processed'].includes(event.eventType));
     expect(counted).toHaveLength(M2000_RUN_SAMPLES.length);
   });
 });
@@ -1089,5 +1089,99 @@ describe('InteLIS delivery of controls', () => {
       vi.useRealTimers();
     }
     expect(s.rows('SELECT id FROM orders WHERE lims_sync_status = 0 ORDER BY id').map(row => row.id)).toEqual([1, 2, 3, 5, 6, 10]);
+  });
+});
+
+describe('controls', () => {
+  const controls = (s: Setup) => s.rows('SELECT order_id, control_type FROM orders WHERE control_type IS NOT NULL ORDER BY id');
+
+  it('marks the controls of a cobas 4800 run and no patient sample', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    await s.receive(mllp(COBAS_4800_MESSAGE));
+    expect(controls(s).map(row => row.control_type)).toEqual(['high_positive', 'low_positive', 'negative']);
+    expect(s.rows('SELECT order_id FROM orders WHERE control_type IS NULL')).toHaveLength(5);
+  });
+
+  it('does not count the controls of an m2000 run as patient tests', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    await s.receive(m2000Session(M2000_RUN_SAMPLES));
+    expect(controls(s)).toEqual([
+      { order_id: 'HIV_NEG', control_type: 'negative' },
+      { order_id: 'HIV_LOPOS', control_type: 'low_positive' },
+      { order_id: 'HIV_HIPOS', control_type: 'high_positive' }
+    ]);
+    const events = s.dbService.recordTelemetryEvent.mock.calls.map(([event]: any[]) => event.eventType);
+    expect(events.filter((type: string) => type === 'control.processed')).toHaveLength(3);
+    expect(events.filter((type: string) => type === 'test.processed')).toHaveLength(5);
+    expect((await s.dbService.countResultsByInstrument())[0]).toMatchObject({ received: 5, waiting: 5, notSynced: 0 });
+  });
+
+  it('uses the control names of the instrument, also for a result that is processed again', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    s.setInstrument({ controlNames: '344' });
+    await s.receive(m2000Session(M2000_RUN_SAMPLES));
+    expect(controls(s).at(-1)).toEqual({ order_id: '344', control_type: 'other' });
+
+    s.database.exec('DELETE FROM orders');
+    await s.processor.reprocessMatching('sqlite', {});
+    expect(controls(s).at(-1)).toEqual({ order_id: '344', control_type: 'other' });
+  });
+
+  it('stores a lost older run of a control without a copy of the later run', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    const session = (value: string, day: string) => ENQ + m2000Frames([
+      m2000Message({ specimenId: 'HIV_LOPOS', well: 'A2', result: value }).map(record => record.replaceAll('20260112', day))
+    ]).join('') + EOT;
+    await s.receive(session('1500', '20260112'));
+    await s.receive(session('1600', '20260113'));
+    expect(s.rows('SELECT results FROM orders')).toHaveLength(2);
+    s.database.exec("DELETE FROM orders WHERE results = '1500'");
+
+    await s.processor.reprocessMatching('sqlite', {});
+
+    expect(s.rows('SELECT results FROM orders ORDER BY id')).toEqual([{ results: '1600' }, { results: '1500' }]);
+  });
+
+  it('sends the type and ID of a control only to an InteLIS that accepts them', async () => {
+    for (const controlsWrite of [true, undefined]) {
+      const s = setup('astm-checksum', 'abbott-m2000');
+      await s.receive(m2000Session(M2000_RUN_SAMPLES));
+      const load = async () => ({ ok: true, data: { configured: true, connection: {
+        capabilities: { operations: { resultsWrite: true, controlsWrite } },
+        limits: { results: { maxItems: 50, maxBodyBytes: 1000000 } }
+      } } });
+      const submitResults = vi.fn(async (rows: { id: number }[]) =>
+        ({ ok: true, data: { results: rows.map(row => ({ id: row.id, limsSyncStatus: 1, reason: 'updated' })) } }));
+      s.dbService.resyncTestResultsToMySQL = vi.fn();
+      s.dbService.resyncIntelisStatusesToMySQL = vi.fn();
+      const service = new IntelisResultSyncService(s.dbService, { load, refresh: load, submitResults } as any, { logSystemError: vi.fn() } as any);
+      await (service as any).synchronize();
+
+      const sent: any[] = submitResults.mock.calls.flatMap(([rows]) => rows);
+      expect(sent).toHaveLength(M2000_RUN_SAMPLES.length);
+      expect(sent.filter(row => 'control_type' in row && 'ingestion_id' in row)).toHaveLength(controlsWrite ? 3 : 0);
+    }
+  });
+
+  it('sends each run of a control on its own, once, with its type and ID', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    const insert = s.database.prepare(`INSERT INTO orders (order_id, test_id, test_type, results, result_status, control_type, ingestion_id)
+      VALUES (?, ?, 'VL', '100', 1, ?, ?)`);
+    for (const id of ['a', 'b', 'c']) insert.run('HIV_NEG', 'HIV_NEG', 'negative', id);
+    insert.run('VL1', 'VL1', null, 'd');
+
+    const page = await s.dbService.fetchPendingIntelisResults(2);
+    expect(page).toMatchObject({ hasMore: true, oversizedResultCount: 0 });
+    expect(page.rows.map((row: any) => [row.order_id, row.control_type, row.ingestion_id])).toEqual([
+      ['HIV_NEG', 'negative', 'a'], ['HIV_NEG', 'negative', 'b']
+    ]);
+    const patient = (await s.dbService.fetchPendingIntelisResults(9)).rows.at(-1);
+    expect(patient).not.toHaveProperty('control_type');
+    expect(patient).not.toHaveProperty('ingestion_id');
+
+    // An older InteLIS does not know controls
+    s.database.exec(`UPDATE orders SET lims_sync_status = 2, lims_sync_reason = 'no_matching_sample',
+      lims_sync_date_time = datetime('now', '-2 hours'), added_on = datetime('now', '-3 hours')`);
+    expect((await s.dbService.fetchPendingIntelisResults(9)).rows.map((row: any) => row.order_id)).toEqual(['VL1']);
   });
 });

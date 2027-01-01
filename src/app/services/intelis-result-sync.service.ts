@@ -1,7 +1,8 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import {
   getIntelisResultDeliveryLimits,
-  planIntelisResultBatches
+  planIntelisResultBatches,
+  withoutUnknownControlFields
 } from '../../../shared/intelis-connection';
 import { DeliveryStep, ResultDeliveryTimer } from './result-delivery-timer';
 import { DatabaseService } from './database.service';
@@ -99,7 +100,7 @@ export class IntelisResultSyncService implements OnDestroy {
 
     let progressed = false;
     for (const batch of plan.batches) {
-      const response = await this.connection.submitResults(batch);
+      const response = await this.connection.submitResults(withoutUnknownControlFields(batch, stateResult.data?.connection));
       if (!response.ok || !response.data) {
         this.logFailure(response.error?.code || 'result_submission_failed', response.error?.message);
         return false;

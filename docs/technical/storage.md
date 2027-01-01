@@ -28,6 +28,7 @@ The same shape in SQLite and, when configured, MySQL.
 | `test_type`, `test_unit` | Assay and unit, as sent |
 | `results` | The result as stored: as sent, unless one of the instrument's result rules replaced it |
 | `results_as_sent` | The result as read from the transmission, before result rules. `Failed` or `Incomplete` when the analyzer marked the run so, with its own text in `notes`. `NULL` on results stored before 4.5.0. |
+| `control_type` | `negative`, `low_positive`, `high_positive`, `positive` or `other` for a control. `NULL` for a sample, and on results stored before 5.2.0. `shared/control-type.ts` has the rules. |
 | `tested_by` | Operator recorded by the analyzer |
 | `machine_used`, `test_location` | Instrument name and laboratory name from Settings. MySQL keeps the first 40 characters. SQLite keeps the whole name. |
 | `analysed_date_time`, `specimen_date_time`, `authorised_date_time` | As reported |

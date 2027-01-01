@@ -593,7 +593,7 @@ describe('DatabaseService results for the InteLIS API', () => {
     database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, order_id TEXT, test_id TEXT, test_type TEXT, results TEXT,
       notes TEXT, test_unit TEXT, machine_used TEXT, instrument_id TEXT, tested_by TEXT, analysed_date_time, authorised_date_time,
       result_accepted_date_time, raw_text TEXT, result_status INTEGER DEFAULT 1,
-      result_status_as_sent TEXT, lims_sync_status INTEGER DEFAULT 0,
+      result_status_as_sent TEXT, control_type TEXT, ingestion_id TEXT, lims_sync_status INTEGER DEFAULT 0,
       lims_sync_reason TEXT, lims_sync_date_time, added_on, mysql_status_synced INTEGER)`);
     const service = Object.create(DatabaseService.prototype) as any;
     service.execSqlite = vi.fn(async (query: string, values: any[]) => /^\s*(SELECT|WITH)/.test(query)
@@ -1023,14 +1023,15 @@ describe('DatabaseService daily report', () => {
     const database = new DatabaseSync(':memory:');
     database.exec(`CREATE TABLE telemetry_events (event_type TEXT, occurred_at);
       CREATE TABLE orders (instrument_id TEXT, lims_sync_status INTEGER, lims_sync_reason TEXT, added_on,
-        result_status INTEGER DEFAULT 1, result_status_as_sent TEXT);
+        result_status INTEGER DEFAULT 1, result_status_as_sent TEXT, control_type TEXT);
       INSERT INTO orders (instrument_id, lims_sync_status, lims_sync_reason, added_on) VALUES
         ('A', 0, NULL, '2026-07-15 09:00:00'), ('A', 0, NULL, '2026-07-10 09:00:00'), ('B', 0, NULL, '2026-07-10 09:00:00'),
         ('A', 0, NULL, '2026-06-01 09:00:00'), ('A', 0, NULL, '2026-07-16 00:10:00'), ('A', 1, 'updated', '2026-07-15 09:00:00'),
         ('A', 2, 'no_matching_sample', '2026-07-15 09:00:00'), ('A', 2, NULL, '2026-07-15 09:00:00'),
         ('B', 2, 'Sample S-001 is closed', '2026-07-15 09:00:00'),
         ('A', 2, 'no_matching_sample', '2026-07-14 09:00:00');
-      INSERT INTO orders VALUES ('A', 0, NULL, '2026-07-15 09:00:00', 0, 'P');`);
+      INSERT INTO orders VALUES ('A', 0, NULL, '2026-07-15 09:00:00', 0, 'P', NULL),
+        ('A', 0, NULL, '2026-07-15 09:00:00', 1, 'F', 'negative'), ('A', 2, NULL, '2026-07-15 09:00:00', 1, 'F', 'negative');`);
     const service = Object.create(DatabaseService.prototype) as any;
     // Two hours ahead of UTC, so the laboratory already has 16 July
     service.commonSettings = { timeZone: 'Africa/Kigali' };

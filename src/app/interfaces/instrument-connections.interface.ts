@@ -14,6 +14,8 @@ export interface InstrumentConnectionStack {
    * settings (reprocessing). Otherwise they are read by instrument name.
    */
   resultRules?: unknown;
+  /** The names of its controls, in the same way. */
+  controlNames?: unknown;
   statusSubject: BehaviorSubject<boolean>;
   connectionAttemptStatusSubject: BehaviorSubject<boolean>;
   transmissionStatusSubject: BehaviorSubject<boolean>;

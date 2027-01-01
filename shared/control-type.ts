@@ -1,0 +1,56 @@
+// Controls: samples with a known value that an instrument tests to check
+// itself. They arrive like the results of patients. A patient result marked as
+// a control would not reach the patient, so nothing is guessed from a name
+// that only looks like a control.
+
+export type ControlType = 'negative' | 'low_positive' | 'high_positive' | 'positive' | 'other';
+
+export const CONTROL_TYPE_LABELS: Readonly<Record<ControlType, string>> = {
+  negative: 'Negative control',
+  low_positive: 'Low positive control',
+  high_positive: 'High positive control',
+  positive: 'Positive control',
+  other: 'Control'
+};
+
+const M2000_CONTROLS: Readonly<Record<string, ControlType>> = {
+  HIV_NEG: 'negative',
+  HIV_LOPOS: 'low_positive',
+  HIV_HIPOS: 'high_positive'
+};
+
+/** The same name, also with other capital letters or more spaces: TaqMan sends `QC 1` and `QC  20`. */
+const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The kind of control that a name says, such as `LPosCtrl` or `NEGCONTROL`. */
+function typeFromName(name: string): ControlType {
+  const text = name.toLowerCase().replace(/[^a-z]/g, '');
+  if (text.includes('neg')) return 'negative';
+  if (/^l(ow?)?pos|lo(w)?pos/.test(text)) return 'low_positive';
+  if (/^h(igh?|i)?pos|hi(gh)?pos/.test(text)) return 'high_positive';
+  if (text.includes('pos')) return 'positive';
+  return 'other';
+}
+
+/**
+ * @param result.raw_text the records of this result only
+ * @param controlNames the names from Settings, with a comma between them
+ * @returns null for the result of a sample
+ */
+export function controlTypeOf(
+  result: { order_id?: unknown; raw_text?: unknown },
+  machineType: string | undefined,
+  controlNames?: unknown
+): ControlType | null {
+  const name = String(result.order_id ?? '').trim();
+
+  if (machineType === 'roche-cobas-4800') {
+    // The INV segment of a control has its name, and CO as the kind of substance
+    const inventory = /(?:^|[\r\n])INV\|([^|^]*)[^|\r\n]*\|[^|\r\n]*\|CO(?:\^|\||[\r\n]|$)/.exec(String(result.raw_text ?? ''));
+    if (inventory) return typeFromName(inventory[1]);
+  }
+  if (machineType === 'abbott-m2000' && Object.hasOwn(M2000_CONTROLS, name)) return M2000_CONTROLS[name];
+
+  const isNamed = name !== '' && String(controlNames ?? '').split(',').some(item => plain(item) === plain(name));
+  return isNamed ? typeFromName(name) : null;
+}

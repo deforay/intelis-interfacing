@@ -283,7 +283,9 @@ function validateResultRows(rows: unknown): asserts rows is IntelisResultRow[] {
     'analysed_date_time',
     'authorised_date_time',
     'result_accepted_date_time',
-    'raw_text'
+    'raw_text',
+    'control_type',
+    'ingestion_id'
   ];
   const nullableStringFields = [...requiredNullableStringFields, ...optionalNullableStringFields];
   const allowedFields = new Set(['id', ...requiredStringFields, ...nullableStringFields]);
