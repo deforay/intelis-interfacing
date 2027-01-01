@@ -1223,6 +1223,11 @@ describe('controls', () => {
     expect(page.rows.map((row: any) => [row.order_id, row.control_type, row.ingestion_id])).toEqual([
       ['HIV_NEG', 'negative', 'a'], ['HIV_NEG', 'negative', 'b']
     ]);
+    // An older InteLIS compares the runs, so a page never ends between them
+    s.database.exec("UPDATE orders SET order_id = 'A', test_id = 'A', control_type = NULL WHERE id = 1");
+    expect((await s.dbService.fetchPendingIntelisResults(2, [], false)).rows.map((row: any) => row.id)).toEqual([1]);
+    expect((await s.dbService.fetchPendingIntelisResults(2)).rows.map((row: any) => row.id)).toEqual([1, 2]);
+    s.database.exec("UPDATE orders SET order_id = 'HIV_NEG', test_id = 'HIV_NEG', control_type = 'negative' WHERE id = 1");
     const patient = (await s.dbService.fetchPendingIntelisResults(9)).rows.at(-1);
     expect(patient).not.toHaveProperty('control_type');
     expect(patient).not.toHaveProperty('ingestion_id');
