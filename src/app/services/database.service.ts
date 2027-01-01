@@ -193,22 +193,23 @@ export class DatabaseService {
   /** Raw data may wait for MySQL. True at start, because an earlier run can have left some. */
   private rawDataMissed = true;
 
+  /** InteLIS did not know the sample. Its next answer can still change that. */
+  private static readonly HAS_NO_SAMPLE_YET = "(lims_sync_status = 2 AND lims_sync_reason = 'no_matching_sample')";
   /**
-   * InteLIS did not know the sample, and has not taken a later result of the same
-   * test. The later result is the one with the newer test time, as in latestResult().
+   * InteLIS has not taken a later result of the same sample and test. The later result is the one with the newer test time, as in latestResult().
    */
-  private static readonly HAS_NO_SAMPLE_YET = `(lims_sync_status = 2 AND lims_sync_reason = 'no_matching_sample'
-           AND NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
+  private static readonly IS_NOT_REPLACED = `NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
              AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
              AND later.lims_sync_status = 1
              AND CASE WHEN later.result_accepted_date_time <> orders.result_accepted_date_time
                THEN later.result_accepted_date_time > orders.result_accepted_date_time
-               ELSE later.id > orders.id END))`;
+               ELSE later.id > orders.id END)`;
   /**
    * A result can arrive before its sample is registered. For about two weeks it is
    * sent again every hour. Controls never get a sample, so it must end.
    */
   private static readonly WAITS_FOR_INTELIS = `(lims_sync_status = 0 OR (${DatabaseService.HAS_NO_SAMPLE_YET}
+           AND ${DatabaseService.IS_NOT_REPLACED}
            AND lims_sync_date_time <= datetime('now', '-1 hour') AND added_on >= datetime('now', '-14 days')))`;
   /**
    * Only a result that the instrument called preliminary or incomplete is held back.

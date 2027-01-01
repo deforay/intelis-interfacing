@@ -641,6 +641,10 @@ describe('DatabaseService results for the InteLIS API', () => {
     // Without two different times, the one that arrived last is the later one
     expect(await isSentAgain({}, {}, 'after')).toBe(false);
     expect(await isSentAgain(newer, newer, 'before')).toBe(true);
+    expect(await isSentAgain(newer, {}, 'after')).toBe(false);
+    expect(await isSentAgain(newer, {}, 'before')).toBe(true);
+    expect(await isSentAgain({}, older, 'after')).toBe(false);
+    expect(await isSentAgain({}, newer, 'before')).toBe(true);
     // Another test or another sample does not count
     expect(await isSentAgain(older, { ...newer, test_type: 'HBV' }, 'after')).toBe(true);
     expect(await isSentAgain(older, newer, 'after', 'OTHER')).toBe(true);
@@ -657,6 +661,19 @@ describe('DatabaseService results for the InteLIS API', () => {
     add('BY-MYSQL', { ...refused, lims_sync_date_time: ago(1.1), lims_sync_reason: null });
 
     expect(await waiting()).toEqual(['DUE']);
+  });
+
+  it('stores the answer for an older result when InteLIS already took the later one', async () => {
+    const { service, database, add } = createQueue();
+    add('SAMPLE', { lims_sync_status: 2, lims_sync_reason: 'no_matching_sample' });
+    add('SAMPLE', { lims_sync_status: 1, lims_sync_reason: 'updated' });
+
+    await service.applyIntelisResultAcknowledgements([
+      { id: 1, outcome: '', limsSyncStatus: 2, reason: 'duplicate_unit_discarded' }
+    ]);
+
+    expect(database.prepare('SELECT lims_sync_reason FROM orders WHERE id = 1').get().lims_sync_reason)
+      .toBe('duplicate_unit_discarded');
   });
 
   it('marks a result as synced when its sample was registered later', async () => {
