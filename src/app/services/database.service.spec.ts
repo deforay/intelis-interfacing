@@ -676,6 +676,24 @@ describe('DatabaseService results for the InteLIS API', () => {
       .toBe('duplicate_unit_discarded');
   });
 
+  it('keeps a refused result refused when InteLIS answers to try later', async () => {
+    const { service, add, waiting } = createQueue();
+    add('SAMPLE', { lims_sync_status: 2, lims_sync_reason: 'no_matching_sample', lims_sync_date_time: ago(2) });
+    await service.applyIntelisResultAcknowledgements([{ id: 1, outcome: '', limsSyncStatus: 0, reason: 'update_failed' }]);
+    expect(await waiting()).toEqual(['SAMPLE']);
+
+    add('SAMPLE', { lims_sync_status: 1, lims_sync_reason: 'updated' });
+    expect(await waiting()).toEqual([]);
+  });
+
+  it('sends the test name, the notes and the test time as they are stored', async () => {
+    const { service, add } = createQueue();
+    const fields = { test_type: 'UV2', notes: 'Rif Resistance NOT DETECTED', analysed_date_time: '2026-07-15 10:00:00' };
+    add('SAMPLE', fields);
+
+    expect((await service.fetchPendingIntelisResults(500)).rows[0]).toMatchObject(fields);
+  });
+
   it('marks a result as synced when its sample was registered later', async () => {
     const { service, database, add, waiting } = createQueue();
     add('LATE');
