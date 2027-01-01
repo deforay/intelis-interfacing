@@ -193,17 +193,24 @@ export class DatabaseService {
   /** Raw data may wait for MySQL. True at start, because an earlier run can have left some. */
   private rawDataMissed = true;
 
-  /** InteLIS did not know the sample. */
-  private static readonly HAS_NO_SAMPLE_YET = "(lims_sync_status = 2 AND lims_sync_reason = 'no_matching_sample')";
+  /** InteLIS did not know the sample, and has not taken a later result of the same test. */
+  private static readonly HAS_NO_SAMPLE_YET = `(lims_sync_status = 2 AND lims_sync_reason = 'no_matching_sample'
+           AND NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
+             AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
+             AND later.id > orders.id AND later.lims_sync_status = 1))`;
   /**
-   * A result can arrive before its sample is registered. For two weeks it is
+   * A result can arrive before its sample is registered. For about two weeks it is
    * sent again every hour. Controls never get a sample, so it must end.
    */
   private static readonly WAITS_FOR_INTELIS = `(lims_sync_status = 0 OR (${DatabaseService.HAS_NO_SAMPLE_YET}
            AND lims_sync_date_time <= datetime('now', '-1 hour') AND added_on >= datetime('now', '-14 days')))`;
-  /** A failed run is not final, but the LIS must know it. The import of InteLIS from MySQL has the same rule. */
-  private static readonly IS_FINAL = `(result_status = 1 OR LOWER(TRIM(COALESCE(results, '')))
-           IN ('failed', 'fail', 'failure', 'invalid', 'inconclusive', 'error', 'err'))`;
+  /**
+   * Only a result that the instrument called preliminary or incomplete is held back.
+   * result_status is also 0 for corrected results, failed runs, and instruments that
+   * send no status. Most results that HL7 calls preliminary never come again as
+   * final, so they are stored with result_status 1 and are sent.
+   */
+  private static readonly IS_FINAL = `(result_status = 1 OR COALESCE(result_status_as_sent, '') NOT IN ('P', 'I'))`;
 
   private static readonly MYSQL_ORDER_COLUMNS = [
     'instrument_id',

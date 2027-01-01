@@ -192,7 +192,8 @@ You can use a code only one time. A code stops working after some time.
 
 The address must start with `https://`.
 
-The tool sends final results and failed runs. It does not send preliminary results.
+The tool does not send a result that an ASTM instrument marks as preliminary or
+incomplete. It sends all other results, also corrected results and failed runs.
 
 If the sample is not in InteLIS yet, the result shows **Could not sync**. The tool sends
 it again every hour for two weeks. Register the sample in InteLIS, and the result

@@ -592,7 +592,8 @@ describe('DatabaseService results for the InteLIS API', () => {
     const database = new DatabaseSync(':memory:');
     database.exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, order_id TEXT, test_id TEXT, test_type TEXT, results TEXT,
       notes TEXT, test_unit TEXT, machine_used TEXT, instrument_id TEXT, tested_by TEXT, analysed_date_time, authorised_date_time,
-      result_accepted_date_time, raw_text TEXT, result_status INTEGER DEFAULT 1, lims_sync_status INTEGER DEFAULT 0,
+      result_accepted_date_time, raw_text TEXT, result_status INTEGER DEFAULT 1,
+      result_status_as_sent TEXT, lims_sync_status INTEGER DEFAULT 0,
       lims_sync_reason TEXT, lims_sync_date_time, added_on, mysql_status_synced INTEGER)`);
     const service = Object.create(DatabaseService.prototype) as any;
     service.execSqlite = vi.fn(async (query: string, values: any[]) => /^\s*(SELECT|WITH)/.test(query)
@@ -607,13 +608,30 @@ describe('DatabaseService results for the InteLIS API', () => {
     return { service, database, add, waiting };
   };
 
-  it('sends final results and failed runs, and no preliminary result', async () => {
+  it('holds back only what the instrument calls preliminary or incomplete', async () => {
     const { add, waiting } = createQueue();
-    add('FINAL');
-    add('PRELIMINARY', { result_status: 0 });
-    add('FAILED', { result_status: 0, results: 'Failed' });
+    add('FINAL', { result_status_as_sent: 'F' });
+    add('PRELIMINARY', { result_status: 0, result_status_as_sent: 'P' });
+    add('INCOMPLETE', { result_status: 0, result_status_as_sent: 'I' });
+    add('CORRECTED', { result_status: 0, result_status_as_sent: 'C' });
+    add('FAILED', { result_status: 0, result_status_as_sent: 'X', results: 'ERREUR' });
+    add('NO-STATUS', { result_status: 0, result_status_as_sent: null });
+    add('HL7-PRELIMINARY', { result_status: 1, result_status_as_sent: 'P' });
 
-    expect(await waiting()).toEqual(['FINAL', 'FAILED']);
+    expect(await waiting()).toEqual(['FINAL', 'CORRECTED', 'FAILED', 'NO-STATUS', 'HL7-PRELIMINARY']);
+  });
+
+  it('does not send an older result again after InteLIS took a later one', async () => {
+    const { add, waiting } = createQueue();
+    const refused = { lims_sync_status: 2, lims_sync_reason: 'no_matching_sample', lims_sync_date_time: ago(2) };
+    const taken = { lims_sync_status: 1, lims_sync_reason: 'updated' };
+    add('SAMPLE', { ...refused, test_type: 'HIV' });
+    add('SAMPLE', { ...refused, test_type: 'HBV' });
+    add('SAMPLE', { ...taken, test_type: 'HIV', results: '900' });
+
+    expect(await waiting()).toEqual(['SAMPLE']);
+    add('SAMPLE', { ...taken, test_type: 'HBV', results: '800' });
+    expect(await waiting()).toEqual([]);
   });
 
   it('sends a result again every hour for two weeks while InteLIS does not know its sample', async () => {
