@@ -187,8 +187,8 @@ instruments and the login in one step.
 You can use a code only one time. A code stops working after some time.
 
 The address must start with `https://`. If InteLIS is in the network of your
-laboratory, an address with `http://` also works, for example `http://192.168.1.20` or
-`http://intelis`. Other people on this network can then read the results.
+laboratory, its IP address also works with `http://`, for example `http://192.168.1.20`.
+Other people on this network can then read the results.
 
 The tool sends final results and failed runs. It does not send preliminary results.
 
