@@ -1155,6 +1155,45 @@ export class DatabaseService {
     }
   }
 
+  /**
+   * Once a day: the tool runs, and these results did not reach the LIS. Only
+   * results of the last whole day count as refused, so each one counts once.
+   *
+   * @returns false when today's report exists already
+   */
+  public async recordDailyHealth(): Promise<boolean> {
+    const timeZone = this.commonSettings?.timeZone;
+    const dayOf = (date: Date) => formatInTimeZone(date, timeZone).slice(0, 10);
+    const today = dayOf(new Date());
+    const [last] = await this.execSqlite(
+      "SELECT MAX(occurred_at) AS at FROM telemetry_events WHERE event_type = 'application.running'", []);
+    // Event times are in UTC
+    if (last?.at && dayOf(new Date(`${last.at.replace(' ', 'T')}Z`)) === today) return false;
+
+    const stuck = await this.execSqlite(
+      `SELECT instrument_id, lims_sync_status, COUNT(*) AS results,
+              CASE WHEN lims_sync_status = 2 THEN COALESCE(lims_sync_reason, 'reason_not_given') END AS reason
+       FROM orders
+       WHERE added_on < ?
+         AND ((lims_sync_status = 0 AND ${DatabaseService.IS_FINAL} AND added_on >= date(?, '-14 days'))
+           OR (lims_sync_status = 2 AND added_on >= date(?, '-1 day')))
+       GROUP BY instrument_id, lims_sync_status, reason`,
+      [today, today, today]
+    );
+    await this.recordTelemetryEvent({ eventType: 'application.running', category: 'usage' });
+    for (const row of stuck) {
+      await this.recordTelemetryEvent({
+        eventType: row.lims_sync_status === 2 ? 'result.not_synced' : 'result.waiting',
+        category: 'failure',
+        outcome: 'failed',
+        instrumentId: row.instrument_id,
+        failureCode: row.reason,
+        count: row.results
+      });
+    }
+    return true;
+  }
+
   public resyncTelemetryToMySQL(success: any, errorf: any): void {
     if (!this.mysqlPool) {
       errorf('MySQL not available');

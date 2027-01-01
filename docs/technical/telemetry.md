@@ -46,7 +46,20 @@ The table contains application usage, instrument lifecycle, test counts, and
 operational failure categories. The event types are `application.started`,
 `instrument.connection_attempted`, `instrument.connected`,
 `instrument.connection_failed`, `test.processed`, `test.processing_failed`,
-`result.delivery_completed` and `result.delivery_failed`. Each event also
+`result.delivery_completed` and `result.delivery_failed`.
+
+`HealthReportService` adds these events. It records the first four once a day, after the tool has
+run for two minutes.
+
+| Event type | Meaning |
+|------------|---------|
+| `application.running` | The tool runs, also on a day without tests |
+| `result.waiting` | Number of results from the last 14 days, without today, that have no answer from the LIS |
+| `result.not_synced` | Number of results from yesterday that the LIS refused. `failure_code` is the reason. Over MySQL, the LIS gives no reason and the code is `reason_not_given`. Controls count too. |
+| `computer.disk_low` | Less than 5 GB or 1 GB is free (`below_5_gb`, `below_1_gb`) |
+| `mysql.unavailable` | MySQL did not answer for five minutes. One event for each outage. |
+
+The number of results is in `event_count`. Each event also
 records the `lab_id` (**Testing Lab Code/ID**) and the
 `source_installation_id`. The table excludes sample and order IDs,
 result values, raw messages, operator details, and free-form error messages.

@@ -647,6 +647,10 @@ try {
       return app.getPath('userData');
     });
 
+    // Free bytes on the disk that holds the database, or null if unknown
+    ipcMain.handle('free-disk-space', () => fs.promises.statfs(app.getPath('userData'))
+      .then(disk => disk.bavail * disk.bsize, () => null));
+
     ipcMain.handle('is-force-migration-replay-requested', () => {
       return store.get(FORCE_MIGRATION_REPLAY_KEY) === true;
     });

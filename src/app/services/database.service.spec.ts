@@ -1,5 +1,5 @@
 import { firstValueFrom } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseService } from './database.service';
 import { formatInTimeZone } from '../../../shared/time-zone';
 
@@ -1011,6 +1011,50 @@ describe('DatabaseService result webhook queue', () => {
     expect(query).toContain('WHERE result_webhook_status = ? AND id IN (?,?)');
     expect(query).not.toContain('lims_sync_status');
     expect(values).toEqual([1, 0, 7, 8]);
+  });
+});
+
+describe('DatabaseService daily report', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('reports once a day that the tool runs, and counts the results that are stuck', async () => {
+    vi.useFakeTimers({ now: new Date('2026-07-15T23:30:00Z'), toFake: ['Date'] });
+    const { DatabaseSync } = nodeRequire('node:sqlite');
+    const database = new DatabaseSync(':memory:');
+    database.exec(`CREATE TABLE telemetry_events (event_type TEXT, occurred_at);
+      CREATE TABLE orders (instrument_id TEXT, lims_sync_status INTEGER, lims_sync_reason TEXT, added_on,
+        result_status INTEGER DEFAULT 1, result_status_as_sent TEXT);
+      INSERT INTO orders (instrument_id, lims_sync_status, lims_sync_reason, added_on) VALUES
+        ('A', 0, NULL, '2026-07-15 09:00:00'), ('A', 0, NULL, '2026-07-10 09:00:00'), ('B', 0, NULL, '2026-07-10 09:00:00'),
+        ('A', 0, NULL, '2026-06-01 09:00:00'), ('A', 0, NULL, '2026-07-16 00:10:00'), ('A', 1, 'updated', '2026-07-15 09:00:00'),
+        ('A', 2, 'no_matching_sample', '2026-07-15 09:00:00'), ('A', 2, NULL, '2026-07-15 09:00:00'),
+        ('A', 2, 'no_matching_sample', '2026-07-14 09:00:00');
+      INSERT INTO orders VALUES ('A', 0, NULL, '2026-07-15 09:00:00', 0, 'P');`);
+    const service = Object.create(DatabaseService.prototype) as any;
+    // Two hours ahead of UTC, so the laboratory already has 16 July
+    service.commonSettings = { timeZone: 'Africa/Kigali' };
+    service.execSqlite = vi.fn(async (query: string, values: any[]) => database.prepare(query).all(...values));
+    const events: any[] = [];
+    service.recordTelemetryEvent = vi.fn(async (event: any) => {
+      events.push([event.eventType, event.instrumentId, event.failureCode, event.count]);
+      database.prepare('INSERT INTO telemetry_events VALUES (?, ?)')
+        .run(event.eventType, new Date().toISOString().slice(0, 19).replace('T', ' '));
+    });
+
+    expect(await service.recordDailyHealth()).toBe(true);
+    expect(events[0][0]).toBe('application.running');
+    expect(events.slice(1).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
+      ['result.not_synced', 'A', 'no_matching_sample', 1],
+      ['result.not_synced', 'A', 'reason_not_given', 1],
+      ['result.waiting', 'A', null, 2],
+      ['result.waiting', 'B', null, 1]
+    ]);
+
+    // Midnight in UTC is not a new day in the laboratory
+    vi.setSystemTime(new Date('2026-07-16T12:00:00Z'));
+    expect(await service.recordDailyHealth()).toBe(false);
+    vi.setSystemTime(new Date('2026-07-16T22:30:00Z'));
+    expect(await service.recordDailyHealth()).toBe(true);
   });
 });
 
