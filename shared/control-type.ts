@@ -33,7 +33,7 @@ function typeFromName(name: string): ControlType {
 }
 
 /**
- * @param result.raw_text the records of this result only
+ * @param result.raw_text the records of this result, or of the whole message when it lists its samples apart
  * @param controlNames the names from Settings, with a comma between them
  * @returns null for the result of a sample
  */
@@ -45,9 +45,12 @@ export function controlTypeOf(
   const name = String(result.order_id ?? '').trim();
 
   if (machineType === 'roche-cobas-4800') {
-    // The INV segment of a control has its name, and CO as the kind of substance
-    const inventory = /(?:^|[\r\n])INV\|([^|^]*)[^|\r\n]*\|[^|\r\n]*\|CO(?:\^|\||[\r\n]|$)/.exec(String(result.raw_text ?? ''));
-    if (inventory) return typeFromName(inventory[1]);
+    // The INV segment of a control has its name, and CO as the kind of substance.
+    // A text with more than one sample does not say whose segment it is.
+    const text = String(result.raw_text ?? '');
+    const samples = text.match(/(?:^|[\r\n])SPM\|/g)?.length ?? 0;
+    const inventory = /(?:^|[\r\n])INV\|([^|^]*)[^|\r\n]*\|[^|\r\n]*\|CO(?:\^|\||[\r\n]|$)/.exec(text);
+    if (samples === 1 && inventory) return typeFromName(inventory[1]);
   }
   if (machineType === 'abbott-m2000' && Object.hasOwn(M2000_CONTROLS, name)) return M2000_CONTROLS[name];
 

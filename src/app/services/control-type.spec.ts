@@ -12,6 +12,11 @@ describe('controlTypeOf', () => {
     expect(typeOf('SPM|1|VL1\rINV|""|OK^^HL70383|OT^^HL70384|MwpId^^99ROC', 'VL1')).toBeNull();
   });
 
+  it('does not mark a patient sample when the text has the control of another sample', () => {
+    const listed = `MSH|^~\\&|\r${inv('NEGCONTROL')}\rSPM|2|VL1&ROCHE\rOBR||\rOBX|1|ST|A||100`;
+    expect(controlTypeOf({ order_id: 'VL1', raw_text: listed }, 'roche-cobas-4800')).toBeNull();
+  });
+
   it('does not use the INV segment of another instrument, which names the controls on patient results', () => {
     expect(controlTypeOf({ order_id: 'VL1', raw_text: inv('NEGCONTROL') }, 'abbott-alinity-m')).toBeNull();
   });
