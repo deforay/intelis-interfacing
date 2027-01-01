@@ -175,7 +175,11 @@ See [Reprocessing](raw-data.md#reprocessing).
 
 ## Connecting to InteLIS
 
-If your laboratory uses InteLIS, a **Connection Code** sets up the laboratory, the
+Use this if your laboratory works directly in the central InteLIS server (STS). If your
+laboratory has its own InteLIS server, use [MySQL](#mysql) and not a Connection Code.
+Do not use both. If one of them takes a result, the other one may not get it.
+
+A **Connection Code** sets up the laboratory, the
 instruments and the login in one step.
 
 1. In InteLIS, open the page of your facility and get a **Connection Code**.
@@ -186,9 +190,7 @@ instruments and the login in one step.
 
 You can use a code only one time. A code stops working after some time.
 
-The address must start with `https://`. If InteLIS is in the network of your
-laboratory, its IP address also works with `http://`, for example `http://192.168.1.20`.
-Other people on this network can then read the results.
+The address must start with `https://`.
 
 The tool sends final results and failed runs. It does not send preliminary results.
 

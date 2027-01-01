@@ -189,19 +189,6 @@ export function isValidIntelisConnectionCode(value: string): boolean {
   return normalizeIntelisConnectionCode(value).length === INTELIS_CONNECTION_CODE_LENGTH;
 }
 
-/**
- * A LIS in the laboratory often has no certificate. Results never go over the
- * internet without one. A name does not show where the server is, so only
- * private addresses count.
- */
-export function isLocalNetworkHost(hostname: string): boolean {
-  return /^(127|10)\.\d+\.\d+\.\d+$/.test(hostname)
-    || /^192\.168\.\d+\.\d+$/.test(hostname)
-    || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname)
-    || hostname === '[::1]'
-    || hostname === 'localhost';
-}
-
 export function normalizeIntelisBaseUrl(value: string): string {
   const trimmed = (value || '').trim();
   let parsed: URL;
@@ -212,8 +199,8 @@ export function normalizeIntelisBaseUrl(value: string): string {
     throw new Error('Enter a valid InteLIS URL, including https://.');
   }
 
-  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalNetworkHost(parsed.hostname))) {
-    throw new Error('Use an address that starts with https://. An address with http:// works only with the IP address of an InteLIS server in the laboratory, for example http://192.168.1.20.');
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Use an address that starts with https://.');
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('The InteLIS URL cannot contain credentials, query parameters, or a fragment.');
