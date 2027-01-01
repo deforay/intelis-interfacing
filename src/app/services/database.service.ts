@@ -200,7 +200,7 @@ export class DatabaseService {
    */
   private static readonly IS_NOT_REPLACED = `NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
              AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
-             AND later.lims_sync_status = 1
+             AND later.lims_sync_status = 1 AND later.control_type IS NULL
              AND CASE WHEN later.result_accepted_date_time <> orders.result_accepted_date_time
                THEN later.result_accepted_date_time > orders.result_accepted_date_time
                ELSE later.id > orders.id END)`;
@@ -1528,8 +1528,11 @@ export class DatabaseService {
     });
   }
 
-  /** @param skip results that are left out, because the server asked to send them later */
-  public async fetchPendingIntelisResults(maxItems: number, skip: number[] = []): Promise<{
+  /**
+   * @param skip results that are left out, because the server asked to send them later
+   * @param knowsControls false for an older InteLIS, which compares the runs of a control like copies of one result
+   */
+  public async fetchPendingIntelisResults(maxItems: number, skip: number[] = [], knowsControls = true): Promise<{
     rows: IntelisResultRow[];
     hasMore: boolean;
     oversizedResultCount: number;
@@ -1542,7 +1545,7 @@ export class DatabaseService {
          SELECT id, MIN(id) OVER sample AS first_id, COUNT(*) OVER sample AS group_size
          FROM orders
          WHERE ${DatabaseService.WAITS_FOR_INTELIS} AND ${DatabaseService.IS_FINAL}
-         WINDOW sample AS (PARTITION BY order_id, COALESCE(test_id, ''), CASE WHEN control_type IS NOT NULL THEN id END)
+         WINDOW sample AS (PARTITION BY order_id, COALESCE(test_id, ''), CASE WHEN ? AND control_type IS NOT NULL THEN id END)
        ), eligible AS (
          SELECT id, first_id FROM pending
          WHERE id NOT IN (SELECT value FROM json_each(?)) AND group_size <= ?
@@ -1554,7 +1557,7 @@ export class DatabaseService {
               instrument_id, tested_by, analysed_date_time, authorised_date_time, result_accepted_date_time, raw_text, control_type, ingestion_id
        FROM oversized LEFT JOIN eligible ON true LEFT JOIN orders ON orders.id = eligible.id
        ORDER BY eligible.first_id, eligible.id`,
-      [JSON.stringify(skip), maxItems, maxItems + 1, maxItems]
+      [knowsControls ? 1 : 0, JSON.stringify(skip), maxItems, maxItems + 1, maxItems]
     );
 
     // The count is returned even when no group fits.
@@ -1564,7 +1567,7 @@ export class DatabaseService {
     let selectedRecords = records;
     if (hasMore) {
       const boundary = records[maxItems];
-      const keyOf = (record: any) => JSON.stringify([record.order_id ?? '', record.test_id ?? '', record.control_type ? record.id : null]);
+      const keyOf = (record: any) => JSON.stringify([record.order_id ?? '', record.test_id ?? '', knowsControls && record.control_type ? record.id : null]);
       const boundaryKey = keyOf(boundary);
       const firstPage = records.slice(0, maxItems);
 

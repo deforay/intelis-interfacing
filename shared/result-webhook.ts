@@ -118,6 +118,8 @@ export interface ResultWebhookResult {
   result_status: number | null;
   /** The status letter of the analyzer, such as F, P or X. Null when it is not known. */
   result_status_as_sent: string | null;
+  /** The kind of control, such as `negative`. Null for the result of a sample. */
+  control_type: string | null;
   notes: string | null;
   tested_by: string | null;
   repeated: number | null;
@@ -161,6 +163,7 @@ export const RESULT_WEBHOOK_RESULT_FIELDS: readonly (keyof ResultWebhookResult)[
   'test_unit',
   'result_status',
   'result_status_as_sent',
+  'control_type',
   'notes',
   'tested_by',
   'repeated',

@@ -254,10 +254,13 @@ export function getIntelisUsageDeliveryLimits(profile?: IntelisConnectionProfile
   return getIntelisDeliveryLimits(profile, 'usageStatisticsWrite', 'usageStatistics');
 }
 
-/** An InteLIS that does not know these fields refuses the whole batch, with the results of patients in it. */
-export function withoutUnknownControlFields(rows: IntelisResultRow[], profile?: IntelisConnectionProfile): IntelisResultRow[] {
+/** An InteLIS that does not know the fields of a control refuses the whole batch, with the results of patients in it. */
+export function acceptsControls(profile?: IntelisConnectionProfile): boolean {
   const operations = profile?.capabilities?.['operations'] as Record<string, unknown> | undefined;
-  if (operations?.['controlsWrite'] === true) return rows;
+  return operations?.['controlsWrite'] === true;
+}
+
+export function withoutControlFields(rows: IntelisResultRow[]): IntelisResultRow[] {
   return rows.map(({ control_type, ingestion_id, ...row }) => row);
 }
 

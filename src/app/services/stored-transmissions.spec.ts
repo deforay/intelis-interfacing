@@ -1098,8 +1098,53 @@ describe('controls', () => {
   it('marks the controls of a cobas 4800 run and no patient sample', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
     await s.receive(mllp(COBAS_4800_MESSAGE));
-    expect(controls(s).map(row => row.control_type)).toEqual(['high_positive', 'low_positive', 'negative']);
+    expect(controls(s)).toEqual([
+      { order_id: '0PHJ100001N0QVJ', control_type: 'high_positive' },
+      { order_id: '0PLJ100002N07UX', control_type: 'low_positive' },
+      { order_id: '0N1J100003O0OEZ', control_type: 'negative' }
+    ]);
     expect(s.rows('SELECT order_id FROM orders WHERE control_type IS NULL')).toHaveLength(5);
+  });
+
+  it('marks no patient sample when the segment of a control is before the first sample', async () => {
+    const s = setup('hl7', 'roche-cobas-4800');
+    const segments = COBAS_4800_MESSAGE.split('\r');
+    const shared = segments.find(segment => segment.startsWith('INV|') && segment.includes('|CO^'));
+    const withoutOwn = segments.filter(segment => !(segment.startsWith('INV|') && segment.includes('|CO^')));
+    withoutOwn.splice(withoutOwn.findIndex(segment => segment.startsWith('SPM|')), 0, shared);
+    await s.receive(mllp(withoutOwn.join('\r')));
+    expect(s.rows('SELECT order_id FROM orders')).toHaveLength(8);
+    expect(controls(s)).toEqual([]);
+  });
+
+  it('sends a patient result again, also when InteLIS took a later control with the same ID', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    const insert = s.database.prepare(`INSERT INTO orders (order_id, test_id, test_type, results, result_status, control_type, lims_sync_status, lims_sync_reason,
+      lims_sync_date_time, added_on) VALUES ('344', '344', 'VL', '100', 1, ?, ?, ?, datetime('now', '-2 hours'), datetime('now', '-3 hours'))`);
+    insert.run(null, 2, 'no_matching_sample');
+    insert.run('other', 1, 'control_stored');
+    expect((await s.dbService.fetchPendingIntelisResults(9)).rows.map((row: any) => row.id)).toEqual([1]);
+  });
+
+  it('keeps the runs of a control together, and measures them as sent, for an older InteLIS', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    const insert = s.database.prepare(`INSERT INTO orders (order_id, test_id, test_type, results, result_status, control_type, ingestion_id)
+      VALUES (?, ?, 'VL', '100', 1, ?, ?)`);
+    for (const id of ['a', 'b', 'c']) insert.run('HIV_NEG', 'HIV_NEG', 'negative', id);
+    insert.run('HIV_HIPOS', 'HIV_HIPOS', 'high_positive', 'd'.repeat(36));
+    const [control] = (await s.dbService.fetchPendingIntelisResults(9, [1, 2, 3], false)).rows;
+    const { control_type, ingestion_id, ...asSent } = control;
+    const load = async () => ({ ok: true, data: { configured: true, connection: {
+      capabilities: { operations: { resultsWrite: true } },
+      limits: { results: { maxItems: 2, maxBodyBytes: JSON.stringify({ results: [asSent] }).length } }
+    } } });
+    const submitResults = vi.fn(async (rows: { id: number }[]) =>
+      ({ ok: true, data: { results: rows.map(row => ({ id: row.id, limsSyncStatus: 2, reason: 'no_matching_sample' })) } }));
+    s.dbService.resyncTestResultsToMySQL = vi.fn();
+    s.dbService.resyncIntelisStatusesToMySQL = vi.fn();
+    const service = new IntelisResultSyncService(s.dbService, { load, refresh: load, submitResults } as any, { logSystemError: vi.fn() } as any);
+    await (service as any).synchronize();
+    expect(submitResults.mock.calls.map(([rows]) => rows)).toEqual([[asSent]]);
   });
 
   it('does not count the controls of an m2000 run as patient tests', async () => {
@@ -1159,7 +1204,10 @@ describe('controls', () => {
 
       const sent: any[] = submitResults.mock.calls.flatMap(([rows]) => rows);
       expect(sent).toHaveLength(M2000_RUN_SAMPLES.length);
-      expect(sent.filter(row => 'control_type' in row && 'ingestion_id' in row)).toHaveLength(controlsWrite ? 3 : 0);
+      expect(sent.filter(row => 'control_type' in row).map(row => row.control_type))
+        .toEqual(controlsWrite ? ['negative', 'low_positive', 'high_positive'] : []);
+      expect(sent.filter(row => 'ingestion_id' in row).map(row => row.ingestion_id))
+        .toEqual(controlsWrite ? s.rows('SELECT ingestion_id FROM orders WHERE control_type IS NOT NULL ORDER BY id').map(row => row.ingestion_id) : []);
     }
   });
 

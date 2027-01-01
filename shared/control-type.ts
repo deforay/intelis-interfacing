@@ -46,11 +46,11 @@ export function controlTypeOf(
 
   if (machineType === 'roche-cobas-4800') {
     // The INV segment of a control has its name, and CO as the kind of substance.
-    // A text with more than one sample does not say whose segment it is.
-    const text = String(result.raw_text ?? '');
-    const samples = text.match(/(?:^|[\r\n])SPM\|/g)?.length ?? 0;
-    const inventory = /(?:^|[\r\n])INV\|([^|^]*)[^|\r\n]*\|[^|\r\n]*\|CO(?:\^|\||[\r\n]|$)/.exec(text);
-    if (samples === 1 && inventory) return typeFromName(inventory[1]);
+    // Only a segment after the sample belongs to it. A text with more than
+    // one sample does not say whose segment it is.
+    const samples = String(result.raw_text ?? '').split(/(?:^|[\r\n])SPM\|/).slice(1);
+    const inventory = /[\r\n]INV\|([^|^]*)[^|\r\n]*\|[^|\r\n]*\|CO(?:\^|\||[\r\n]|$)/.exec(samples[0] ?? '');
+    if (samples.length === 1 && inventory) return typeFromName(inventory[1]);
   }
   if (machineType === 'abbott-m2000' && Object.hasOwn(M2000_CONTROLS, name)) return M2000_CONTROLS[name];
 

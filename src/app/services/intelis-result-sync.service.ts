@@ -1,8 +1,9 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import {
+  acceptsControls,
   getIntelisResultDeliveryLimits,
   planIntelisResultBatches,
-  withoutUnknownControlFields
+  withoutControlFields
 } from '../../../shared/intelis-connection';
 import { DeliveryStep, ResultDeliveryTimer } from './result-delivery-timer';
 import { DatabaseService } from './database.service';
@@ -67,11 +68,12 @@ export class IntelisResultSyncService implements OnDestroy {
       if (!limits) return true;
     }
 
-    let pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems, [...this.sendLater]);
+    const knowsControls = acceptsControls(stateResult.data?.connection);
+    let pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems, [...this.sendLater], knowsControls);
     if (pendingPage.rows.length === 0 && this.sendLater.size > 0) {
       // Every other result had its turn, so these are sent again
       this.sendLater.clear();
-      pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems, []);
+      pendingPage = await this.database.fetchPendingIntelisResults(limits.maxItems, [], knowsControls);
     }
     const pendingRows = pendingPage.rows;
     if (pendingPage.oversizedResultCount > 0) {
@@ -89,7 +91,8 @@ export class IntelisResultSyncService implements OnDestroy {
       return !pendingPage.oversizedResultCount;
     }
 
-    const plan = planIntelisResultBatches(pendingRows, limits);
+    // The batches are planned from the rows as InteLIS gets them
+    const plan = planIntelisResultBatches(knowsControls ? pendingRows : withoutControlFields(pendingRows), limits);
     plan.oversizedResultIds.forEach(id => this.sendLater.add(id));
     if (plan.oversizedResultIds.length > 0) {
       this.logFailure(
@@ -100,7 +103,7 @@ export class IntelisResultSyncService implements OnDestroy {
 
     let progressed = false;
     for (const batch of plan.batches) {
-      const response = await this.connection.submitResults(withoutUnknownControlFields(batch, stateResult.data?.connection));
+      const response = await this.connection.submitResults(batch);
       if (!response.ok || !response.data) {
         this.logFailure(response.error?.code || 'result_submission_failed', response.error?.message);
         return false;
