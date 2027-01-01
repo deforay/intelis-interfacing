@@ -1044,7 +1044,7 @@ describe('InteLIS delivery of controls', () => {
   it('leaves the entire oversized control pending and delivers other groups without repeated warnings', async () => {
     const s = setup('hl7', 'roche-cobas-4800');
     const insert = s.database.prepare(
-      "INSERT INTO orders (order_id, test_id, test_type, results, lims_sync_status) VALUES (?, ?, 'VL', '100', 0)"
+      "INSERT INTO orders (order_id, test_id, test_type, results, result_status, lims_sync_status) VALUES (?, ?, 'VL', '100', 1, 0)"
     );
     for (const id of ['QC', 'QC', 'QC', 'A', 'QC', 'QC', 'B']) insert.run(id, 'VL');
     insert.run('QC', 'other');
@@ -1055,7 +1055,7 @@ describe('InteLIS delivery of controls', () => {
     const submitted: number[] = [];
     const submitResults = async (rows: { id: number }[]) => {
       submitted.push(...rows.map(row => row.id));
-      return { ok: true, data: { results: rows.map(row => ({ id: row.id, limsSyncStatus: 1 })) } };
+      return { ok: true, data: { results: rows.map(row => ({ id: row.id, limsSyncStatus: 1, reason: 'updated' })) } };
     };
     const logSystemError = vi.fn();
     s.dbService.resyncTestResultsToMySQL = vi.fn();

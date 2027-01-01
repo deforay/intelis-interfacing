@@ -68,11 +68,14 @@ export interface IntelisResultRow {
   id: number;
   order_id: string;
   test_id: string;
+  test_type: string;
   results: string | null;
+  notes?: string | null;
   test_unit: string | null;
   machine_used: string;
   instrument_id?: string | null;
   tested_by?: string | null;
+  analysed_date_time?: string | null;
   authorised_date_time?: string | null;
   result_accepted_date_time?: string | null;
   raw_text?: string | null;
@@ -186,6 +189,15 @@ export function isValidIntelisConnectionCode(value: string): boolean {
   return normalizeIntelisConnectionCode(value).length === INTELIS_CONNECTION_CODE_LENGTH;
 }
 
+/** A LIS in the laboratory often has no certificate. Results never go over the internet without one. */
+export function isLocalNetworkHost(hostname: string): boolean {
+  return /^(127|10)\.\d+\.\d+\.\d+$/.test(hostname)
+    || /^192\.168\.\d+\.\d+$/.test(hostname)
+    || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(hostname)
+    || hostname === '[::1]'
+    || /^[a-z0-9-]+(\.local)?$/i.test(hostname);
+}
+
 export function normalizeIntelisBaseUrl(value: string): string {
   const trimmed = (value || '').trim();
   let parsed: URL;
@@ -196,8 +208,8 @@ export function normalizeIntelisBaseUrl(value: string): string {
     throw new Error('Enter a valid InteLIS URL, including https://.');
   }
 
-  if (parsed.protocol !== 'https:') {
-    throw new Error('InteLIS connections require HTTPS.');
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocalNetworkHost(parsed.hostname))) {
+    throw new Error('Use an address that starts with https://. An address with http:// works only for InteLIS in the network of the laboratory.');
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('The InteLIS URL cannot contain credentials, query parameters, or a fragment.');

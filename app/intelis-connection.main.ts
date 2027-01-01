@@ -274,11 +274,13 @@ function validateResultResponse(
 }
 
 function validateResultRows(rows: unknown): asserts rows is IntelisResultRow[] {
-  const requiredStringFields = ['order_id', 'test_id', 'machine_used'];
+  const requiredStringFields = ['order_id', 'test_id', 'test_type', 'machine_used'];
   const requiredNullableStringFields = ['results', 'test_unit'];
   const optionalNullableStringFields = [
     'instrument_id',
+    'notes',
     'tested_by',
+    'analysed_date_time',
     'authorised_date_time',
     'result_accepted_date_time',
     'raw_text'
