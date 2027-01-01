@@ -58,6 +58,10 @@ describe('HealthReportService', () => {
     expect(sent()).toEqual([]);
 
     mysql$.next('disconnected');
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(sent()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(sent()).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(3600_000);
     expect(sent()).toEqual([['mysql.unavailable', undefined]]);
     service.ngOnDestroy();

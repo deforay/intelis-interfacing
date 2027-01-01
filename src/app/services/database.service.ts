@@ -1180,14 +1180,16 @@ export class DatabaseService {
        GROUP BY instrument_id, lims_sync_status, reason`,
       [today, today, today]
     );
-    await this.recordTelemetryEvent({ eventType: 'application.running', category: 'usage' });
+    // Without this event, the next check tries the whole report again
+    if (!await this.recordTelemetryEvent({ eventType: 'application.running', category: 'usage' })) return false;
     for (const row of stuck) {
       await this.recordTelemetryEvent({
         eventType: row.lims_sync_status === 2 ? 'result.not_synced' : 'result.waiting',
         category: 'failure',
         outcome: 'failed',
         instrumentId: row.instrument_id,
-        failureCode: row.reason,
+        // A code only: any other text from the server could name a sample
+        failureCode: !row.reason || /^[a-z_]+$/.test(row.reason) ? row.reason : 'other_reason',
         count: row.results
       });
     }

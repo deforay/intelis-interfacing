@@ -1028,6 +1028,7 @@ describe('DatabaseService daily report', () => {
         ('A', 0, NULL, '2026-07-15 09:00:00'), ('A', 0, NULL, '2026-07-10 09:00:00'), ('B', 0, NULL, '2026-07-10 09:00:00'),
         ('A', 0, NULL, '2026-06-01 09:00:00'), ('A', 0, NULL, '2026-07-16 00:10:00'), ('A', 1, 'updated', '2026-07-15 09:00:00'),
         ('A', 2, 'no_matching_sample', '2026-07-15 09:00:00'), ('A', 2, NULL, '2026-07-15 09:00:00'),
+        ('B', 2, 'Sample S-001 is closed', '2026-07-15 09:00:00'),
         ('A', 2, 'no_matching_sample', '2026-07-14 09:00:00');
       INSERT INTO orders VALUES ('A', 0, NULL, '2026-07-15 09:00:00', 0, 'P');`);
     const service = Object.create(DatabaseService.prototype) as any;
@@ -1039,13 +1040,19 @@ describe('DatabaseService daily report', () => {
       events.push([event.eventType, event.instrumentId, event.failureCode, event.count]);
       database.prepare('INSERT INTO telemetry_events VALUES (?, ?)')
         .run(event.eventType, new Date().toISOString().slice(0, 19).replace('T', ' '));
+      return true;
     });
+
+    service.recordTelemetryEvent.mockResolvedValueOnce(false);
+    expect(await service.recordDailyHealth()).toBe(false);
+    expect(events).toEqual([]);
 
     expect(await service.recordDailyHealth()).toBe(true);
     expect(events[0][0]).toBe('application.running');
     expect(events.slice(1).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([
       ['result.not_synced', 'A', 'no_matching_sample', 1],
       ['result.not_synced', 'A', 'reason_not_given', 1],
+      ['result.not_synced', 'B', 'other_reason', 1],
       ['result.waiting', 'A', null, 2],
       ['result.waiting', 'B', null, 1]
     ]);
