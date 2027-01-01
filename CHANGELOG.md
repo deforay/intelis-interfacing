@@ -1,3 +1,8 @@
+## 5.1.0 (2027-01-01)
+
+* Keep a result refused when InteLIS answers to try it later ([f3bbb78](https://github.com/deforay/intelis-interfacing/commit/f3bbb78))
+* Make results over the InteLIS API as safe as over MySQL (#128) ([006cbe6](https://github.com/deforay/intelis-interfacing/commit/006cbe6)), closes [#128](https://github.com/deforay/intelis-interfacing/issues/128)
+
 ## <small>5.0.5 (2026-12-31)</small>
 
 * Answer only ORU and OUL messages with their own event ([3b0de8f](https://github.com/deforay/intelis-interfacing/commit/3b0de8f))
