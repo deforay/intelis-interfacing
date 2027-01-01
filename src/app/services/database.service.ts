@@ -1557,7 +1557,10 @@ export class DatabaseService {
   public async applyIntelisResultAcknowledgements(
     acknowledgements: IntelisResultAcknowledgement[]
   ): Promise<void> {
-    for (const batch of this.chunkArray(acknowledgements, 200)) {
+    // Status 0 means "try later", so the row stays as it is. A result that was refused
+    // before must keep its reason, or it could be sent after a later result.
+    const answers = acknowledgements.filter(item => item.limsSyncStatus !== 0);
+    for (const batch of this.chunkArray(answers, 200)) {
       const statusCases = batch.map(() => 'WHEN ? THEN ?').join(' ');
       const ids = batch.map(item => item.id);
       const statusValues = batch.flatMap(item => [item.id, item.limsSyncStatus]);
