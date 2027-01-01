@@ -15,7 +15,7 @@ export interface InstrumentConnectionStack {
    */
   resultRules?: unknown;
   /** The names of its controls, in the same way. */
-  controlNames?: unknown;
+  controlNames?: string | null;
   statusSubject: BehaviorSubject<boolean>;
   connectionAttemptStatusSubject: BehaviorSubject<boolean>;
   transmissionStatusSubject: BehaviorSubject<boolean>;

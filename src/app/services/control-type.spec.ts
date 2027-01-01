@@ -29,7 +29,7 @@ describe('controlTypeOf', () => {
   });
 
   it('knows the full names from Settings, with other spaces and capital letters', () => {
-    const typeOf = (order_id: string, names: unknown) => controlTypeOf({ order_id }, 'roche-cobas-taqman', names);
+    const typeOf = (order_id: string, names: string | undefined) => controlTypeOf({ order_id }, 'roche-cobas-taqman', names);
     expect(['QC 1', 'QC  20', 'hiv low pos'].map(name => typeOf(name, 'qc 1, QC 20,HIV Low Pos'))).toEqual(['other', 'other', 'low_positive']);
     expect(typeOf('QC 12', 'QC 1')).toBeNull();
     // An empty item between two commas is not the name of a sample without an ID

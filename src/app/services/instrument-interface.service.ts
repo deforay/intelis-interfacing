@@ -105,7 +105,7 @@ export class InstrumentInterfaceService {
 
 
   /** The names of controls from the settings of an instrument. Read when a result is saved, like its result rules. */
-  private controlNamesOf(instrumentConnectionData: InstrumentConnectionStack): unknown {
+  private controlNamesOf(instrumentConnectionData: InstrumentConnectionStack): string | null | undefined {
     return instrumentConnectionData.controlNames
       ?? instrumentNamed(instrumentConnectionData.instrumentId, this.electronStoreService?.get?.('instrumentsConfig'))?.controlNames;
   }

@@ -26,8 +26,8 @@ const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 function typeFromName(name: string): ControlType {
   const text = name.toLowerCase().replace(/[^a-z]/g, '');
   if (text.includes('neg')) return 'negative';
-  if (/^l(ow?)?pos|lo(w)?pos/.test(text)) return 'low_positive';
-  if (/^h(igh?|i)?pos|hi(gh)?pos/.test(text)) return 'high_positive';
+  if (text.startsWith('lpos') || /low?pos/.test(text)) return 'low_positive';
+  if (text.startsWith('hpos') || /hi(?:gh)?pos/.test(text)) return 'high_positive';
   if (text.includes('pos')) return 'positive';
   return 'other';
 }
@@ -38,22 +38,23 @@ function typeFromName(name: string): ControlType {
  * @returns null for the result of a sample
  */
 export function controlTypeOf(
-  result: { order_id?: unknown; raw_text?: unknown },
+  result: { order_id?: string | null; raw_text?: string | null },
   machineType: string | undefined,
-  controlNames?: unknown
+  controlNames?: string | null
 ): ControlType | null {
-  const name = String(result.order_id ?? '').trim();
+  const name = (result.order_id ?? '').trim();
 
   if (machineType === 'roche-cobas-4800') {
     // The INV segment of a control has its name, and CO as the kind of substance.
     // Only a segment after the sample belongs to it. A text with more than
     // one sample does not say whose segment it is.
-    const samples = String(result.raw_text ?? '').split(/(?:^|[\r\n])SPM\|/).slice(1);
-    const inventory = /[\r\n]INV\|([^|^]*)[^|\r\n]*\|[^|\r\n]*\|CO(?:\^|\||[\r\n]|$)/.exec(samples[0] ?? '');
-    if (samples.length === 1 && inventory) return typeFromName(inventory[1]);
+    const samples = (result.raw_text ?? '').split(/^SPM\|/m).slice(1);
+    const control = (samples[0] ?? '').split(/[\r\n]+/).map(segment => segment.split('|'))
+      .find(([type, , , kind]) => type === 'INV' && kind?.split('^')[0] === 'CO');
+    if (samples.length === 1 && control) return typeFromName(control[1].split('^')[0]);
   }
   if (machineType === 'abbott-m2000' && Object.hasOwn(M2000_CONTROLS, name)) return M2000_CONTROLS[name];
 
-  const isNamed = name !== '' && String(controlNames ?? '').split(',').some(item => plain(item) === plain(name));
+  const isNamed = name !== '' && (controlNames ?? '').split(',').some(item => plain(item) === plain(name));
   return isNamed ? typeFromName(name) : null;
 }
