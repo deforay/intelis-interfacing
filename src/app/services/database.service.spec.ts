@@ -621,17 +621,29 @@ describe('DatabaseService results for the InteLIS API', () => {
     expect(await waiting()).toEqual(['FINAL', 'CORRECTED', 'FAILED', 'NO-STATUS', 'HL7-PRELIMINARY']);
   });
 
-  it('does not send an older result again after InteLIS took a later one', async () => {
-    const { add, waiting } = createQueue();
-    const refused = { lims_sync_status: 2, lims_sync_reason: 'no_matching_sample', lims_sync_date_time: ago(2) };
-    const taken = { lims_sync_status: 1, lims_sync_reason: 'updated' };
-    add('SAMPLE', { ...refused, test_type: 'HIV' });
-    add('SAMPLE', { ...refused, test_type: 'HBV' });
-    add('SAMPLE', { ...taken, test_type: 'HIV', results: '900' });
+  it('sends a refused result again only if InteLIS has not taken a later one of the same test', async () => {
+    const refused = { test_type: 'HIV', lims_sync_status: 2, lims_sync_reason: 'no_matching_sample', lims_sync_date_time: ago(2) };
+    const taken = { test_type: 'HIV', lims_sync_status: 1, results: '900' };
+    const isSentAgain = async (own: Record<string, any>, other: Record<string, any>, otherArrives: 'before' | 'after', sample = 'SAMPLE') => {
+      const { add, waiting } = createQueue();
+      if (otherArrives === 'before') add(sample, { ...taken, ...other });
+      add('SAMPLE', { ...refused, ...own });
+      if (otherArrives === 'after') add(sample, { ...taken, ...other });
+      return (await waiting()).length === 1;
+    };
+    const older = { result_accepted_date_time: '2026-07-14 10:00:00' };
+    const newer = { result_accepted_date_time: '2026-07-15 10:00:00' };
 
-    expect(await waiting()).toEqual(['SAMPLE']);
-    add('SAMPLE', { ...taken, test_type: 'HBV', results: '800' });
-    expect(await waiting()).toEqual([]);
+    // The test time decides, also when the older run arrives last
+    expect(await isSentAgain(older, newer, 'after')).toBe(false);
+    expect(await isSentAgain(older, newer, 'before')).toBe(false);
+    expect(await isSentAgain(newer, older, 'after')).toBe(true);
+    // Without two different times, the one that arrived last is the later one
+    expect(await isSentAgain({}, {}, 'after')).toBe(false);
+    expect(await isSentAgain(newer, newer, 'before')).toBe(true);
+    // Another test or another sample does not count
+    expect(await isSentAgain(older, { ...newer, test_type: 'HBV' }, 'after')).toBe(true);
+    expect(await isSentAgain(older, newer, 'after', 'OTHER')).toBe(true);
   });
 
   it('sends a result again every hour for two weeks while InteLIS does not know its sample', async () => {
