@@ -3,11 +3,25 @@
 # Stop at the first error, so that nothing is built with the wrong Node.js
 set -euo pipefail
 
-# Install fnm if it is missing
-export PATH="$HOME/.local/share/fnm:$PATH"
+# Install fnm if it is missing. To use a newer version, change the version and
+# both checksums. The release page of fnm on GitHub shows them.
+FNM_VERSION=1.39.0
+FNM_DIR="$HOME/.local/share/fnm"
+export PATH="$FNM_DIR:$PATH"
 if ! command -v fnm &>/dev/null; then
-    echo "fnm not found. Installing fnm..."
-    curl -fsSL https://fnm.vercel.app/install | bash -s -- --install-dir "$HOME/.local/share/fnm" --skip-shell
+    echo "fnm not found. Installing fnm $FNM_VERSION..."
+    case "$(uname -m)" in
+        x86_64) FNM_FILE=fnm-linux.zip; FNM_SHA256=7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224 ;;
+        aarch64) FNM_FILE=fnm-arm64.zip; FNM_SHA256=4eaff58b2c5bf30d0934027572dd0b5bbb60d2a1af309230b53662d4b1d45599 ;;
+        *) echo "No fnm for this type of computer: $(uname -m)" >&2; exit 1 ;;
+    esac
+    FNM_DOWNLOAD="$(mktemp -d)"
+    curl -fsSL -o "$FNM_DOWNLOAD/$FNM_FILE" "https://github.com/Schniz/fnm/releases/download/v$FNM_VERSION/$FNM_FILE"
+    echo "$FNM_SHA256  $FNM_DOWNLOAD/$FNM_FILE" | sha256sum --check
+    mkdir -p "$FNM_DIR"
+    unzip -o -q "$FNM_DOWNLOAD/$FNM_FILE" -d "$FNM_DIR"
+    chmod +x "$FNM_DIR/fnm"
+    rm -r "$FNM_DOWNLOAD"
 fi
 eval "$(fnm env --shell bash)"
 
