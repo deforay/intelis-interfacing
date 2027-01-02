@@ -23,9 +23,9 @@
 @if (counted === 'yes') {
   <div class="head">
     <h1>Results Received</h1>
-    <div class="periods" role="group" aria-label="Period">
+    <div class="ui-pills" role="group" aria-label="Period">
       @for (item of periods; track item) {
-        <button type="button" [class.chosen]="item === chosen" [attr.aria-pressed]="item === chosen" (click)="choose(item)">Last {{ item }}</button>
+        <button type="button" [attr.aria-pressed]="item === chosen" (click)="choose(item)">Last {{ item }}</button>
       }
     </div>
   </div>
@@ -37,6 +37,9 @@
     <div><dt>Not Yet Synced</dt><dd>{{ totals.waiting | number }}</dd></div>
     <div><dt>Could Not Sync</dt><dd>{{ totals.notSynced | number }}</dd></div>
     <div title="The instrument reported a failed or invalid run"><dt>Failed Runs</dt><dd class="no-result">{{ totals.noResult | number }}</dd></div>
+    @if (controls > 0) {
+      <div class="controls" title="The other numbers do not count controls"><dt>Controls</dt><dd><a routerLink="/results" [queryParams]="{ show: 'controls' }">{{ controls | number }}</a></dd></div>
+    }
   </dl>
 
   <div class="charts">

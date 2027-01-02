@@ -44,23 +44,6 @@ h2 { margin-bottom: 0.6rem; font-size: 1rem; }
   gap: 0.5rem 1.5rem;
 }
 
-.periods {
-  display: flex;
-
-  button {
-    padding: 0.3rem 0.75rem;
-    border: 1px solid var(--field-line);
-    background: var(--surface);
-    color: var(--ink);
-
-    & + button { margin-left: -1px; }
-    &:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-    &:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
-    &:focus-visible { z-index: 1; }
-    &.chosen { background: var(--action-soft); color: var(--action); font-weight: 600; }
-  }
-}
-
 // The numbers of the period before, until the new ones are read
 .old { opacity: 0.4; }
 
@@ -72,6 +55,8 @@ h2 { margin-bottom: 0.6rem; font-size: 1rem; }
 
   dt { color: var(--ink-soft); font-weight: 400; }
   dd { margin: 0; font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+  .controls { padding-left: 3rem; border-left: 1px solid var(--line); }
+  a { color: var(--action); }
 }
 
 .charts {

@@ -1419,6 +1419,29 @@ describe('DatabaseService recent results', () => {
     expect(await samples('overdue')).toEqual(['OLD']);
   });
 
+  it('shows controls apart from tests, and says that a search also matches one', async () => {
+    const service = createService();
+    const add = `INSERT INTO orders (order_id, machine_used, control_type, lims_sync_status, lims_sync_date_time, added_on) VALUES (?, ?, 'negative', '1', '2026-01-02 10:00:00', '2026-01-02 09:00:00')`;
+    await service.execSqlite(add, ['SAMPLE-001-QC', 'ASTM-1']);
+    await service.execSqlite(add, ['QC', 'ONLY-CONTROLS']);
+    const samples = async (kind?: string) =>
+      (await firstValueFrom<any[]>(service.fetchRecentResults('', '', '', kind))).map(row => row.order_id);
+
+    expect(await samples()).toEqual(['SAMPLE-002', 'SAMPLE-001']);
+    expect(await samples('controls')).toEqual(['QC', 'SAMPLE-001-QC']);
+    expect(await samples('all')).toEqual(['QC', 'SAMPLE-001-QC', 'SAMPLE-002', 'SAMPLE-001']);
+
+    expect(await service.countControlsWithSampleId('SAMPLE-001', '', '')).toBe(1);
+    expect(await service.countControlsWithSampleId('SAMPLE-001', 'ASTM-2', '')).toBe(0);
+    expect(await service.countControlsWithSampleId('SAMPLE-001', '', 'notSynced')).toBe(0);
+
+    // The Dashboard counts them on their own, and their time is not the time of a result
+    expect((await service.readResultActivity('2026-01-02', '2026-01-03', false, '2026-01-01')).controls).toBe(2);
+    const counts = await service.countResultsByInstrument();
+    expect(counts.find((item: any) => item.name === 'ASTM-1')).toMatchObject({ received: 1, lastSynced: null, newestId: 1 });
+    expect(counts.find((item: any) => item.name === 'ONLY-CONTROLS')).toMatchObject({ received: 0, lastReceived: null, newestId: 0 });
+  });
+
   it('stores a message with more results than one statement of SQLite can take', async () => {
     const service = createService();
     service.replicateOrderToMySQL = vi.fn();
@@ -1502,7 +1525,8 @@ describe('DatabaseService recent results', () => {
         { name: 'HL7-9', date: '2026-01-03', test: 'HBVDNA', status: 'notSynced', count: 2 }
       ],
       noResult: { 'HL7-9': 2 },
-      waiting: { count: 1, oldest: '2026-01-01 23:59:59' }
+      waiting: { count: 1, oldest: '2026-01-01 23:59:59' },
+      controls: 0
     });
 
     const monthly = (await service.readResultActivity('2026-01', '2026-02', true, '2026-01-01')).groups;

@@ -6,13 +6,13 @@ import { MatPaginator } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
-import { catchError, EMPTY, forkJoin, map, merge, of, Subject, Subscription, switchMap } from 'rxjs';
+import { catchError, EMPTY, forkJoin, from, map, merge, of, Subject, Subscription, switchMap } from 'rxjs';
 import { debounceTime, throttleTime } from 'rxjs/operators';
 import { CONTROL_TYPE_LABELS, ControlType } from '../../../../shared/control-type';
 import { resultStatusDisplay, ResultStatusDisplay } from '../../../../shared/result-status';
 import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
-import { SyncFilter } from '../../services/database.service';
+import { ResultKind, SyncFilter } from '../../services/database.service';
 import { InstrumentInterfaceService } from '../../services/instrument-interface.service';
 import { UtilitiesService } from '../../services/utilities.service';
 import { WindowStateService } from '../../services/window-state.service';
@@ -49,6 +49,15 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     { value: 'overdue', label: 'Not Yet Synced for One Day' },
     { value: 'notSynced', label: 'Could Not Sync' }
   ];
+  /** Each visit starts with the tests, so a choice from before hides no patient result. */
+  kind: ResultKind = 'tests';
+  readonly kinds: { value: ResultKind; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'tests', label: 'Tests' },
+    { value: 'controls', label: 'Controls' }
+  ];
+  /** Controls with the searched sample ID, when the list shows only tests. */
+  hiddenControls = 0;
   loaded = false;
 
   readonly dataSource = new MatTableDataSource<any>();
@@ -73,9 +82,10 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
   ) { }
 
   ngOnInit(): void {
-    // The Dashboard links to the results that need attention: ?sync=notSynced
-    const linked = this.route.snapshot.queryParamMap.get('sync');
-    this.sync = this.syncFilters.find(item => item.value === linked)?.value ?? '';
+    // The Dashboard links to the results that need attention: ?sync=notSynced, and to the controls: ?show=controls
+    const linked = this.route.snapshot.queryParamMap;
+    this.sync = this.syncFilters.find(item => item.value === linked.get('sync'))?.value ?? '';
+    this.kind = this.kinds.find(item => item.value === linked.get('show'))?.value ?? 'tests';
 
     // Received On sorts by row ID, the order results arrived. The stored time
     // has no zone, so it can run backwards across a time zone change.
@@ -85,14 +95,22 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.subscriptions.add(this.reload.pipe(switchMap(() => {
       // One letter matches nearly everything, so it does not search yet
-      const search = this.searchText.trim();
-      return this.utilitiesService.fetchRecentResults(search.length > 1 ? search : '', this.instrument, this.sync).pipe(
+      const typed = this.searchText.trim();
+      const search = typed.length > 1 ? typed : '';
+      return forkJoin({
+        rows: this.utilitiesService.fetchRecentResults(search, this.instrument, this.sync, this.kind),
+        hiddenControls: search && this.kind === 'tests'
+          ? from(this.utilitiesService.countControlsWithSampleId(search, this.instrument, this.sync)) : of(0)
+      }).pipe(
         catchError(error => {
           console.error('Could not read the results:', error);
           return EMPTY;
         })
       );
-    })).subscribe(rows => this.show(rows)));
+    })).subscribe(({ rows, hiddenControls }) => {
+      this.hiddenControls = hiddenControls;
+      this.show(rows);
+    }));
     this.subscriptions.add(this.typed.pipe(debounceTime(300)).subscribe(() => this.load()));
     this.subscriptions.add(merge(this.instrumentInterface.resultSaved$, this.backgroundSync.resultsChanged$)
       // Reads 1,000 results again, so not for each one while many arrive
@@ -120,6 +138,11 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
   search(text: string): void {
     this.searchText = text;
     this.typed.next();
+  }
+
+  choose(kind: ResultKind): void {
+    this.kind = kind;
+    this.load();
   }
 
   /** Shows the results of a new search or instrument. A hidden result is not left selected. */

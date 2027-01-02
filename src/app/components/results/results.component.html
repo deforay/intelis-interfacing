@@ -1,5 +1,10 @@
 <div class="results-head">
   <h1>Results</h1>
+  <div class="ui-pills" role="group" aria-label="Show tests or controls">
+    @for (item of kinds; track item.value) {
+      <button type="button" [attr.aria-pressed]="item.value === kind" (click)="choose(item.value)">{{ item.label }}</button>
+    }
+  </div>
   <span class="ui-space"></span>
   @if (instrumentNames.length > 1) {
     <select class="ui-field" [(ngModel)]="instrument" (ngModelChange)="load()" aria-label="Show results of">
@@ -21,6 +26,14 @@
     Re-sync Selected ({{ selection.selected.length }})
   </button>
 </div>
+
+@if (hiddenControls > 0) {
+  <p class="hidden-controls" role="status">
+    @if (hiddenControls === 1) { 1 control has a Sample ID that matches the search. }
+    @else { {{ hiddenControls | number }} controls have a Sample ID that matches the search. }
+    <button type="button" class="ui-btn" (click)="choose('all')">Show Controls Too</button>
+  </p>
+}
 
 <section class="ui-panel">
   <div class="table-area" tabindex="0" role="region" aria-label="Results">
@@ -144,7 +157,7 @@
       </mat-row>
     </mat-table>
     @if (loaded && dataSource.data.length === 0) {
-      <p class="none">{{ searchText || instrument || sync ? 'No result matches the search and the choices above.' : 'No results yet. They appear here when an instrument sends them.' }}</p>
+      <p class="none">{{ searchText || instrument || sync || kind === 'controls' ? 'No result matches the search and the choices above.' : 'No results yet. They appear here when an instrument sends them.' }}</p>
     }
   </div>
   <mat-paginator [pageSizeOptions]="[50, 100, 250, 500]" [pageSize]="50" showFirstLastButtons></mat-paginator>
