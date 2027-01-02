@@ -95,7 +95,7 @@ test.describe('Console', () => {
     await expect(page.locator('app-results .hidden-controls')).toContainText('1 control has a Sample ID that matches the search.');
     await expect(ids).toHaveCount(0);
     await page.screenshot({ path: path.join(__dirname, 'screenshots/results-search.png') });
-    await page.getByRole('button', { name: 'Show Controls Too' }).click();
+    await page.getByRole('button', { name: 'Show Controls' }).click();
     await expect(ids).toHaveText(['QC-1']);
     await expect(page.locator('app-results .hidden-controls')).toHaveCount(0);
   });

@@ -24,7 +24,7 @@ A **Notes** column shows if a result in the list has notes.
 The buttons **All**, **Tests** and **Controls** choose what the list shows. The page
 always opens with **Tests**, the results of patient samples. If a search finds a
 [control](settings.md#controls) with a matching sample ID, a message above the list
-says so. Press **Show Controls Too** to see it.
+says so. Press **Show Controls** to see it.
 
 To see only the results in one state, open the list that shows **All results**:
 
