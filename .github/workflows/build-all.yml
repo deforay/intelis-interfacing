@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version-file: .nvmrc
 
       - name: Resolve and validate release tag
         id: tag
@@ -95,7 +95,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - uses: actions/cache@v4
@@ -164,7 +164,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '26'
+          node-version-file: .nvmrc
           cache: 'npm'
 
       - uses: actions/cache@v4

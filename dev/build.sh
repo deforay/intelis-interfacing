@@ -10,10 +10,10 @@ FNM_DIR="$HOME/.local/share/fnm"
 export PATH="$FNM_DIR:$PATH"
 if ! command -v fnm &>/dev/null; then
     echo "fnm not found. Installing fnm $FNM_VERSION..."
-    case "$(uname -m)" in
-        x86_64) FNM_FILE=fnm-linux.zip; FNM_SHA256=7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224 ;;
-        aarch64) FNM_FILE=fnm-arm64.zip; FNM_SHA256=4eaff58b2c5bf30d0934027572dd0b5bbb60d2a1af309230b53662d4b1d45599 ;;
-        *) echo "No fnm for this type of computer: $(uname -m)" >&2; exit 1 ;;
+    case "$(uname -s) $(uname -m)" in
+        "Linux x86_64") FNM_FILE=fnm-linux.zip; FNM_SHA256=7807664f39d39fc518da1c35ba0181e4b3267603c4b1dedeb4b5fc6ae440a224 ;;
+        "Linux aarch64") FNM_FILE=fnm-arm64.zip; FNM_SHA256=4eaff58b2c5bf30d0934027572dd0b5bbb60d2a1af309230b53662d4b1d45599 ;;
+        *) echo "This script can install fnm only on Linux. Install fnm yourself, then run the script again." >&2; exit 1 ;;
     esac
     FNM_DOWNLOAD="$(mktemp -d)"
     curl -fsSL -o "$FNM_DOWNLOAD/$FNM_FILE" "https://github.com/Schniz/fnm/releases/download/v$FNM_VERSION/$FNM_FILE"
@@ -23,6 +23,7 @@ if ! command -v fnm &>/dev/null; then
     chmod +x "$FNM_DIR/fnm"
     rm -r "$FNM_DOWNLOAD"
 fi
+fnm --version
 eval "$(fnm env --shell bash)"
 
 # Navigate to home directory
