@@ -2327,7 +2327,8 @@ export class DatabaseService {
 
   /** Does not warn again about the results up to this row ID. */
   public markDateResultsChecked(newest: number): void {
-    this.store.set(DatabaseService.DATE_RESULTS_CHECKED_KEY, String(newest));
+    // Zero means that none is left, and must not bring back the checked ones
+    if (newest > 0) this.store.set(DatabaseService.DATE_RESULTS_CHECKED_KEY, String(newest));
   }
 
   /** The transmissions of the results that are a date and time, without the ones that somebody has checked. */
@@ -2337,11 +2338,12 @@ export class DatabaseService {
     if (rows.length > 0 && await this.rawDataStore() === 'mysql') {
       // An older transmission has another ID in each database. The date itself
       // keeps out the results of the same sample that somebody has checked.
+      const keyOf = (row: any) => JSON.stringify([row.order_id, row.results]);
+      const shown = new Set(rows.map(keyOf));
       const samples = [...new Set(rows.map((row: any) => row.order_id))];
-      const dates = [...new Set(rows.map((row: any) => row.results))];
-      rows.push(...await this.runOn('mysql', `SELECT transmission_id FROM orders
-        WHERE order_id IN (${samples.map(() => '?').join(',')}) AND results IN (${dates.map(() => '?').join(',')})
-          AND ${DatabaseService.HAS_DATE_AS_RESULT}`, [...samples, ...dates]));
+      const copies = await this.runOn('mysql', `SELECT order_id, results, transmission_id FROM orders
+        WHERE order_id IN (${samples.map(() => '?').join(',')}) AND ${DatabaseService.HAS_DATE_AS_RESULT}`, samples);
+      rows.push(...copies.filter((row: any) => shown.has(keyOf(row))));
     }
     return [...new Set<string>(rows.map((row: any) => row.transmission_id).filter(Boolean))];
   }
