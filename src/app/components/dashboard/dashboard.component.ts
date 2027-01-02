@@ -78,6 +78,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private intelisHealth: IntelisConnectionHealth | null = null;
   private instruments: any[] = [];
   private counts: ResultCounts[] = [];
+  private dateResults = 0;
   private activity: ResultActivity = { groups: [], noResult: {}, waiting: { count: 0, oldest: null }, controls: 0 };
   private readonly periodChanged = new Subject<void>();
   private readonly subscriptions = new Subscription();
@@ -178,6 +179,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
         button: 'Open Results', link: '/results', params: { sync: 'notSynced' }
       });
     }
+    if (this.dateResults > 0) {
+      problems.push({
+        tone: 'wait',
+        title: this.dateResults === 1 ? '1 result is a date, not a test result' : `${this.results(this.dateResults)} are dates, not test results`,
+        text: 'An older version of the tool saved the time of the run by mistake. Check the LIS too.',
+        button: 'Open Results', link: '/results', params: { sync: 'dateResult' }
+      });
+    }
     const { count, oldest } = this.activity.waiting;
     if (!this.hasLis) {
       problems.push({
@@ -247,11 +256,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const period = this.chosen;
     const dates = this.dates(period);
     const perMonth = period === '12 months';
-    const [counts, activity] = await Promise.all([
+    const [counts, activity, dateResults] = await Promise.all([
       this.database.countResultsByInstrument(),
-      this.database.readResultActivity(dates[0], this.after(dates[dates.length - 1]), perMonth, this.timeBefore(1))
+      this.database.readResultActivity(dates[0], this.after(dates[dates.length - 1]), perMonth, this.timeBefore(1)),
+      this.database.countDateResults()
     ]);
     this.counts = counts;
+    this.dateResults = dateResults;
     this.activity = activity;
     this.controls = activity.controls;
     this.counted = 'yes';

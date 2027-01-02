@@ -81,7 +81,7 @@ export interface ApplicationLogCleanupResult {
 }
 
 /** What the LIS did with a result, or '' for every result. */
-export type SyncFilter = '' | 'synced' | 'waiting' | 'overdue' | 'notSynced';
+export type SyncFilter = '' | 'synced' | 'waiting' | 'overdue' | 'notSynced' | 'dateResult';
 export type ResultKind = 'all' | 'tests' | 'controls';
 
 export interface ResultActivity {
@@ -222,6 +222,18 @@ export class DatabaseService {
    * final, so they are stored with result_status 1 and are sent.
    */
   private static readonly IS_FINAL = `(result_status = 1 OR COALESCE(result_status_as_sent, '') NOT IN ('P', 'I'))`;
+
+  private static readonly DATE_RESULTS_CHECKED_KEY = 'dateResultsChecked';
+  /** The text starts with a date and time, such as 20260612163740. Works in SQLite and in MySQL. */
+  private static readonly isDateAndTime = (column: string) => `CAST(${column} AS DECIMAL(20,0)) BETWEEN 20000101000000 AND 20991231235959`;
+  /**
+   * Versions before 4.8.0 could save the start time of a run as the result of a
+   * sample. Not when a real result of the same sample and test was saved later.
+   */
+  private static readonly HAS_DATE_AS_RESULT = `(${DatabaseService.isDateAndTime('orders.results')} AND control_type IS NULL
+           AND NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
+             AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
+             AND later.id > orders.id AND NOT (${DatabaseService.isDateAndTime('later.results')})))`;
 
   private static readonly MYSQL_ORDER_COLUMNS = [
     'instrument_id',
@@ -1847,6 +1859,10 @@ export class DatabaseService {
       params.push(`${DatabaseService.dayAfter(filter.to)} 00:00:00`);
     }
     const search = (filter.search ?? '').trim();
+    if (filter.transmissionIds) {
+      clauses.push(filter.transmissionIds.length ? `transmission_id IN (${filter.transmissionIds.map(() => '?').join(',')})` : '1 = 0');
+      params.push(...filter.transmissionIds);
+    }
     if (search) {
       const escaped = search.replaceAll(/[!%_]/g, '!$&');
       const pattern = `%${escaped}%`;
@@ -2258,7 +2274,8 @@ export class DatabaseService {
     recentResultsQuery += ' ORDER BY id DESC LIMIT 1000';
 
     this.execSqlite(recentResultsQuery, queryParams)
-      .then(results => {
+      .then(async results => {
+        await this.addTimesReceived(results);
         subject.next(results);
         subject.complete();
       })
@@ -2271,9 +2288,58 @@ export class DatabaseService {
     return subject.asObservable();
   }
 
-  private chosenResults(instrument: string, sync: SyncFilter, kind: ResultKind): { conditions: string[]; queryParams: string[] } {
+  /**
+   * Adds how many transmissions brought a result of the same sample and test.
+   * A transmission that was read again counts once, and so do its units. Every
+   * run of a control has the same ID, so controls get no number.
+   */
+  private async addTimesReceived(results: any[]): Promise<void> {
+    const ids = [...new Set(results.filter(row => row.order_id && !row.control_type).map(row => row.order_id))];
+    if (ids.length === 0) return;
+    const counts = await this.execSqlite(
+      `SELECT order_id, COALESCE(test_type, '') AS test, COUNT(DISTINCT COALESCE(transmission_id, added_on)) AS times
+       FROM orders WHERE order_id IN (${ids.map(() => '?').join(',')}) AND control_type IS NULL
+       GROUP BY 1, 2 HAVING times > 1`, ids);
+    const keyOf = (id: unknown, test: unknown) => JSON.stringify([id, test ?? '']);
+    const times = new Map(counts.map((row: any) => [keyOf(row.order_id, row.test), Number(row.times)]));
+    for (const row of results) {
+      if (!row.control_type) row.timesReceived = times.get(keyOf(row.order_id, row.test_type)) ?? 1;
+    }
+  }
+
+  /** The newest 100 saved results of the same sample and test as this one. */
+  public async resultsOfSameTest(result: any): Promise<any[]> {
+    if (!result.order_id || result.control_type) return [];
+    return this.execSqlite(
+      `SELECT id, results, test_unit, machine_used, analysed_date_time, added_on, result_status_as_sent, lims_sync_status
+       FROM orders WHERE order_id = ? AND COALESCE(test_type, '') = COALESCE(?, '') AND control_type IS NULL
+       ORDER BY id DESC LIMIT 100`, [result.order_id, result.test_type ?? null]);
+  }
+
+  /** How many results are a date and time, without the ones that somebody has checked. */
+  public async countDateResults(): Promise<number> {
+    const { conditions, queryParams } = this.chosenResults('', 'dateResult', 'tests');
+    const [row] = await this.execSqlite(`SELECT COUNT(*) AS count FROM orders WHERE ${conditions.join(' AND ')}`, queryParams);
+    return Number(row.count);
+  }
+
+  /** Does not warn again about the results that are a date and time now. */
+  public async markDateResultsChecked(): Promise<void> {
+    const [row] = await this.execSqlite(`SELECT MAX(id) AS newest FROM orders WHERE ${DatabaseService.HAS_DATE_AS_RESULT}`, []);
+    this.store.set(DatabaseService.DATE_RESULTS_CHECKED_KEY, String(row?.newest ?? 0));
+  }
+
+  /** The transmissions of the results that are a date and time. An older one has another ID in each database. */
+  public async transmissionsOfDateResults(): Promise<string[]> {
+    const sql = `SELECT DISTINCT transmission_id FROM orders WHERE transmission_id IS NOT NULL AND ${DatabaseService.HAS_DATE_AS_RESULT}`;
+    const stores: RawDataStore[] = await this.rawDataStore() === 'mysql' ? ['sqlite', 'mysql'] : ['sqlite'];
+    const rows = await Promise.all(stores.map(store => this.runOn(store, sql)));
+    return [...new Set<string>(rows.flat().map((row: any) => row.transmission_id))];
+  }
+
+  private chosenResults(instrument: string, sync: SyncFilter, kind: ResultKind): { conditions: string[]; queryParams: any[] } {
     const conditions: string[] = [];
-    const queryParams: string[] = [];
+    const queryParams: any[] = [];
 
     if (kind !== 'all') conditions.push(`control_type IS ${kind === 'controls' ? 'NOT ' : ''}NULL`);
 
@@ -2282,7 +2348,10 @@ export class DatabaseService {
       queryParams.push(instrument);
     }
 
-    if (sync === 'waiting' || sync === 'overdue') {
+    if (sync === 'dateResult') {
+      conditions.push(DatabaseService.HAS_DATE_AS_RESULT, 'id > ?');
+      queryParams.push(Number(this.store?.get(DatabaseService.DATE_RESULTS_CHECKED_KEY)) || 0);
+    } else if (sync === 'waiting' || sync === 'overdue') {
       conditions.push('COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)');
       if (sync === 'overdue') {
         conditions.push('added_on < ?');

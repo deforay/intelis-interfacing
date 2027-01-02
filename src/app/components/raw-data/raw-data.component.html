@@ -97,6 +97,13 @@
     }
   </form>
 
+  @if (applied.transmissionIds) {
+    <p class="only-dates">
+      This list shows only the raw data of the results that are dates. Start with one transmission, and compare its new result with the printout of the instrument.
+      <button type="button" class="ui-btn" (click)="clearFilter()" [disabled]="loading">Show All Raw Data</button>
+    </p>
+  }
+
   <section class="ui-panel">
     <div class="ui-panel-head count">
       {{ total | number }} transmission{{ total === 1 ? '' : 's' }}{{ isFiltered ? ' found' : '' }}

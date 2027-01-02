@@ -92,6 +92,27 @@ The raw data is complete. To get the correct results:
 4. Reprocess the others in small groups, for example one day or one instrument. Check
    the results before you start the next group.
 
+## Results that are dates
+
+Versions before 4.8.0 could save the time of a run, such as `20260612163740`, as the
+result of a sample. This happened with some HL7 instruments, if the message had no result
+for the sample. The LIS can have these results too.
+
+If such results are saved, the Dashboard shows a warning.
+
+1. Press **Open Results** in the warning. The list shows only these results.
+2. Compare each one with the printout of the instrument. Correct the LIS if necessary.
+3. To look for the real results, press **Show Their Raw Data**. Reprocess one
+   transmission first.
+    - If the instrument sent a result, the tool saves it as a new result and sends it to
+      the LIS. The warning for this sample goes away.
+    - If the instrument sent no result, no new result is saved. The box shows the
+      transmission as not fully read.
+4. When you have checked all results, press **Do Not Warn Again** on the Results page.
+
+The list of raw data can be shorter than the list of results. Results from before version
+4.8.0 need a link to their raw data. To make missing links, use **Compact Storage**.
+
 ## Reclaiming database space
 
 Versions before 4.8.0 saved the same data more than one time. This made the database

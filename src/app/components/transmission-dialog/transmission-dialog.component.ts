@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { DatabaseService, StoredTransmission } from '../../services/database.service';
+import { resultStatusDisplay } from '../../../../shared/result-status';
+import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
 import { transmissionSha256 } from '../../services/transmission-fingerprint';
 
 /**
@@ -20,6 +22,8 @@ export class TransmissionDialogComponent implements OnInit {
   /** The records this result was read from. Undefined while they load. */
   public rawText: string | null | undefined;
   public rawTextFailed = false;
+  /** Every saved result of the same sample and test, with the newest first. */
+  public sameTest: any[] = [];
   public loading = false;
   public lookupFailed = false;
   /** 'match', 'mismatch', or 'none' when no fingerprint was stored */
@@ -33,7 +37,26 @@ export class TransmissionDialogComponent implements OnInit {
   ) { }
 
   async ngOnInit(): Promise<void> {
-    await Promise.all([this.loadRawText(), this.loadTransmission()]);
+    await Promise.all([this.loadSameTest(), this.loadRawText(), this.loadTransmission()]);
+  }
+
+  status(row: any): string {
+    return resultStatusDisplay(row).label;
+  }
+
+  synced(row: any): string {
+    const status = Number(row.lims_sync_status);
+    if (status === LIMS_SYNC_STATUS.SYNCED) return 'Yes';
+    return status === LIMS_SYNC_STATUS.PENDING ? 'Not yet' : 'Could not sync';
+  }
+
+  private async loadSameTest(): Promise<void> {
+    try {
+      this.sameTest = await this.databaseService.resultsOfSameTest(this.result);
+      this.cdRef.detectChanges();
+    } catch (error) {
+      console.error('Could not read the other results of the sample:', error);
+    }
   }
 
   private async loadRawText(): Promise<void> {

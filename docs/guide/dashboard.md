@@ -13,6 +13,7 @@ open the page where you can correct it.
 | **MySQL is not connected** | The tool saves new results on this computer. It copies them to MySQL when MySQL is connected again. |
 | **Could not sync to the LIS** | The LIS did not take these results. The test results did not change. |
 | **The LIS does not have results from more than one day ago** | These results are saved on this computer. The LIS did not take them yet. |
+| **Results are dates, not test results** | A version before 4.8.0 saved the time of the run in place of the result. See [Results that are dates](raw-data.md#results-that-are-dates). |
 | **InteLIS does not accept this connection** | InteLIS removed the access of this computer. Connect to InteLIS again in Settings. |
 | **The connection to InteLIS has a problem** | The tool could not reach InteLIS the last time. It tries again automatically. |
 | **No LIS connection is set up** | The tool saves results on this computer only. |

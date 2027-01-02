@@ -5,7 +5,7 @@
  * application's own migrations, so what they check is the stored rows.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject, Subject } from 'rxjs';
+import { BehaviorSubject, Subject, firstValueFrom } from 'rxjs';
 import { IntelisResultSyncService } from './intelis-result-sync.service';
 import { DatabaseService } from './database.service';
 import { InstrumentInterfaceService } from './instrument-interface.service';
@@ -1236,5 +1236,55 @@ describe('controls', () => {
     s.database.exec(`UPDATE orders SET lims_sync_status = 2, lims_sync_reason = 'no_matching_sample',
       lims_sync_date_time = datetime('now', '-2 hours'), added_on = datetime('now', '-3 hours')`);
     expect((await s.dbService.fetchPendingIntelisResults(9)).rows.map((row: any) => row.order_id)).toEqual(['VL1']);
+  });
+
+  it('warns about a date saved as a result until the right result is saved or somebody has checked it', async () => {
+    const s = setup('hl7', 'other-hl7');
+    const message = (sample: string, value: string) => '\x0b' + [
+      `MSH|^~\\&|X|LAB001|LIS|LAB001|20260714113000||OUL^R22^OUL_R22|M-${sample}|P|2.5.1`, `SPM|1|${sample}||PLAS`,
+      'OBR|1|||HIVVL^HIV-1 Viral Load', `OBX|1|ST|HIVVL^HIV-1 Viral Load|1|${value}|copies/mL|||||F|||||TECH01|||20260714113000`
+    ].join('\r') + '\r\x1c\r';
+    for (const sample of ['A', 'B', 'C', 'D']) await s.receive(message(sample, '820'));
+    s.database.exec(`UPDATE orders SET results = '20260612163740' WHERE order_id IN ('A', 'B');
+      UPDATE orders SET results = '2050 copies/mL' WHERE order_id = 'C'; UPDATE orders SET results = '20260612163740', control_type = 'negative' WHERE order_id = 'D'`);
+    const shown = async () => (await firstValueFrom<any[]>(s.dbService.fetchRecentResults('', '', 'dateResult'))).map(row => row.order_id);
+
+    expect(await shown()).toEqual(['B', 'A']);
+    expect(await s.dbService.countDateResults()).toBe(2);
+    const transmissionIds = await s.dbService.transmissionsOfDateResults();
+    expect(transmissionIds).toHaveLength(2);
+
+    // Reads only their raw data, and the message of A has its real result
+    const { rows: transmissions, total } = await s.dbService.listRawData({ transmissionIds }, 50, 0);
+    expect(total).toBe(2);
+    expect((await s.dbService.listRawData({ transmissionIds: [] }, 50, 0)).total).toBe(0);
+    await s.processor.reprocessRawData(transmissions.filter((row: any) => row.data.includes('M-A')));
+    expect(s.rows("SELECT results FROM orders WHERE order_id = 'A' ORDER BY id").map(row => row.results)).toEqual(['20260612163740', '820']);
+    expect(await shown()).toEqual(['B']);
+
+    await s.dbService.markDateResultsChecked();
+    expect(await shown()).toEqual([]);
+    expect(await s.dbService.countDateResults()).toBe(0);
+  });
+
+  it('counts how many times a sample and test arrived, and lists its results', async () => {
+    const s = setup('astm-checksum', 'abbott-m2000');
+    const add = s.database.prepare(`INSERT INTO orders (order_id, test_type, results, test_unit, transmission_id, control_type, added_on)
+      VALUES (?, ?, ?, ?, ?, ?, '2026-01-02 09:00:00')`);
+    // One transmission with two units, which was read again later
+    for (const [value, unit] of [['100', 'cp/mL'], ['2', 'log'], ['101', 'cp/mL']]) add.run('S', 'VL', value, unit, 'first', null);
+    add.run('S', 'VL', '90', 'cp/mL', 'second', null);
+    add.run('S', 'EID', 'Detected', null, 'third', null);
+    for (const transmission of ['fourth', 'fifth']) add.run('QC', 'VL', '5', null, transmission, 'negative');
+    // Saved before transmissions had an ID
+    for (const value of ['7', '8']) add.run('OLD', 'VL', value, null, null, null);
+
+    const rows = await firstValueFrom<any[]>(s.dbService.fetchRecentResults('', '', '', 'all'));
+    expect(rows.map(row => [row.order_id, row.test_type, row.timesReceived])).toEqual([
+      ['OLD', 'VL', 1], ['OLD', 'VL', 1], ['QC', 'VL', undefined], ['QC', 'VL', undefined],
+      ['S', 'EID', 1], ['S', 'VL', 2], ['S', 'VL', 2], ['S', 'VL', 2], ['S', 'VL', 2]
+    ]);
+    expect((await s.dbService.resultsOfSameTest(rows[5])).map((row: any) => row.results)).toEqual(['90', '101', '2', '100']);
+    expect(await s.dbService.resultsOfSameTest(rows[2])).toEqual([]);
   });
 });

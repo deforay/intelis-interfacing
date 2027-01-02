@@ -101,6 +101,52 @@ test.describe('Console', () => {
     await expect(page.locator('app-results .hidden-controls')).toHaveCount(0);
   });
 
+  test('warns about a result that is a date, and shows that a sample arrived two times', async () => {
+    test.setTimeout(90000);
+    await start([instrument('HL7-1', PORT, 1)]);
+    const wire = await connect();
+    await send(wire, ['VL-1', 'VL-2']);
+    await send(wire, ['VL-1']);
+    wire.destroy();
+    await app.close();
+    // What a version before 4.8.0 could save
+    const { DatabaseSync } = await import('node:sqlite');
+    const database = new DatabaseSync(path.join(profile, 'interface.db'));
+    database.exec("UPDATE orders SET results = '20260612163740' WHERE order_id = 'VL-2'");
+    database.close();
+    app = await electron.launch({
+      args: [path.join(__dirname, '../app/main.js'), path.join(__dirname, '../app/package.json'), `--user-data-dir=${profile}`]
+    });
+    page = await app.firstWindow();
+    await page.locator('app-console').waitFor();
+
+    await open('Results');
+    await page.getByRole('button', { name: 'Received 2 times' }).first().click();
+    await expect(page.locator('.same-test tbody tr')).toHaveCount(2);
+    await expect(page.locator('.same-test .this-result')).toContainText('(this result)');
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/received-times.png') });
+    await page.locator('app-transmission-dialog').getByRole('button', { name: 'Close' }).click();
+
+    await open('Dashboard');
+    const warning = page.locator('app-dashboard .problem', { hasText: '1 result is a date, not a test result' });
+    await expect(warning).toBeVisible({ timeout: 15000 });
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/date-dashboard.png') });
+    await warning.getByRole('link', { name: 'Open Results' }).click();
+    await expect(page.locator('app-results .sample-id')).toHaveText(['VL-2']);
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/date-results.png') });
+    await page.getByRole('link', { name: 'Show Their Raw Data' }).click();
+    await expect(page.locator('app-raw-data mat-row')).toHaveCount(1);
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/date-raw-data.png') });
+    await page.locator('app-raw-data mat-row').getByRole('button', { name: 'Reprocess' }).click();
+    await expect(page.locator('app-raw-data .run')).toContainText('Reprocessing Complete');
+    await page.getByRole('button', { name: 'Show All Raw Data' }).click();
+    await expect(page.locator('app-raw-data mat-row')).toHaveCount(3);
+
+    await open('Dashboard');
+    await expect(page.locator('app-dashboard .received')).toHaveText('4', { timeout: 15000 });
+    await expect(warning).toHaveCount(0);
+  });
+
   test('shows the live log in order, also after another page, and holds still while it is read', async () => {
     test.setTimeout(90000);
     await start([instrument('HL7-1', PORT, 1)]);

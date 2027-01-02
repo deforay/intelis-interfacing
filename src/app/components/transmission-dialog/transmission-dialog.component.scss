@@ -33,6 +33,17 @@
   }
 }
 
+.same-test {
+  max-height: 14rem;
+  overflow: auto;
+  font-size: var(--text-small);
+
+  table { width: 100%; }
+  th, td { padding: 0.35rem 0.75rem 0.35rem 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  th { color: var(--ink-soft); }
+  .this-result { background: var(--action-soft); }
+}
+
 h3 {
   margin: 0 0 0.5rem;
   font-size: 0.9375rem;

@@ -18,6 +18,7 @@ export const PAGE_READABLE_KEYS = [
   'loggedin',
   'sourceInstallationId',
   'dismissedUpdateVersion',
+  'dateResultsChecked',
   'resultStatusFilled',
   'storageReclaimPending',
   'storageCompacted',
@@ -32,6 +33,7 @@ export const PAGE_WRITABLE_KEYS = {
   loggedin: 'boolean',
   sourceInstallationId: 'text',
   dismissedUpdateVersion: 'text',
+  dateResultsChecked: 'text',
   resultStatusFilled: 'text',
   storageReclaimPending: 'object',
   storageCompacted: 'object'

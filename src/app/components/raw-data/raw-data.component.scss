@@ -189,3 +189,12 @@
     white-space: pre-wrap;
   }
 }
+
+.only-dates {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius);
+  background: var(--wait-soft);
+
+  .ui-btn { margin-left: 0.5rem; }
+}

@@ -27,6 +27,16 @@
   </button>
 </div>
 
+@if (sync === 'dateResult') {
+  <section class="date-results">
+    <p><strong>These results are dates, not test results.</strong> An older version of the tool saved the time of the run
+      in place of the result. The LIS can have them too. Compare each one with the printout of the instrument.</p>
+    <p>If the instrument sent a result, reprocessing can find it. The tool then saves it as a new result and sends it to the LIS.
+      If the instrument sent no result, reprocessing changes nothing.</p>
+    <a class="ui-btn ui-btn-primary" routerLink="/raw-data" [queryParams]="{ show: 'dateResults' }">Show Their Raw Data</a>
+    <button type="button" class="ui-btn" (click)="doNotWarnAgain()">Do Not Warn Again</button>
+  </section>
+}
 @if (hiddenControls > 0) {
   <p class="hidden-controls" role="status">
     @if (hiddenControls === 1) { 1 control has a Sample ID that matches the search. }
@@ -75,6 +85,10 @@
           <span class="sample-id" [title]="row.order_id">{{ row.order_id }}</span>
           @if (row.control_type) {
             <span class="control-tag" [title]="controlLabel(row) + '. This is not the result of a patient.'">Control</span>
+          }
+          @if (row.timesReceived > 1) {
+            <button type="button" class="times" (click)="showOriginal(row, $event)"
+              title="Show all results of this sample and test">Received {{ row.timesReceived | number }} times</button>
           }
         </mat-cell>
       </ng-container>

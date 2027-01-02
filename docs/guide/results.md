@@ -35,6 +35,15 @@ To see only the results in one state, open the list that shows **All results**:
 | **Not Yet Synced for One Day** | They have waited for the LIS for more than one day. |
 | **Could Not Sync** | The LIS did not take them. |
 
+## A sample that arrived more than one time
+
+**Received 3 times** next to a sample ID means that results of this sample and test
+arrived in three transmissions. The instrument sent the result again, or the sample was
+tested again. Press the text to see all these results with their times. Compare
+**Tested On**: the same time usually means that the instrument sent the same test again.
+
+Controls do not show this, because each run of a control has the same ID.
+
 ## Send results to the LIS again
 
 This works only if the tool uses a MySQL database.

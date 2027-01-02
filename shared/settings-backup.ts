@@ -123,7 +123,7 @@ export type SettingsExport = PlainSettingsExport | EncryptedSettingsExport;
  * machine's own database from being compacted. `storageReclaimPending` asks
  * for this machine's database to be rewritten at its next start.
  */
-export const INSTALLATION_IDENTITY_KEYS = ['intelisConnection', 'sourceInstallationId', 'resultWebhook', 'storageCompacted', 'storageReclaimPending'] as const;
+export const INSTALLATION_IDENTITY_KEYS = ['intelisConnection', 'sourceInstallationId', 'resultWebhook', 'storageCompacted', 'storageReclaimPending', 'dateResultsChecked'] as const;
 
 /** Credential fields, omitted unless the export is encrypted with a passphrase. */
 const SENSITIVE_COMMON_CONFIG_FIELDS = ['mysqlPassword', 'encryptionKey'] as const;
