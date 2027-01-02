@@ -42,7 +42,7 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
   instrument = '';
   instrumentNames: string[] = [];
   sync: SyncFilter = '';
-  readonly syncFilters: { value: SyncFilter; label: string }[] = [
+  syncFilters: { value: SyncFilter; label: string }[] = [
     { value: '', label: 'All results' },
     { value: 'synced', label: 'Synced to LIS' },
     { value: 'waiting', label: 'Not Yet Synced' },
@@ -84,6 +84,8 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     // The Dashboard links to the results that need attention: ?sync=notSynced, and to the controls: ?show=controls
     const linked = this.route.snapshot.queryParamMap;
+    // Few labs have such results, so the list offers this choice only then
+    if (linked.get('sync') === 'dateResult') this.syncFilters = [...this.syncFilters, { value: 'dateResult', label: 'Date, Not a Test Result' }];
     this.sync = this.syncFilters.find(item => item.value === linked.get('sync'))?.value ?? '';
     this.kind = this.kinds.find(item => item.value === linked.get('show'))?.value ?? 'tests';
 
@@ -138,6 +140,20 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
   search(text: string): void {
     this.searchText = text;
     this.typed.next();
+  }
+
+  async doNotWarnAgain(): Promise<void> {
+    try {
+      await this.utilitiesService.markDateResultsChecked();
+      this.syncFilters = this.syncFilters.filter(item => item.value !== 'dateResult');
+      this.sync = '';
+      this.load();
+    } catch (error) {
+      console.error('Could not save that the results are checked:', error);
+      this.snackBar.open('The choice was not saved. Press Do Not Warn Again once more.', undefined,
+        { duration: 5000, horizontalPosition: 'end', verticalPosition: 'bottom' });
+    }
+    this.cdRef.detectChanges();
   }
 
   choose(kind: ResultKind): void {

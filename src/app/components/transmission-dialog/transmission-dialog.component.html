@@ -9,6 +9,34 @@
     </button>
   </header>
 
+  @if (sameTest.length > 1) {
+    <section>
+      <h3>All results of this sample and test</h3>
+      <div class="same-test">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Received On</th><th scope="col">Tested On</th><th scope="col">Instrument</th>
+              <th scope="col">Result</th><th scope="col">Result Status</th><th scope="col">Synced to LIS</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of sameTest; track row.id) {
+              <tr [class.this-result]="row.id === result.id">
+                <td>{{ row.added_on | displayDateTime }} @if (row.id === result.id) { <strong>(this result)</strong> }</td>
+                <td>{{ row.analysed_date_time | displayDateTime }}</td>
+                <td>{{ row.machine_used }}</td>
+                <td>{{ row.results }} {{ row.test_unit }}</td>
+                <td>{{ status(row) }}</td>
+                <td>{{ synced(row) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
   <section>
     <h3>This result's records</h3>
     @if (rawTextFailed) {

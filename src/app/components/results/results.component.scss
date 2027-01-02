@@ -32,6 +32,16 @@
   background: var(--action-soft);
 }
 
+.date-results {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--wait);
+  border-radius: var(--radius);
+  background: var(--wait-soft);
+
+  p { max-width: 75rem; margin: 0 0 0.6rem; }
+  .ui-btn { margin-right: 0.5rem; }
+}
+
 .table-area {
   flex: 1;
   min-height: 0;
@@ -181,14 +191,25 @@
     min-width: 0;
   }
 
+  .mat-column-order_id { flex-wrap: wrap; gap: 0.1rem 6px; }
+
   .control-tag {
     flex: none;
-    margin-left: 6px;
     padding: 0 6px;
     border: 1px solid currentColor;
     border-radius: 4px;
     font-size: var(--text-small);
     color: var(--ink-soft);
+  }
+
+  .times {
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--action);
+    font-size: var(--text-small);
+    text-decoration: underline;
   }
 
   .date-time {

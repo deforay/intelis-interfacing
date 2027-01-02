@@ -4,6 +4,7 @@ import { ElectronService } from '../../core/services';
 import { RawDataProcessorService, ReprocessingStatus } from '../../services/raw-data-processor.service';
 import { DatabaseService } from '../../services/database.service';
 import { RawDataFilter, RawDataStore } from '../../interfaces/raw-machine-data.interface';
+import { ActivatedRoute } from '@angular/router';
 import { PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource } from '@angular/material/table';
 import { SelectionModel } from '@angular/cdk/collections';
@@ -86,7 +87,8 @@ export class RawDataComponent implements OnInit, OnDestroy {
     private readonly rawDataProcessor: RawDataProcessorService,
     private readonly databaseService: DatabaseService,
     private readonly cdRef: ChangeDetectorRef,
-    private readonly electronStoreService: ElectronStoreService
+    private readonly electronStoreService: ElectronStoreService,
+    private readonly route: ActivatedRoute
   ) { }
 
   /** The Display Date Format, shown as the date fields' placeholder. */
@@ -119,7 +121,7 @@ export class RawDataComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
-    void this.loadPage();
+    void this.openList();
 
     // A run reports twice for each transmission, which is far more than anyone can read
     this.reprocessingSubscription = this.rawDataProcessor.getReprocessingStatus()
@@ -130,6 +132,18 @@ export class RawDataComponent implements OnInit, OnDestroy {
         this.stopping = this.stopping && status.inProgress;
         this.cdRef.detectChanges();
       });
+  }
+
+  /** The Results page links to the raw data of the results that are a date: ?show=dateResults */
+  private async openList(): Promise<void> {
+    if (this.route.snapshot.queryParamMap.get('show') === 'dateResults') {
+      try {
+        this.applied = { transmissionIds: await this.databaseService.transmissionsOfDateResults() };
+      } catch (error) {
+        console.error('Could not find the raw data of the results:', error);
+      }
+    }
+    if (!this.closed) await this.loadPage();
   }
 
   /** True when no instrument has sent anything yet. */
@@ -144,7 +158,7 @@ export class RawDataComponent implements OnInit, OnDestroy {
 
   /** True when the filter picks out a subset rather than everything. */
   get isFiltered(): boolean {
-    return !!(this.applied.instrumentId || this.applied.from || this.applied.to || this.applied.search);
+    return !!(this.applied.instrumentId || this.applied.from || this.applied.to || this.applied.search || this.applied.transmissionIds);
   }
 
   @ViewChild('fromModel') fromModel: NgModel;
@@ -172,7 +186,8 @@ export class RawDataComponent implements OnInit, OnDestroy {
       instrumentId: this.filter.instrumentId || undefined,
       from: this.filter.from || undefined,
       to: this.filter.to || undefined,
-      search: (this.filter.search ?? '').trim() || undefined
+      search: (this.filter.search ?? '').trim() || undefined,
+      transmissionIds: this.applied.transmissionIds
     };
     this.pageIndex = 0;
     this.selection.clear();
@@ -328,6 +343,7 @@ export class RawDataComponent implements OnInit, OnDestroy {
     if (filter.search) {
       parts.push(`containing "${filter.search}"`);
     }
+    if (filter.transmissionIds) parts.push('only the raw data of results that are dates');
     return parts.join(', ');
   }
 

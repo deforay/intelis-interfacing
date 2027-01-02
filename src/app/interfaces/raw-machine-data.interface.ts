@@ -23,6 +23,8 @@ export interface RawDataFilter {
   to?: string;
   /** Text anywhere in the instrument name, received time or data */
   search?: string;
+  /** Only these transmissions */
+  transmissionIds?: string[];
 }
 
 /** The database raw data is read from: MySQL when connected, else SQLite. */

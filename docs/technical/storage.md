@@ -24,7 +24,7 @@ The same shape in SQLite and, when configured, MySQL.
 
 | Column | Notes |
 |--------|-------|
-| `order_id`, `test_id` | The sample identifier as the analyzer sent it. Never inferred, cleaned or trimmed into shape. That would attach a result to a different patient. |
+| `order_id`, `test_id` | The sample identifier that the analyzer sent. Never guessed or corrected, because that would attach a result to a different patient. ASTM: O.3 for `order_id`, without spaces at its start and end, and the first component of O.4 for `test_id`. HL7: SPM.2, or SPM.3 on some analyzers, without `&ROCHE`. If it is empty, SAC.3. Spaces inside the identifier stay. |
 | `test_type`, `test_unit` | Assay and unit, as sent |
 | `results` | The result as stored: as sent, unless one of the instrument's result rules replaced it |
 | `results_as_sent` | The result as read from the transmission, before result rules. `Failed` or `Incomplete` when the analyzer marked the run so, with its own text in `notes`. `NULL` on results stored before 4.5.0. |
