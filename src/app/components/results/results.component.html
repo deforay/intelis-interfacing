@@ -31,7 +31,7 @@
   <p class="hidden-controls" role="status">
     @if (hiddenControls === 1) { 1 control has a Sample ID that matches the search. }
     @else { {{ hiddenControls | number }} controls have a Sample ID that matches the search. }
-    <button type="button" class="ui-btn" (click)="choose('all')">Show Controls Too</button>
+    <button type="button" class="ui-btn" (click)="choose('controls')">Show Controls</button>
   </p>
 }
 

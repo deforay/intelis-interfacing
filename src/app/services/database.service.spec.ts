@@ -1435,6 +1435,7 @@ describe('DatabaseService recent results', () => {
     expect(await service.countControlsWithSampleId('SAMPLE-001', 'ASTM-2', '')).toBe(0);
     expect(await service.countControlsWithSampleId('SAMPLE-001', '', 'notSynced')).toBe(0);
 
+    await service.execSqlite(`INSERT INTO orders (order_id, machine_used, control_type, added_on) VALUES ('OLD-QC', 'ONLY-CONTROLS', 'negative', '2026-01-01 09:00:00'), ('NEW-QC', 'ONLY-CONTROLS', 'negative', '2026-01-03 00:00:00')`, []);
     // The Dashboard counts them on their own, and their time is not the time of a result
     expect((await service.readResultActivity('2026-01-02', '2026-01-03', false, '2026-01-01')).controls).toBe(2);
     const counts = await service.countResultsByInstrument();
