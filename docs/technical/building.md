@@ -2,8 +2,8 @@
 
 ## From source
 
-**Prerequisites:** Node.js 26 or later (the `engines` field in `package.json`). If you use nvm,
-run `nvm use`. It reads the version from `.nvmrc`. The installed application does not need
+**Prerequisites:** Node.js 26 or later (the `engines` field in `package.json`). If you use fnm,
+run `fnm use`. It reads the version from `.nvmrc`. The installed application does not need
 Node.js, because Electron brings its own.
 
 ```bash
