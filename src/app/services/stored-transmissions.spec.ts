@@ -1276,10 +1276,17 @@ describe('controls', () => {
     s.database.exec(`INSERT INTO orders (order_id, test_type, results, transmission_id)
       SELECT order_id, test_type, '20260701080000', 'new' FROM orders WHERE order_id = 'B'`);
     vi.spyOn(s.dbService as any, 'rawDataStore').mockResolvedValue('mysql');
-    vi.spyOn(s.dbService as any, 'runOn').mockImplementation(async (_store: any, sql: any, params: any) =>
-      s.database.prepare(sql).all(...params));
+    vi.spyOn(s.dbService as any, 'runOn').mockResolvedValue([
+      { order_id: 'B', results: '20260612163740', transmission_id: 'checked in MySQL' },
+      { order_id: 'B', results: '20260701080000', transmission_id: 'new in MySQL' }
+    ]);
     expect(await shown()).toEqual(['B']);
-    expect(await s.dbService.transmissionsOfDateResults()).toEqual(['new']);
+    expect(await s.dbService.transmissionsOfDateResults()).toEqual(['new', 'new in MySQL']);
+
+    // Nothing is left to check: the mark stays
+    s.dbService.markDateResultsChecked((await s.dbService.countDateResults()).newest);
+    s.dbService.markDateResultsChecked((await s.dbService.countDateResults()).newest);
+    expect(await shown()).toEqual([]);
   });
 
   it('counts how many times a sample and test arrived, and lists its results', async () => {
