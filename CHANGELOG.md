@@ -1,3 +1,8 @@
+## 5.2.0 (2027-01-02)
+
+* Mark the controls of instruments, and keep them apart from patient results (#131) ([ae2333d](https://github.com/deforay/intelis-interfacing/commit/ae2333d)), closes [#131](https://github.com/deforay/intelis-interfacing/issues/131)
+* Report once a day that the tool runs, which results are stuck, and a full disk (#130) ([0098c1e](https://github.com/deforay/intelis-interfacing/commit/0098c1e)), closes [#130](https://github.com/deforay/intelis-interfacing/issues/130)
+
 ## 5.1.0 (2027-01-01)
 
 * Keep a result refused when InteLIS answers to try it later ([f3bbb78](https://github.com/deforay/intelis-interfacing/commit/f3bbb78))
