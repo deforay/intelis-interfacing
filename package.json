@@ -39,7 +39,7 @@
     "verify": "npm run check:safety && npm run lint && npm test && npm run build:prod",
     "security:audit": "node scripts/audit-dependencies.mjs",
     "bump": "node scripts/bump-version.mjs",
-    "e2e": "npm run build:prod && playwright test -c e2e/playwright.config.ts e2e/",
+    "e2e": "npm run build:prod && install-electron --no && playwright test -c e2e/playwright.config.ts e2e/",
     "e2e:show-trace": "playwright show-trace e2e/tracing/trace.zip",
     "version": "conventional-changelog -i CHANGELOG.md -s -r 0 && git add CHANGELOG.md",
     "lint": "ng lint",
