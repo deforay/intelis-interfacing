@@ -1,3 +1,10 @@
+## 5.3.0 (2027-01-02)
+
+* Find only the raw data of results that nobody has checked ([1bde26f](https://github.com/deforay/intelis-interfacing/commit/1bde26f))
+* Keep the warning about dates until a real result is saved, and ask before it stops ([6d8bb5c](https://github.com/deforay/intelis-interfacing/commit/6d8bb5c))
+* Stop the warning about dates only for the results that were counted ([9d10427](https://github.com/deforay/intelis-interfacing/commit/9d10427))
+* Warn about results that are dates, and show that a sample arrived again ([5ad91ef](https://github.com/deforay/intelis-interfacing/commit/5ad91ef))
+
 ## <small>5.2.1 (2027-01-02)</small>
 
 * Open the controls themselves from the search message, and test their period ([bcdf076](https://github.com/deforay/intelis-interfacing/commit/bcdf076))
