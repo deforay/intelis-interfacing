@@ -146,14 +146,14 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   async doNotWarnAgain(): Promise<void> {
     try {
-      const count = await this.utilitiesService.countDateResults();
+      const { count, newest } = await this.utilitiesService.countDateResults();
       const answer = await this.electronService.ipcRenderer.invoke('show-confirm-dialog', {
         type: 'question', buttons: ['Cancel', 'Do Not Warn Again'], defaultId: 0, cancelId: 0, title: 'Results That Are Dates',
         message: `Stop the warning for ${count === 1 ? '1 result' : `${count.toLocaleString()} results`}?`,
         detail: 'This counts all results that are dates, also those that a search or choice hides now. The results stay saved.'
       });
       if (answer?.response !== 1) return;
-      await this.utilitiesService.markDateResultsChecked();
+      this.utilitiesService.markDateResultsChecked(newest);
       this.syncFilters = this.syncFilters.filter(item => item.value !== 'dateResult');
       this.sync = '';
       this.load();

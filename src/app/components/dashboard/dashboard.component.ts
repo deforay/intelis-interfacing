@@ -262,7 +262,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.database.countDateResults()
     ]);
     this.counts = counts;
-    this.dateResults = dateResults;
+    this.dateResults = dateResults.count;
     this.activity = activity;
     this.controls = activity.controls;
     this.counted = 'yes';

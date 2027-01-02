@@ -1255,7 +1255,7 @@ describe('controls', () => {
     expect(await shown()).toEqual(['', 'B', 'A']);
     s.database.exec("DELETE FROM orders WHERE order_id = '' OR results = 'Failed'");
     expect(await shown()).toEqual(['B', 'A']);
-    expect(await s.dbService.countDateResults()).toBe(2);
+    expect((await s.dbService.countDateResults()).count).toBe(2);
     const transmissionIds = await s.dbService.transmissionsOfDateResults();
     expect(transmissionIds).toHaveLength(2);
 
@@ -1267,10 +1267,19 @@ describe('controls', () => {
     expect(s.rows("SELECT results FROM orders WHERE order_id = 'A' ORDER BY id").map(row => row.results)).toEqual(['20260612163740', '820']);
     expect(await shown()).toEqual(['B']);
 
-    await s.dbService.markDateResultsChecked();
+    s.dbService.markDateResultsChecked((await s.dbService.countDateResults()).newest);
     expect(await shown()).toEqual([]);
-    expect(await s.dbService.countDateResults()).toBe(0);
+    expect((await s.dbService.countDateResults()).count).toBe(0);
     expect(await s.dbService.transmissionsOfDateResults()).toEqual([]);
+
+    // A new one of the same sample: the older one in MySQL stays checked
+    s.database.exec(`INSERT INTO orders (order_id, test_type, results, transmission_id)
+      SELECT order_id, test_type, '20260701080000', 'new' FROM orders WHERE order_id = 'B'`);
+    vi.spyOn(s.dbService as any, 'rawDataStore').mockResolvedValue('mysql');
+    vi.spyOn(s.dbService as any, 'runOn').mockImplementation(async (_store: any, sql: any, params: any) =>
+      s.database.prepare(sql).all(...params));
+    expect(await shown()).toEqual(['B']);
+    expect(await s.dbService.transmissionsOfDateResults()).toEqual(['new']);
   });
 
   it('counts how many times a sample and test arrived, and lists its results', async () => {

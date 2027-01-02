@@ -35,7 +35,7 @@ describe('ResultsComponent.doNotWarnAgain', () => {
       const page = Object.create(ResultsComponent.prototype) as any;
       page.sync = 'dateResult';
       page.syncFilters = [{ value: '' }, { value: 'dateResult' }];
-      page.utilitiesService = { countDateResults: async () => 3, markDateResultsChecked: vi.fn().mockResolvedValue(undefined) };
+      page.utilitiesService = { countDateResults: async () => ({ count: 3, newest: 8 }), markDateResultsChecked: vi.fn() };
       page.electronService = { ipcRenderer: { invoke: vi.fn().mockResolvedValue({ response }) } };
       page.load = vi.fn();
       page.cdRef = { detectChanges: vi.fn() };
@@ -43,7 +43,8 @@ describe('ResultsComponent.doNotWarnAgain', () => {
       await page.doNotWarnAgain();
 
       expect(page.electronService.ipcRenderer.invoke.mock.calls[0][1].message).toContain('3 results');
-      expect(page.utilitiesService.markDateResultsChecked).toHaveBeenCalledTimes(response);
+      // Only the results that the question counted, not one saved while it was open
+      expect(page.utilitiesService.markDateResultsChecked.mock.calls).toEqual(response ? [[8]] : []);
       expect(page.sync).toBe(response ? '' : 'dateResult');
     }
   });
