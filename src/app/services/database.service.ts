@@ -2318,28 +2318,30 @@ export class DatabaseService {
        ORDER BY id DESC LIMIT 100`, [result.order_id, result.test_type ?? null]);
   }
 
-  /** How many results are a date and time, without the ones that somebody has checked. */
-  public async countDateResults(): Promise<number> {
+  /** How many results are a date and time, and the row ID of the newest, without the ones that somebody has checked. */
+  public async countDateResults(): Promise<{ count: number; newest: number }> {
     const { conditions, queryParams } = this.chosenResults('', 'dateResult', 'tests');
-    const [row] = await this.execSqlite(`SELECT COUNT(*) AS count FROM orders WHERE ${conditions.join(' AND ')}`, queryParams);
-    return Number(row.count);
+    const [row] = await this.execSqlite(`SELECT COUNT(*) AS count, MAX(id) AS newest FROM orders WHERE ${conditions.join(' AND ')}`, queryParams);
+    return { count: Number(row.count), newest: Number(row.newest ?? 0) };
   }
 
-  /** Does not warn again about the results that are a date and time now. */
-  public async markDateResultsChecked(): Promise<void> {
-    const [row] = await this.execSqlite(`SELECT MAX(id) AS newest FROM orders WHERE ${DatabaseService.HAS_DATE_AS_RESULT}`, []);
-    this.store.set(DatabaseService.DATE_RESULTS_CHECKED_KEY, String(row?.newest ?? 0));
+  /** Does not warn again about the results up to this row ID. */
+  public markDateResultsChecked(newest: number): void {
+    this.store.set(DatabaseService.DATE_RESULTS_CHECKED_KEY, String(newest));
   }
 
   /** The transmissions of the results that are a date and time, without the ones that somebody has checked. */
   public async transmissionsOfDateResults(): Promise<string[]> {
     const { conditions, queryParams } = this.chosenResults('', 'dateResult', 'tests');
-    const rows = await this.execSqlite(`SELECT order_id, transmission_id FROM orders WHERE ${conditions.join(' AND ')}`, queryParams);
+    const rows = await this.execSqlite(`SELECT order_id, results, transmission_id FROM orders WHERE ${conditions.join(' AND ')}`, queryParams);
     if (rows.length > 0 && await this.rawDataStore() === 'mysql') {
-      // An older transmission has another ID in each database
+      // An older transmission has another ID in each database. The date itself
+      // keeps out the results of the same sample that somebody has checked.
       const samples = [...new Set(rows.map((row: any) => row.order_id))];
+      const dates = [...new Set(rows.map((row: any) => row.results))];
       rows.push(...await this.runOn('mysql', `SELECT transmission_id FROM orders
-        WHERE order_id IN (${samples.map(() => '?').join(',')}) AND ${DatabaseService.HAS_DATE_AS_RESULT}`, samples));
+        WHERE order_id IN (${samples.map(() => '?').join(',')}) AND results IN (${dates.map(() => '?').join(',')})
+          AND ${DatabaseService.HAS_DATE_AS_RESULT}`, [...samples, ...dates]));
     }
     return [...new Set<string>(rows.map((row: any) => row.transmission_id).filter(Boolean))];
   }
