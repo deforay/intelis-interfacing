@@ -1,3 +1,9 @@
+## <small>5.2.1 (2027-01-02)</small>
+
+* Open the controls themselves from the search message, and test their period ([bcdf076](https://github.com/deforay/intelis-interfacing/commit/bcdf076))
+* Show tests first on the Results page, and count controls on the Dashboard ([2157955](https://github.com/deforay/intelis-interfacing/commit/2157955))
+* Test that the search message opens the controls ([cb88028](https://github.com/deforay/intelis-interfacing/commit/cb88028))
+
 ## 5.2.0 (2027-01-02)
 
 * Mark the controls of instruments, and keep them apart from patient results (#131) ([ae2333d](https://github.com/deforay/intelis-interfacing/commit/ae2333d)), closes [#131](https://github.com/deforay/intelis-interfacing/issues/131)
