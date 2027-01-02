@@ -82,12 +82,15 @@ export interface ApplicationLogCleanupResult {
 
 /** What the LIS did with a result, or '' for every result. */
 export type SyncFilter = '' | 'synced' | 'waiting' | 'overdue' | 'notSynced';
+export type ResultKind = 'all' | 'tests' | 'controls';
 
 export interface ResultActivity {
   groups: { name: string; date: string; test: string; status: 'synced' | 'waiting' | 'notSynced'; count: number }[];
   /** Per instrument: runs that failed, so there is no result to use. */
   noResult: Record<string, number>;
   waiting: { count: number; oldest: string | null };
+  /** Controls of the same period. No other number counts them. */
+  controls: number;
 }
 
 export interface ResultCounts {
@@ -98,7 +101,7 @@ export interface ResultCounts {
   notSynced: number;
   lastReceived: string | null;
   lastSynced: string | null;
-  /** The row of the newest result. A higher one arrived later, also after a time zone change. */
+  /** The row of the newest result, or 0. A higher one arrived later, also after a time zone change. */
   newestId: number;
 }
 
@@ -2224,7 +2227,7 @@ export class DatabaseService {
   }
 
   /** The newest 1,000 results, of one instrument when it is given. */
-  fetchRecentResults(searchParam: string = '', instrument: string = '', sync: SyncFilter = ''): Observable<any[]> {
+  fetchRecentResults(searchParam: string = '', instrument: string = '', sync: SyncFilter = '', kind: ResultKind = 'tests'): Observable<any[]> {
     const subject = new Subject<any[]>();
     const trimmedSearchParam = (searchParam || '').trim();
 
@@ -2232,21 +2235,7 @@ export class DatabaseService {
     // original data window shows it (findResultRawText).
     const shownColumns = DatabaseService.SQLITE_ORDER_COLUMNS.filter(column => column !== 'raw_text');
     let recentResultsQuery = `SELECT id, ${shownColumns.join(', ')} FROM orders`;
-    const conditions: string[] = [];
-    const queryParams: string[] = [];
-
-    if (instrument) {
-      conditions.push('machine_used = ?');
-      queryParams.push(instrument);
-    }
-
-    if (sync === 'waiting' || sync === 'overdue') {
-      conditions.push('COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)');
-      if (sync === 'overdue') {
-        conditions.push('added_on < ?');
-        queryParams.push(formatInTimeZone(new Date(Date.now() - 86_400_000), this.commonSettings?.timeZone));
-      }
-    } else if (sync) conditions.push(`CAST(lims_sync_status AS INTEGER) = ${sync === 'synced' ? 1 : 2}`);
+    const { conditions, queryParams } = this.chosenResults(instrument, sync, kind);
 
     if (trimmedSearchParam !== '') {
       const searchTerm = `%${trimmedSearchParam}%`;
@@ -2282,6 +2271,36 @@ export class DatabaseService {
     return subject.asObservable();
   }
 
+  private chosenResults(instrument: string, sync: SyncFilter, kind: ResultKind): { conditions: string[]; queryParams: string[] } {
+    const conditions: string[] = [];
+    const queryParams: string[] = [];
+
+    if (kind !== 'all') conditions.push(`control_type IS ${kind === 'controls' ? 'NOT ' : ''}NULL`);
+
+    if (instrument) {
+      conditions.push('machine_used = ?');
+      queryParams.push(instrument);
+    }
+
+    if (sync === 'waiting' || sync === 'overdue') {
+      conditions.push('COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)');
+      if (sync === 'overdue') {
+        conditions.push('added_on < ?');
+        queryParams.push(formatInTimeZone(new Date(Date.now() - 86_400_000), this.commonSettings?.timeZone));
+      }
+    } else if (sync) conditions.push(`CAST(lims_sync_status AS INTEGER) = ${sync === 'synced' ? 1 : 2}`);
+
+    return { conditions, queryParams };
+  }
+
+  /** How many controls have this text in the sample ID. A list of tests does not show them. */
+  public async countControlsWithSampleId(text: string, instrument: string, sync: SyncFilter): Promise<number> {
+    const { conditions, queryParams } = this.chosenResults(instrument, sync, 'controls');
+    const [row] = await this.execSqlite(
+      `SELECT COUNT(*) AS count FROM orders WHERE order_id LIKE ? AND ${conditions.join(' AND ')}`, [`%${text}%`, ...queryParams]);
+    return Number(row.count);
+  }
+
   /** Every instrument that has stored results. */
   public async listResultInstruments(): Promise<string[]> {
     const rows = await this.execSqlite(
@@ -2298,12 +2317,13 @@ export class DatabaseService {
   public async countResultsByInstrument(): Promise<ResultCounts[]> {
     const rows = await this.execSqlite(
       `SELECT counts.*, newest.added_on AS lastReceived FROM (
-         SELECT COALESCE(NULLIF(machine_used, ''), 'No instrument name') AS name, SUM(control_type IS NULL) AS received, MAX(id) AS newest_id,
+         SELECT COALESCE(NULLIF(machine_used, ''), 'No instrument name') AS name, SUM(control_type IS NULL) AS received,
+           MAX(CASE WHEN control_type IS NULL THEN id END) AS newest_id,
            SUM(CASE WHEN control_type IS NULL AND CAST(lims_sync_status AS INTEGER) = 1 THEN 1 ELSE 0 END) AS synced,
            SUM(CASE WHEN control_type IS NULL AND CAST(lims_sync_status AS INTEGER) = 2 THEN 1 ELSE 0 END) AS notSynced,
-           MAX(CASE WHEN CAST(lims_sync_status AS INTEGER) = 1 THEN lims_sync_date_time END) AS lastSynced
+           MAX(CASE WHEN control_type IS NULL AND CAST(lims_sync_status AS INTEGER) = 1 THEN lims_sync_date_time END) AS lastSynced
          FROM orders GROUP BY 1
-       ) counts JOIN orders newest ON newest.id = counts.newest_id ORDER BY name`,
+       ) counts LEFT JOIN orders newest ON newest.id = counts.newest_id ORDER BY name`,
       []
     );
     return rows.map((row: any) => ({
@@ -2320,12 +2340,12 @@ export class DatabaseService {
 
   /**
    * What arrived from one day up to another, for the Dashboard: results per instrument, test
-   * type and day (or month), the ones without a result value, and the ones the
-   * LIS has not taken since before `waitingSince`.
+   * type and day (or month), the ones without a result value, the ones the
+   * LIS has not taken since before `waitingSince`, and the number of controls.
    */
   public async readResultActivity(from: string, before: string, perMonth: boolean, waitingSince: string): Promise<ResultActivity> {
     const name = `COALESCE(NULLIF(machine_used, ''), 'No instrument name')`;
-    const [groups, texts, waiting] = await Promise.all([
+    const [groups, texts, waiting, controls] = await Promise.all([
       this.execSqlite(
         `SELECT ${name} AS name, substr(added_on, 1, ${perMonth ? 7 : 10}) AS date, COALESCE(TRIM(test_type), '') AS test,
            CAST(lims_sync_status AS INTEGER) AS status, COUNT(*) AS count
@@ -2338,7 +2358,9 @@ export class DatabaseService {
          GROUP BY 1, 2, 3, 4`, [from, before]),
       this.execSqlite(
         `SELECT COUNT(*) AS count, MIN(added_on) AS oldest
-         FROM orders WHERE added_on < ? AND control_type IS NULL AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince])
+         FROM orders WHERE added_on < ? AND control_type IS NULL AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince]),
+      this.execSqlite(
+        'SELECT COUNT(*) AS count FROM orders WHERE added_on >= ? AND added_on < ? AND control_type IS NOT NULL', [from, before])
     ]);
     // Without a prototype, so an instrument named "constructor" starts at zero too
     const noResult: Record<string, number> = Object.create(null);
@@ -2356,7 +2378,8 @@ export class DatabaseService {
         count: Number(row.count)
       })),
       noResult,
-      waiting: { count: Number(waiting[0].count), oldest: waiting[0].oldest ?? null }
+      waiting: { count: Number(waiting[0].count), oldest: waiting[0].oldest ?? null },
+      controls: Number(controls[0].count)
     };
   }
 

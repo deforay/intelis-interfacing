@@ -21,6 +21,17 @@
   .search { width: 20rem; }
 }
 
+.hidden-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--action-soft);
+}
+
 .table-area {
   flex: 1;
   min-height: 0;

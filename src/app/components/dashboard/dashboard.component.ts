@@ -70,6 +70,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   top = 2;
   tests: { name: string; count: number }[] = [];
   lastReceived: string | null = null;
+  controls = 0;
   readonly tone = connectionTone;
   readonly label = connectionLabel;
   private mysql: MysqlState = 'off';
@@ -77,7 +78,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private intelisHealth: IntelisConnectionHealth | null = null;
   private instruments: any[] = [];
   private counts: ResultCounts[] = [];
-  private activity: ResultActivity = { groups: [], noResult: {}, waiting: { count: 0, oldest: null } };
+  private activity: ResultActivity = { groups: [], noResult: {}, waiting: { count: 0, oldest: null }, controls: 0 };
   private readonly periodChanged = new Subject<void>();
   private readonly subscriptions = new Subscription();
 
@@ -252,6 +253,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     ]);
     this.counts = counts;
     this.activity = activity;
+    this.controls = activity.controls;
     this.counted = 'yes';
     this.period = period;
 

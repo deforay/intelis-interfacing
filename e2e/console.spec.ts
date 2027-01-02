@@ -65,6 +65,41 @@ test.describe('Console', () => {
     fs.rmSync(profile, { recursive: true, force: true });
   });
 
+  test('shows tests first and keeps controls one click away', async () => {
+    await start([{ ...instrument('HL7-1', PORT, 1), controlNames: 'QC-1, QC-2' }]);
+    await open('Dashboard');
+    await expect(page.locator('app-dashboard .totals')).toBeVisible();
+    await expect(page.locator('app-dashboard .controls')).toHaveCount(0);
+    await send(await connect(), ['VL-1', 'QC-1', 'VL-2', 'VL-3', 'QC-2']);
+
+    await expect(page.locator('app-dashboard .received')).toHaveText('3', { timeout: 15000 });
+    await expect(page.locator('app-dashboard .controls dd')).toHaveText('2', { timeout: 15000 });
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/dashboard-controls.png') });
+
+    const ids = page.locator('app-results .sample-id');
+    const pill = (name: string) => page.locator('app-results .ui-pills').getByRole('button', { name, exact: true });
+    await page.locator('app-dashboard .controls a').click();
+    await expect(ids).toHaveText(['QC-2', 'QC-1']);
+    await expect(pill('Controls')).toHaveAttribute('aria-pressed', 'true');
+    await pill('All').click();
+    await expect(ids).toHaveText(['QC-2', 'VL-3', 'VL-2', 'QC-1', 'VL-1']);
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/results-all.png') });
+
+    // The choice does not stay for the next visit
+    await open('Console');
+    await open('Results');
+    await expect(ids).toHaveText(['VL-3', 'VL-2', 'VL-1']);
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/results-tests.png') });
+
+    await page.getByPlaceholder('Search Sample ID, test type or instrument').fill('QC-1');
+    await expect(page.locator('app-results .hidden-controls')).toContainText('1 control has a Sample ID that matches the search.');
+    await expect(ids).toHaveCount(0);
+    await page.screenshot({ path: path.join(__dirname, 'screenshots/results-search.png') });
+    await page.getByRole('button', { name: 'Show Controls Too' }).click();
+    await expect(ids).toHaveText(['QC-1']);
+    await expect(page.locator('app-results .hidden-controls')).toHaveCount(0);
+  });
+
   test('shows the live log in order, also after another page, and holds still while it is read', async () => {
     test.setTimeout(90000);
     await start([instrument('HL7-1', PORT, 1)]);

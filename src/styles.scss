@@ -89,6 +89,33 @@ app-root {
   &:hover:not(:disabled) { background: #12549a; }
 }
 
+.ui-pills {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #e4eaed;
+
+  button {
+    min-height: 1.75rem;
+    padding: 0 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: var(--text);
+
+    &:hover { color: var(--action); }
+  }
+
+  [aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--action);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(16 24 40 / 14%);
+  }
+}
+
 .ui-field {
   height: 2.1rem;
   padding: 0 0.65rem;

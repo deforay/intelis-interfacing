@@ -33,6 +33,7 @@ over it.
 | **Not Yet Synced** | Results that wait for the LIS. |
 | **Could Not Sync** | Results that the LIS did not take. |
 | **Failed Runs** | Tests that the instrument reported as failed, invalid or error. **Received** also counts them. A result rule does not change this number. |
+| **Controls** | [Controls](settings.md#controls) of the instruments. The other numbers do not count them. Press the number to see the list. It shows only if the period has controls. |
 
 **Last Result Received** and **Last Synced to LIS** always show the newest time.
 This time can be before the period that you chose.
