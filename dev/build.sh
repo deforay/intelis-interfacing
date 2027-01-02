@@ -1,23 +1,15 @@
 #!/bin/bash
 
-# Check if NVM is installed
-if ! command -v nvm &>/dev/null; then
-    echo "NVM not found. Installing NVM..."
-    curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+# Stop at the first error, so that nothing is built with the wrong Node.js
+set -euo pipefail
 
-    # Source NVM to make it available in the current shell
-    export NVM_DIR="$HOME/.nvm"
-    [[ -s "$NVM_DIR/nvm.sh" ]] && \. "$NVM_DIR/nvm.sh"
-    echo "NVM installed successfully."
-else
-    echo "NVM is already installed."
+# Install fnm if it is missing
+export PATH="$HOME/.local/share/fnm:$PATH"
+if ! command -v fnm &>/dev/null; then
+    echo "fnm not found. Installing fnm..."
+    curl -fsSL https://fnm.vercel.app/install | bash -s -- --install-dir "$HOME/.local/share/fnm" --skip-shell
 fi
-
-# Install and use Node.js 26
-echo "Installing and activating Node.js 26..."
-nvm install 26
-nvm use 26
-node -v
+eval "$(fnm env --shell bash)"
 
 # Navigate to home directory
 cd ~
@@ -29,6 +21,12 @@ sudo rm -rf intelis-interfacing
 echo "Cloning repository..."
 git clone https://github.com/deforay/intelis-interfacing
 cd intelis-interfacing/
+
+# Install and use the Node.js version in .nvmrc
+echo "Installing and activating Node.js $(cat .nvmrc)..."
+fnm install
+fnm use
+node -v
 
 # Install dependencies (npm ci automatically deletes node_modules first)
 echo "Installing dependencies..."
