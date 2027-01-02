@@ -200,15 +200,16 @@ export class DatabaseService {
    */
   private static readonly IS_NOT_REPLACED = `NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
              AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
-             AND later.lims_sync_status = 1
+             AND later.lims_sync_status = 1 AND later.control_type IS NULL
              AND CASE WHEN later.result_accepted_date_time <> orders.result_accepted_date_time
                THEN later.result_accepted_date_time > orders.result_accepted_date_time
                ELSE later.id > orders.id END)`;
   /**
    * A result can arrive before its sample is registered. For about two weeks it is
-   * sent again every hour. Controls never get a sample, so it must end.
+   * sent again every hour. Controls never get a sample, so they are sent once.
    */
   private static readonly WAITS_FOR_INTELIS = `(lims_sync_status = 0 OR (${DatabaseService.HAS_NO_SAMPLE_YET}
+           AND control_type IS NULL
            AND ${DatabaseService.IS_NOT_REPLACED}
            AND lims_sync_date_time <= datetime('now', '-1 hour') AND added_on >= datetime('now', '-14 days')))`;
   /**
@@ -249,6 +250,7 @@ export class DatabaseService {
     'notes',
     'ingestion_id',
     'transmission_id',
+    'control_type',
   ];
   private static readonly SQLITE_ORDER_COLUMNS = [
     ...DatabaseService.MYSQL_ORDER_COLUMNS,
@@ -621,6 +623,7 @@ export class DatabaseService {
     await this.ensureMysqlColumn('orders', 'ingestion_id', 'ALTER TABLE `orders` ADD COLUMN `ingestion_id` VARCHAR(36) NULL');
     await this.ensureMysqlIndex('orders', 'idx_orders_ingestion_id', 'CREATE UNIQUE INDEX `idx_orders_ingestion_id` ON `orders` (`ingestion_id`)');
     await this.ensureMysqlColumn('orders', 'result_status_as_sent', 'ALTER TABLE `orders` ADD COLUMN `result_status_as_sent` VARCHAR(10) NULL');
+    await this.ensureMysqlColumn('orders', 'control_type', 'ALTER TABLE `orders` ADD COLUMN `control_type` VARCHAR(20) NULL');
     await this.ensureMysqlColumn('orders', 'transmission_id', 'ALTER TABLE `orders` ADD COLUMN `transmission_id` VARCHAR(36) NULL');
     await this.ensureMysqlColumn('raw_data', 'transmission_id', 'ALTER TABLE `raw_data` ADD COLUMN `transmission_id` VARCHAR(36) NULL');
     await this.ensureMysqlColumn('raw_data', 'sha256', 'ALTER TABLE `raw_data` ADD COLUMN `sha256` CHAR(64) NULL');
@@ -1100,7 +1103,7 @@ export class DatabaseService {
       || orderData.authorised_date_time
       || orderData.result_accepted_date_time;
     void this.recordTelemetryEvent({
-      eventType: 'test.processed',
+      eventType: orderData.control_type ? 'control.processed' : 'test.processed',
       category: 'test',
       instrumentId: orderData.instrument_id,
       machineType: orderData.telemetry_machine_type,
@@ -1174,7 +1177,7 @@ export class DatabaseService {
       `SELECT instrument_id, lims_sync_status, COUNT(*) AS results,
               CASE WHEN lims_sync_status = 2 THEN COALESCE(lims_sync_reason, 'reason_not_given') END AS reason
        FROM orders
-       WHERE added_on < ?
+       WHERE added_on < ? AND control_type IS NULL
          AND ((lims_sync_status = 0 AND ${DatabaseService.IS_FINAL} AND added_on >= date(?, '-14 days'))
            OR (lims_sync_status = 2 AND added_on >= date(?, '-1 day')))
        GROUP BY instrument_id, lims_sync_status, reason`,
@@ -1525,21 +1528,24 @@ export class DatabaseService {
     });
   }
 
-  /** @param skip results that are left out, because the server asked to send them later */
-  public async fetchPendingIntelisResults(maxItems: number, skip: number[] = []): Promise<{
+  /**
+   * @param skip results that are left out, because the server asked to send them later
+   * @param knowsControls false for an older InteLIS, which compares the runs of a control like copies of one result
+   */
+  public async fetchPendingIntelisResults(maxItems: number, skip: number[] = [], knowsControls = true): Promise<{
     rows: IntelisResultRow[];
     hasMore: boolean;
     oversizedResultCount: number;
   }> {
-    // Count the whole comparison group before paging. Controls can reuse
-    // their ID across many runs, with unrelated samples in between. Keep
-    // large raw messages out of the sort and read them only for this page.
+    // Count the whole comparison group before paging. Each run of a control
+    // is on its own, because every run has the same ID. Keep large raw
+    // messages out of the sort and read them only for this page.
     const page = await this.execSqlite(
       `WITH pending AS (
          SELECT id, MIN(id) OVER sample AS first_id, COUNT(*) OVER sample AS group_size
          FROM orders
          WHERE ${DatabaseService.WAITS_FOR_INTELIS} AND ${DatabaseService.IS_FINAL}
-         WINDOW sample AS (PARTITION BY order_id, COALESCE(test_id, ''))
+         WINDOW sample AS (PARTITION BY order_id, COALESCE(test_id, ''), CASE WHEN ? AND control_type IS NOT NULL THEN id END)
        ), eligible AS (
          SELECT id, first_id FROM pending
          WHERE id NOT IN (SELECT value FROM json_each(?)) AND group_size <= ?
@@ -1548,10 +1554,10 @@ export class DatabaseService {
          SELECT COUNT(*) AS oversized_count FROM pending WHERE group_size > ?
        )
        SELECT oversized_count, orders.id, order_id, test_id, test_type, results, notes, test_unit, machine_used,
-              instrument_id, tested_by, analysed_date_time, authorised_date_time, result_accepted_date_time, raw_text
+              instrument_id, tested_by, analysed_date_time, authorised_date_time, result_accepted_date_time, raw_text, control_type, ingestion_id
        FROM oversized LEFT JOIN eligible ON true LEFT JOIN orders ON orders.id = eligible.id
        ORDER BY eligible.first_id, eligible.id`,
-      [JSON.stringify(skip), maxItems, maxItems + 1, maxItems]
+      [knowsControls ? 1 : 0, JSON.stringify(skip), maxItems, maxItems + 1, maxItems]
     );
 
     // The count is returned even when no group fits.
@@ -1561,15 +1567,14 @@ export class DatabaseService {
     let selectedRecords = records;
     if (hasMore) {
       const boundary = records[maxItems];
-      const boundaryKey = JSON.stringify([boundary.order_id ?? '', boundary.test_id ?? '']);
+      const keyOf = (record: any) => JSON.stringify([record.order_id ?? '', record.test_id ?? '', knowsControls && record.control_type ? record.id : null]);
+      const boundaryKey = keyOf(boundary);
       const firstPage = records.slice(0, maxItems);
 
       // The extra row tells us whether the item boundary cuts through the
       // server's duplicate-unit comparison group. Defer that whole group so
       // copies and log values can never be separated across requests.
-      selectedRecords = firstPage.filter(record =>
-        JSON.stringify([record.order_id ?? '', record.test_id ?? '']) !== boundaryKey
-      );
+      selectedRecords = firstPage.filter(record => keyOf(record) !== boundaryKey);
     }
 
     const rows = selectedRecords.map((record: any) => ({
@@ -1590,7 +1595,9 @@ export class DatabaseService {
       analysed_date_time: record.analysed_date_time ?? null,
       authorised_date_time: record.authorised_date_time ?? null,
       result_accepted_date_time: record.result_accepted_date_time ?? null,
-      raw_text: record.raw_text ?? null
+      raw_text: record.raw_text ?? null,
+      // InteLIS recognizes a control that it has already with the ID
+      ...(record.control_type ? { control_type: String(record.control_type), ingestion_id: record.ingestion_id ?? null } : {})
     }));
     return { rows, hasMore, oversizedResultCount };
   }
@@ -2285,15 +2292,15 @@ export class DatabaseService {
   }
 
   /**
-   * Counts every result on this computer. The last result is the newest row,
+   * Counts every result on this computer, without controls. The last result is the newest row,
    * not the latest added_on, which can run backwards across a time zone change.
    */
   public async countResultsByInstrument(): Promise<ResultCounts[]> {
     const rows = await this.execSqlite(
       `SELECT counts.*, newest.added_on AS lastReceived FROM (
-         SELECT COALESCE(NULLIF(machine_used, ''), 'No instrument name') AS name, COUNT(*) AS received, MAX(id) AS newest_id,
-           SUM(CASE WHEN CAST(lims_sync_status AS INTEGER) = 1 THEN 1 ELSE 0 END) AS synced,
-           SUM(CASE WHEN CAST(lims_sync_status AS INTEGER) = 2 THEN 1 ELSE 0 END) AS notSynced,
+         SELECT COALESCE(NULLIF(machine_used, ''), 'No instrument name') AS name, SUM(control_type IS NULL) AS received, MAX(id) AS newest_id,
+           SUM(CASE WHEN control_type IS NULL AND CAST(lims_sync_status AS INTEGER) = 1 THEN 1 ELSE 0 END) AS synced,
+           SUM(CASE WHEN control_type IS NULL AND CAST(lims_sync_status AS INTEGER) = 2 THEN 1 ELSE 0 END) AS notSynced,
            MAX(CASE WHEN CAST(lims_sync_status AS INTEGER) = 1 THEN lims_sync_date_time END) AS lastSynced
          FROM orders GROUP BY 1
        ) counts JOIN orders newest ON newest.id = counts.newest_id ORDER BY name`,
@@ -2322,16 +2329,16 @@ export class DatabaseService {
       this.execSqlite(
         `SELECT ${name} AS name, substr(added_on, 1, ${perMonth ? 7 : 10}) AS date, COALESCE(TRIM(test_type), '') AS test,
            CAST(lims_sync_status AS INTEGER) AS status, COUNT(*) AS count
-         FROM orders WHERE added_on >= ? AND added_on < ? GROUP BY 1, 2, 3, 4`, [from, before]),
+         FROM orders WHERE added_on >= ? AND added_on < ? AND control_type IS NULL GROUP BY 1, 2, 3, 4`, [from, before]),
       // Few results are words, so the rule of the Results page can judge each one
       this.execSqlite(
         `SELECT ${name} AS name, results, results_as_sent, result_status_as_sent, COUNT(*) AS count
-         FROM orders WHERE added_on >= ? AND added_on < ?
+         FROM orders WHERE added_on >= ? AND added_on < ? AND control_type IS NULL
            AND (results NOT GLOB '*[0-9]*' OR results_as_sent NOT GLOB '*[0-9]*' OR result_status_as_sent = 'X')
          GROUP BY 1, 2, 3, 4`, [from, before]),
       this.execSqlite(
         `SELECT COUNT(*) AS count, MIN(added_on) AS oldest
-         FROM orders WHERE added_on < ? AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince])
+         FROM orders WHERE added_on < ? AND control_type IS NULL AND COALESCE(CAST(lims_sync_status AS INTEGER), 0) NOT IN (1, 2)`, [waitingSince])
     ]);
     // Without a prototype, so an instrument named "constructor" starts at zero too
     const noResult: Record<string, number> = Object.create(null);

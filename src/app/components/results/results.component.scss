@@ -170,6 +170,16 @@
     min-width: 0;
   }
 
+  .control-tag {
+    flex: none;
+    margin-left: 6px;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    font-size: var(--text-small);
+    color: var(--ink-soft);
+  }
+
   .date-time {
     color: var(--ink-soft);
     font-size: var(--text-small);

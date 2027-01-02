@@ -49,6 +49,7 @@ describe('result webhook payload', () => {
     const result = toResultWebhookResult(storedRow({ results: '1,25E+03', notes: 'Invalid run' }));
 
     expect(Object.keys(result)).toEqual([...RESULT_WEBHOOK_RESULT_FIELDS]);
+    expect(toResultWebhookResult({ control_type: 'negative' })).toHaveProperty('control_type', 'negative');
     expect(result.order_id).toBe(' SAMPLE-012 ');
     expect(result.results).toBe('1,25E+03');
     expect(result.notes).toBe('Invalid run');

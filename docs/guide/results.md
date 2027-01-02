@@ -6,7 +6,7 @@ result is first.
 | Column | What it is |
 |--------|------------|
 | **Instrument** | The instrument that sent the result. The test type is below it. |
-| **Sample ID** | The ID of the sample, as the instrument sent it. |
+| **Sample ID** | The ID of the sample, as the instrument sent it. **Control** next to it means that this is a control and not the result of a patient. |
 | **Result** | The result and its unit. It is as the instrument sent it, unless a [result rule](settings.md#result-rules) changed it. |
 | **Tested On** | The time when the instrument did the test. The operator is below it. |
 | **Received On** | The time when the tool received the result. |

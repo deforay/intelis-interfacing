@@ -563,6 +563,12 @@
                             Another instrument already uses this IP address and port
                           </div>
                         </div>
+                        <div class="form-group">
+                          <label [attr.for]="'instrument-' + i + '-controlNames'">Control Names</label>
+                          <app-help-tip text="This is optional. Enter the sample IDs that this instrument uses for its controls, with a comma between them. Example: QC 1, QC 2. Enter the full names. The tool then does not count these results as patient tests. Never enter an ID that a patient sample can have. The tool knows the usual controls of Abbott m2000 and cobas 4800 without this." />
+                          <input [id]="'instrument-' + i + '-controlNames'" type="text" formControlName="controlNames" class="form-control"
+                            placeholder="e.g., QC 1, QC 2">
+                        </div>
                       </div>
 
                     <div class="result-rules-section">

@@ -1006,7 +1006,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
         }
       ]],
       interfaceConnectionMode: ['', Validators.required],
-      displayorder: ['']
+      displayorder: [''],
+      controlNames: ['']
     });
   }
 
@@ -1050,6 +1051,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
       ]],
       interfaceConnectionMode: ['', Validators.required],
       displayorder: [''],
+      controlNames: [''],
       resultRules: [[]]
     });
 

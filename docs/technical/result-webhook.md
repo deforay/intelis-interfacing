@@ -60,6 +60,7 @@ origin (scheme, host and port). A new origin requires the secret again, for
       "test_unit": "cp/mL",
       "result_status": 1,
       "result_status_as_sent": "F",
+      "control_type": null,
       "notes": null,
       "tested_by": "labtech1",
       "repeated": 0,
@@ -91,7 +92,7 @@ origin (scheme, host and port). A new origin requires the secret again, for
 
 ### Result
 
-Every value is the value stored in the `orders` table, unchanged. `results_as_sent` was added in 4.5.0 and `result_status_as_sent` in 5.0.0, without changing `schemaVersion`: a receiver that ignores unknown fields is unaffected. Text fields
+Every value is the value stored in the `orders` table, unchanged. `results_as_sent` was added in 4.5.0, `result_status_as_sent` in 5.0.0 and `control_type` in 5.2.0, without changing `schemaVersion`: a receiver that ignores unknown fields is unaffected. Text fields
 are strings even when they look numeric. See
 [what is stored, and where](storage.md) for each column.
 
@@ -111,6 +112,7 @@ are strings even when they look numeric. See
 | `test_unit` | string or null | Unit as sent. |
 | `result_status` | integer or null | `1` final, `0` not final. Every HL7 result has `1`, also a preliminary one. Read `result_status_as_sent` for HL7. |
 | `result_status_as_sent` | string or null | The status letter the analyzer sent, such as `F` final, `C` corrected, `P` preliminary, `I` incomplete or `X` cannot be done. Null when it is not known. Added in 5.0.0. |
+| `control_type` | string or null | `negative`, `low_positive`, `high_positive`, `positive` or `other` for a [control](../guide/settings.md#controls) of the instrument. Null for the result of a sample. Added in 5.2.0. |
 | `notes` | string or null | Comment records. An errored run carries its explanation here. |
 | `tested_by` | string or null | Operator recorded by the analyzer. |
 | `repeated` | integer or null | Repeat flag. |

@@ -79,6 +79,10 @@ export interface IntelisResultRow {
   authorised_date_time?: string | null;
   result_accepted_date_time?: string | null;
   raw_text?: string | null;
+  /** Only for a control */
+  control_type?: string;
+  /** Only for a control: the same ID as in MySQL */
+  ingestion_id?: string | null;
 }
 
 export type IntelisResultOutcome = 'accepted' | 'unchanged' | 'rejected' | 'retry';
@@ -250,6 +254,16 @@ export function getIntelisUsageDeliveryLimits(profile?: IntelisConnectionProfile
   return getIntelisDeliveryLimits(profile, 'usageStatisticsWrite', 'usageStatistics');
 }
 
+/** An InteLIS that does not know the fields of a control refuses the whole batch, with the results of patients in it. */
+export function acceptsControls(profile?: IntelisConnectionProfile): boolean {
+  const operations = profile?.capabilities?.['operations'] as Record<string, unknown> | undefined;
+  return operations?.['controlsWrite'] === true;
+}
+
+export function withoutControlFields(rows: IntelisResultRow[]): IntelisResultRow[] {
+  return rows.map(({ control_type, ingestion_id, ...row }) => row);
+}
+
 export function getIntelisResultDeliveryLimits(
   profile?: IntelisConnectionProfile
 ): IntelisResultDeliveryLimits | null {
@@ -268,7 +282,8 @@ export function planIntelisResultBatches(
   for (const row of rows) {
     // The server compares copies and log-unit rows within this exact pair.
     // Keeping the group intact prevents a later batch from overwriting it.
-    const key = JSON.stringify([row.order_id, row.test_id]);
+    // Every run of a control has the same pair, and is a group on its own.
+    const key = JSON.stringify([row.order_id, row.test_id, row.control_type ? row.id : null]);
     const group = groups.get(key) ?? [];
     group.push(row);
     groups.set(key, group);

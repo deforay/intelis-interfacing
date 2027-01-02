@@ -58,7 +58,12 @@
         <mat-header-cell *matHeaderCellDef mat-sort-header>
           Sample ID
         </mat-header-cell>
-        <mat-cell *matCellDef="let row"><span class="sample-id" [title]="row.order_id">{{ row.order_id }}</span></mat-cell>
+        <mat-cell *matCellDef="let row">
+          <span class="sample-id" [title]="row.order_id">{{ row.order_id }}</span>
+          @if (row.control_type) {
+            <span class="control-tag" [title]="controlLabel(row) + '. This is not the result of a patient.'">Control</span>
+          }
+        </mat-cell>
       </ng-container>
 
       <!-- Test Result Column -->

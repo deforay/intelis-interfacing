@@ -76,6 +76,17 @@ describe('InteLIS result delivery contract', () => {
     expect(plan.batches.map(batch => batch.map(result => result.id))).toEqual([[1, 2], [3]]);
     expect(plan.oversizedResultIds).toEqual([]);
   });
+
+  it('sends each run of a control on its own, so many runs are never too large', () => {
+    const control = (id: number) => ({ ...row(id, 'HIV_NEG'), control_type: 'negative' });
+    const plan = planIntelisResultBatches(
+      [control(1), control(2), control(3)],
+      { maxItems: 2, maxBodyBytes: 1_000_000 }
+    );
+
+    expect(plan.batches.map(batch => batch.map(result => result.id))).toEqual([[1, 2], [3]]);
+    expect(plan.oversizedResultIds).toEqual([]);
+  });
 });
 
 describe('InteLIS Connection Code contract', () => {

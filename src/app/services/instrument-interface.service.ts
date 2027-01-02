@@ -7,6 +7,7 @@ import { TcpConnectionService } from './tcp-connection.service';
 import { HL7HelperService, HL7Specimen } from './hl7-helper.service';
 import { ASTMFrameToken, ASTMHelperService, ASTMProcessingResult } from './astm-helper.service';
 import { ElectronStoreService } from './electron-store.service';
+import { controlTypeOf } from '../../../shared/control-type';
 import { applyResultRules, effectiveResultRules, ResultRule } from '../../../shared/result-rules';
 import { receivedText } from '../../../shared/received-text';
 import { instrumentNamed } from '../../../shared/instrument-name';
@@ -102,6 +103,12 @@ export class InstrumentInterfaceService {
     return effectiveResultRules(instrumentNamed(instrumentConnectionData.instrumentId, instruments), instrumentConnectionData.connectionProtocol);
   }
 
+
+  /** The names of controls from the settings of an instrument. Read when a result is saved, like its result rules. */
+  private controlNamesOf(instrumentConnectionData: InstrumentConnectionStack): string | null | undefined {
+    return instrumentConnectionData.controlNames
+      ?? instrumentNamed(instrumentConnectionData.instrumentId, this.electronStoreService?.get?.('instrumentsConfig'))?.controlNames;
+  }
 
   // Method used to connect to the Testing Machine
   connect(instrument: any) {
@@ -1091,6 +1098,7 @@ export class InstrumentInterfaceService {
       ...sampleResult,
       results: interpreted.value,
       results_as_sent: sampleResult.results ?? null,
+      control_type: controlTypeOf(sampleResult, instrumentConnectionData.machineType, this.controlNamesOf(instrumentConnectionData)),
       instrument_id: instrumentConnectionData.instrumentId,
       transmission_id: options.transmissionId ?? sampleResult.transmission_id ?? null,
       // These fields are filtered out of the result tables and used only to
@@ -1136,7 +1144,7 @@ export class InstrumentInterfaceService {
 
     for (let index = 0; index < records.length; index++) {
       const record = records[index];
-      const isFirst = record && records.findIndex(other => other && this.sameSampleAndTest(other, record)) === index;
+      const isFirst = record && !record.control_type && records.findIndex(other => other && this.sameSampleAndTest(other, record)) === index;
       if (isFirst && !await this.keepLatestLast(record, instrumentConnectionData, options, records)) {
         outcomes[index] = false;
       }
@@ -1153,7 +1161,8 @@ export class InstrumentInterfaceService {
   private async storedState(record: any, readNow: any[], storedUnder?: string): Promise<{ identical: boolean; earlier: boolean }> {
     try {
       if (await this.dbService.findIdenticalResult(record, storedUnder)) {
-        return { identical: !await this.isReplaced(record, readNow), earlier: true };
+        // Each run of a control counts, so a later run does not replace it
+        return { identical: !!record.control_type || !await this.isReplaced(record, readNow), earlier: true };
       }
       return { identical: false, earlier: await this.dbService.hasEarlierResult(record, storedUnder) };
     } catch (error) {

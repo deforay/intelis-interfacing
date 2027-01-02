@@ -8,6 +8,7 @@ import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
 import { catchError, EMPTY, forkJoin, map, merge, of, Subject, Subscription, switchMap } from 'rxjs';
 import { debounceTime, throttleTime } from 'rxjs/operators';
+import { CONTROL_TYPE_LABELS, ControlType } from '../../../../shared/control-type';
 import { resultStatusDisplay, ResultStatusDisplay } from '../../../../shared/result-status';
 import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
@@ -143,6 +144,10 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     } else {
       this.selection.select(...this.dataSource.data);
     }
+  }
+
+  controlLabel(row: any): string {
+    return CONTROL_TYPE_LABELS[row.control_type as ControlType] ?? CONTROL_TYPE_LABELS.other;
   }
 
   /** The Result Status column: what the analyzer said about the result. */

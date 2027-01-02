@@ -451,6 +451,7 @@ export class RawDataProcessorService {
       connectionProtocol: protocol,
       labName: instrumentSettings.labName || this.electronStoreService.get('commonConfig')?.labName || '',
       resultRules: effectiveResultRules(instrumentSettings, protocol),
+      controlNames: instrumentSettings.controlNames ?? '',
       transmissionStatusSubject: new BehaviorSubject<boolean>(false),
       statusSubject: new BehaviorSubject<boolean>(true),
       connectionAttemptStatusSubject: new BehaviorSubject<boolean>(true),

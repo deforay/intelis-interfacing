@@ -53,6 +53,8 @@ export function protocolMismatchWarning(machineType: string, protocol: string): 
  */
 export function savedInstrumentFormGroup(formBuilder: FormBuilder, instrument: Record<string, any>): FormGroup {
   return formBuilder.group({
+    // Instruments saved before version 5.2.0 have none
+    controlNames: '',
     ...instrument,
     resultRules: [effectiveResultRules(instrument)]
   });
@@ -68,6 +70,7 @@ export function instrumentForSave(instrument: Record<string, any>): Record<strin
     analyzerMachinePort: '',
     interfaceConnectionMode: '',
     displayorder: '',
+    controlNames: '',
     resultRules: []
   };
   return { ...defaultInstrument, ...instrument, resultRules: normalizeResultRules(instrument.resultRules) };
