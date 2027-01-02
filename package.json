@@ -106,7 +106,7 @@
     "wait-on": "9.5.1"
   },
   "engines": {
-    "node": ">= 22.22.3 || >= 24.15.0"
+    "node": ">= 26.0.0"
   },
   "browserslist": [
     "chrome 136"

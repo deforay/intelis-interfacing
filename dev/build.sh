@@ -13,10 +13,10 @@ else
     echo "NVM is already installed."
 fi
 
-# Install and use Node.js 18
-echo "Installing and activating Node.js 18..."
-nvm install 18
-nvm use 18
+# Install and use Node.js 26
+echo "Installing and activating Node.js 26..."
+nvm install 26
+nvm use 26
 node -v
 
 # Navigate to home directory
