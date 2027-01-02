@@ -97,6 +97,7 @@ test.describe('Console', () => {
     await page.screenshot({ path: path.join(__dirname, 'screenshots/results-search.png') });
     await page.getByRole('button', { name: 'Show Controls' }).click();
     await expect(ids).toHaveText(['QC-1']);
+    await expect(pill('Controls')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('app-results .hidden-controls')).toHaveCount(0);
   });
 
