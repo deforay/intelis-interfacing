@@ -10,6 +10,7 @@ import { catchError, EMPTY, forkJoin, from, map, merge, of, Subject, Subscriptio
 import { debounceTime, throttleTime } from 'rxjs/operators';
 import { CONTROL_TYPE_LABELS, ControlType } from '../../../../shared/control-type';
 import { resultStatusDisplay, ResultStatusDisplay } from '../../../../shared/result-status';
+import { ElectronService } from '../../core/services';
 import { LIMS_SYNC_STATUS } from '../../constants/domain.constants';
 import { BackgroundSyncService } from '../../services/background-sync.service';
 import { ResultKind, SyncFilter } from '../../services/database.service';
@@ -78,7 +79,8 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly snackBar: MatSnackBar,
     private readonly cdRef: ChangeDetectorRef,
     private readonly windowState: WindowStateService,
-    private readonly route: ActivatedRoute
+    private readonly route: ActivatedRoute,
+    private readonly electronService: ElectronService
   ) { }
 
   ngOnInit(): void {
@@ -144,6 +146,13 @@ export class ResultsComponent implements OnInit, AfterViewInit, OnDestroy {
 
   async doNotWarnAgain(): Promise<void> {
     try {
+      const count = await this.utilitiesService.countDateResults();
+      const answer = await this.electronService.ipcRenderer.invoke('show-confirm-dialog', {
+        type: 'question', buttons: ['Cancel', 'Do Not Warn Again'], defaultId: 0, cancelId: 0, title: 'Results That Are Dates',
+        message: `Stop the warning for ${count === 1 ? '1 result' : `${count.toLocaleString()} results`}?`,
+        detail: 'This counts all results that are dates, also those that a search or choice hides now. The results stay saved.'
+      });
+      if (answer?.response !== 1) return;
       await this.utilitiesService.markDateResultsChecked();
       this.syncFilters = this.syncFilters.filter(item => item.value !== 'dateResult');
       this.sync = '';

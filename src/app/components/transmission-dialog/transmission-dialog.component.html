@@ -11,7 +11,7 @@
 
   @if (sameTest.length > 1) {
     <section>
-      <h3>All results of this sample and test</h3>
+      <h3>{{ sameTest.length < 100 ? 'All results' : 'The newest 100 results' }} of this sample and test</h3>
       <div class="same-test">
         <table>
           <thead>

@@ -109,6 +109,7 @@ If such results are saved, the Dashboard shows a warning.
     - If the instrument sent no result, no new result is saved. The box shows the
       transmission as not fully read.
 4. When you have checked all results, press **Do Not Warn Again** on the Results page.
+   The tool asks first, and shows how many results this counts for.
 
 The list of raw data can be shorter than the list of results. Results from before version
 4.8.0 need a link to their raw data. To make missing links, use **Compact Storage**.

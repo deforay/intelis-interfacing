@@ -141,6 +141,12 @@ export class RawDataComponent implements OnInit, OnDestroy {
         this.applied = { transmissionIds: await this.databaseService.transmissionsOfDateResults() };
       } catch (error) {
         console.error('Could not find the raw data of the results:', error);
+        // Never all raw data in its place, because it can be reprocessed here
+        this.applied = { transmissionIds: [] };
+        this.problem = 'The raw data of these results could not be found. Open the Results page and try again.';
+        this.loaded = true;
+        if (!this.closed) this.cdRef.detectChanges();
+        return;
       }
     }
     if (!this.closed) await this.loadPage();

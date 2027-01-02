@@ -240,6 +240,10 @@ export class UtilitiesService {
     return this.dbService.countControlsWithSampleId(text, instrument, sync);
   }
 
+  countDateResults(): Promise<number> {
+    return this.dbService.countDateResults();
+  }
+
   markDateResultsChecked(): Promise<void> {
     return this.dbService.markDateResultsChecked();
   }
