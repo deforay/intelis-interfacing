@@ -16,7 +16,7 @@ if ! command -v fnm &>/dev/null; then
         *) echo "This script can install fnm only on Linux. Install fnm yourself, then run the script again." >&2; exit 1 ;;
     esac
     FNM_DOWNLOAD="$(mktemp -d)"
-    curl -fsSL -o "$FNM_DOWNLOAD/$FNM_FILE" "https://github.com/Schniz/fnm/releases/download/v$FNM_VERSION/$FNM_FILE"
+    curl --proto '=https' -fsSL -o "$FNM_DOWNLOAD/$FNM_FILE" "https://github.com/Schniz/fnm/releases/download/v$FNM_VERSION/$FNM_FILE"
     echo "$FNM_SHA256  $FNM_DOWNLOAD/$FNM_FILE" | sha256sum --check
     mkdir -p "$FNM_DIR"
     unzip -o -q "$FNM_DOWNLOAD/$FNM_FILE" -d "$FNM_DIR"
