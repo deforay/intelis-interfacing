@@ -229,11 +229,13 @@ export class DatabaseService {
   /**
    * Versions before 4.8.0 could save the start time of a run as the result of a
    * sample. Not when a real result of the same sample and test was saved later.
+   * Samples without an ID are never the same sample.
    */
   private static readonly HAS_DATE_AS_RESULT = `(${DatabaseService.isDateAndTime('orders.results')} AND control_type IS NULL
-           AND NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id
+           AND NOT EXISTS (SELECT 1 FROM orders AS later WHERE later.order_id = orders.order_id AND later.order_id <> ''
              AND COALESCE(later.test_type, '') = COALESCE(orders.test_type, '')
-             AND later.id > orders.id AND NOT (${DatabaseService.isDateAndTime('later.results')})))`;
+             AND later.id > orders.id AND NOT (${DatabaseService.isDateAndTime('later.results')})
+             AND LOWER(later.results) NOT IN ('', 'failed', 'incomplete', 'error', 'invalid', 'no result')))`;
 
   private static readonly MYSQL_ORDER_COLUMNS = [
     'instrument_id',
@@ -2307,7 +2309,7 @@ export class DatabaseService {
     }
   }
 
-  /** The newest 100 saved results of the same sample and test as this one. */
+  /** The newest saved results of the same sample and test as this one, 100 at most. */
   public async resultsOfSameTest(result: any): Promise<any[]> {
     if (!result.order_id || result.control_type) return [];
     return this.execSqlite(
@@ -2329,12 +2331,17 @@ export class DatabaseService {
     this.store.set(DatabaseService.DATE_RESULTS_CHECKED_KEY, String(row?.newest ?? 0));
   }
 
-  /** The transmissions of the results that are a date and time. An older one has another ID in each database. */
+  /** The transmissions of the results that are a date and time, without the ones that somebody has checked. */
   public async transmissionsOfDateResults(): Promise<string[]> {
-    const sql = `SELECT DISTINCT transmission_id FROM orders WHERE transmission_id IS NOT NULL AND ${DatabaseService.HAS_DATE_AS_RESULT}`;
-    const stores: RawDataStore[] = await this.rawDataStore() === 'mysql' ? ['sqlite', 'mysql'] : ['sqlite'];
-    const rows = await Promise.all(stores.map(store => this.runOn(store, sql)));
-    return [...new Set<string>(rows.flat().map((row: any) => row.transmission_id))];
+    const { conditions, queryParams } = this.chosenResults('', 'dateResult', 'tests');
+    const rows = await this.execSqlite(`SELECT order_id, transmission_id FROM orders WHERE ${conditions.join(' AND ')}`, queryParams);
+    if (rows.length > 0 && await this.rawDataStore() === 'mysql') {
+      // An older transmission has another ID in each database
+      const samples = [...new Set(rows.map((row: any) => row.order_id))];
+      rows.push(...await this.runOn('mysql', `SELECT transmission_id FROM orders
+        WHERE order_id IN (${samples.map(() => '?').join(',')}) AND ${DatabaseService.HAS_DATE_AS_RESULT}`, samples));
+    }
+    return [...new Set<string>(rows.map((row: any) => row.transmission_id).filter(Boolean))];
   }
 
   private chosenResults(instrument: string, sync: SyncFilter, kind: ResultKind): { conditions: string[]; queryParams: any[] } {

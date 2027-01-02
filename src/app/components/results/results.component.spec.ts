@@ -28,3 +28,23 @@ describe('ResultsComponent.reSyncSelected', () => {
     expect(page.snackBar.open.mock.calls[0][0]).toContain('1 could not be marked');
   });
 });
+
+describe('ResultsComponent.doNotWarnAgain', () => {
+  it('stops the warning only after a person agrees', async () => {
+    for (const response of [0, 1]) {
+      const page = Object.create(ResultsComponent.prototype) as any;
+      page.sync = 'dateResult';
+      page.syncFilters = [{ value: '' }, { value: 'dateResult' }];
+      page.utilitiesService = { countDateResults: async () => 3, markDateResultsChecked: vi.fn().mockResolvedValue(undefined) };
+      page.electronService = { ipcRenderer: { invoke: vi.fn().mockResolvedValue({ response }) } };
+      page.load = vi.fn();
+      page.cdRef = { detectChanges: vi.fn() };
+
+      await page.doNotWarnAgain();
+
+      expect(page.electronService.ipcRenderer.invoke.mock.calls[0][1].message).toContain('3 results');
+      expect(page.utilitiesService.markDateResultsChecked).toHaveBeenCalledTimes(response);
+      expect(page.sync).toBe(response ? '' : 'dateResult');
+    }
+  });
+});

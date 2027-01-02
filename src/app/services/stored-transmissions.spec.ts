@@ -1249,6 +1249,11 @@ describe('controls', () => {
       UPDATE orders SET results = '2050 copies/mL' WHERE order_id = 'C'; UPDATE orders SET results = '20260612163740', control_type = 'negative' WHERE order_id = 'D'`);
     const shown = async () => (await firstValueFrom<any[]>(s.dbService.fetchRecentResults('', '', 'dateResult'))).map(row => row.order_id);
 
+    // A failed run is no result, and two samples without an ID are not the same sample
+    s.database.exec(`INSERT INTO orders (order_id, test_type, results) VALUES ('A', 'HIV-1 Viral Load', 'Failed');
+      INSERT INTO orders (order_id, test_type, results) VALUES ('', 'VL', '20260612163740'), ('', 'VL', '90')`);
+    expect(await shown()).toEqual(['', 'B', 'A']);
+    s.database.exec("DELETE FROM orders WHERE order_id = '' OR results = 'Failed'");
     expect(await shown()).toEqual(['B', 'A']);
     expect(await s.dbService.countDateResults()).toBe(2);
     const transmissionIds = await s.dbService.transmissionsOfDateResults();
@@ -1265,6 +1270,7 @@ describe('controls', () => {
     await s.dbService.markDateResultsChecked();
     expect(await shown()).toEqual([]);
     expect(await s.dbService.countDateResults()).toBe(0);
+    expect(await s.dbService.transmissionsOfDateResults()).toEqual([]);
   });
 
   it('counts how many times a sample and test arrived, and lists its results', async () => {
